@@ -1,0 +1,62 @@
+# UJI PHASE 3 (Tahap A + B): sistem interaksi dunia di lingkungan benchmark yang sama.
+# A: duduk di dingklik, genggaman piring + sendok, tampak depan / 3/4 / samping / belakang, konsistensi benda saat kamera berganti.
+# B: ambil (dari meja), serahkan (ke tokoh lain), taruh (ke meja), makan & masak pendek; dicek validator per frame.
+judul: Uji Interaksi Phase 3
+suara: id-ID-ArdiNeural
+jeda: 0.3
+narasi:
+  - {id: n1, teks: "Uji satu. Jali duduk dan makan, kamera dari depan, lalu serong kiri."}
+  - {id: n2, teks: "Kamera berputar ke kanan. Pak Darto mengambil bungkus dari meja lipat."}
+  - {id: n3, teks: "Pak Darto menyerahkan bungkus. Jali menerima dengan tangan kanan."}
+  - {id: n4, teks: "Kamera di belakang Jali. Piring tetap di tangan kiri, tidak melompat."}
+  - {id: n5, teks: "Jali menaruh bungkus di meja lipat."}
+  - {id: n6, teks: "Kamera kembali ke depan. Uji selesai."}
+
+latar:
+  lokasi: jalan_kota
+  waktu: malam
+  cuaca: habis_hujan
+  acak: 31
+  nama_toko: [APOTEK, LAUNDRY, FOTOKOPI, BENGKEL, PULSA, SEMBAKO]
+  lampu_kiri: [-9, 14, 28, 42]
+  lampu_hias: false
+  toko_buka: 0.25
+  terang_neon: 0.5
+  jendela_nyala: 0.2
+  terang_jendela: 0.6
+  umbul_umbul: [16, 30]
+  efek: [ngengat, daun]
+  properti:
+    - {jenis: gerobak_makan, nama: gerobak, posisi: [-5.9, 4.2], tulisan: "NASGOR PAK DARTO", warna: biru}
+    - {jenis: motor, nama: motor, posisi: [-3.3, 2.0], warna: hijau, arah: 15}
+    - {jenis: meja_lipat, posisi: [-4.7, 5.9]}
+
+tokoh:
+  darto:
+    posisi: [-4.75, 5.2]       # di depan meja lipat (bungkus dalam jangkauan)
+    hadap: 0                   # menghadap -Y (ke kamera depan)
+    tinggi: 1.85
+    rupa: {kulit: sawo, baju: putih, celemek: merah_tua, handuk: krem, kumis: true, rambut: [cepak, abu]}
+  jali:
+    posisi: [-4.2, 5.25]
+    hadap: 0
+    rupa: {kulit: langsat, jaket: ojol, topi: [helm, ojol], celana: hitam}
+
+aksi:
+  - {tokoh: jali, lakukan: duduk, dari: 0}
+  - {tokoh: jali, lakukan: makan, dari: 0, sampai: n3, benda: piring}
+  - {tokoh: jali, lakukan: pegang, dari: n3, benda: piring}
+  - {tokoh: darto, lakukan: ambil, dari: n2, benda: bungkus, tempat: [-4.64, 5.47, 0.6125]}
+  - {tokoh: darto, lakukan: serahkan, dari: n3, benda: bungkus, ke: jali, tangan_ke: kanan}
+  - {tokoh: jali, lakukan: taruh, dari: n5, benda: bungkus, tempat: [-4.5, 5.55, 0.6125]}
+
+shot:
+  - {mulai: n1, kamera: bebas, posisi_kamera: [-4.2, 2.85, 0.95], target: [-4.2, 5.25, 0.55]}             # depan (0)
+  - {mulai: "n1:serong", kamera: bebas, posisi_kamera: [-5.4, 3.17, 0.95], target: [-4.2, 5.25, 0.55]}    # -30
+  - {mulai: n2, kamera: bebas, posisi_kamera: [-2.12, 4.05, 0.95], target: [-4.2, 5.25, 0.55]}             # 60 (3/4)
+  - {mulai: "n2:Pak", kamera: bebas, posisi_kamera: [-1.84, 5.67, 1.05], target: [-4.4, 5.3, 0.7]}         # 100 (samping)
+  - {mulai: n3, kamera: bebas, posisi_kamera: [-4.45, 2.6, 1.25], target: [-4.45, 5.2, 0.7]}               # dua tokoh, serah-terima
+  - {mulai: n4, kamera: bebas, posisi_kamera: [-3.0, 7.33, 1.0], target: [-4.2, 5.25, 0.55]}              # 150 (belakang 3/4)
+  - {mulai: "n4:Piring", kamera: bebas, posisi_kamera: [-4.2, 7.65, 1.0], target: [-4.2, 5.25, 0.55]}     # 180 (belakang)
+  - {mulai: n5, kamera: bebas, posisi_kamera: [-2.5, 3.6, 1.1], target: [-4.35, 5.4, 0.6]}                # taruh
+  - {mulai: n6, kamera: bebas, posisi_kamera: [-4.2, 2.85, 0.95], target: [-4.2, 5.25, 0.55]}             # depan lagi

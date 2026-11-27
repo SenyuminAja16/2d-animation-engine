@@ -1,0 +1,84 @@
+# BENCHMARK visual: warung nasi goreng pinggir jalan, malam setelah hujan.
+# Dipakai untuk mengukur kualitas: rig 2D berlapis, interaksi (duduk, makan, memasak), cahaya praktis hangat
+# vs ambient dingin, aspal basah + genangan, bokeh, grading.
+judul: Satu Bungkus Lagi
+suara: id-ID-ArdiNeural
+kecepatan: "-5%"
+jeda: 0.4
+narasi:
+  - {id: n1, teks: "Jam sebelas malam. Hujan baru saja reda."}
+  - {id: n2, teks: "Cuma gerobak nasi goreng Pak Darto yang masih menyala."}
+  - {id: n3, teks: "Pak, satu lagi ya. Dibungkus, pedas.", nada: "+6Hz"}
+  - {id: n4, teks: "Tumben, Jal. Buat siapa?", nada: "-10Hz", kecepatan: "-10%"}
+  - {id: n5, teks: "Buat istri di rumah, Pak. Hari ini dia ulang tahun.", nada: "+6Hz", jeda: 2.8}   # jeda: penutup menahan kedua tokoh
+
+latar:
+  lokasi: jalan_kota
+  waktu: malam
+  cuaca: habis_hujan          # aspal basah & genangan, udara lembap, tanpa butiran hujan
+  acak: 31
+  nama_toko: [APOTEK, LAUNDRY, FOTOKOPI, BENGKEL, PULSA, SEMBAKO]
+  lampu_kiri: [-9, 14, 28, 42]   # tidak ada tiang tepat di depan warung
+  lampu_hias: false
+  toko_buka: 0.25            # jam 11 malam: kebanyakan toko sudah tutup, papan neon mati
+  terang_neon: 0.5
+  jendela_nyala: 0.2
+  terang_jendela: 0.6
+  umbul_umbul: [16, 30]
+  efek: [ngengat, daun]
+  properti:
+    - {jenis: gerobak_makan, nama: gerobak, posisi: [-5.9, 4.2], tulisan: "NASGOR PAK DARTO", warna: biru}
+    - {jenis: motor, nama: motor, posisi: [-3.25, 6.9], warna: hijau, arah: 15}      # diparkir di belakang: tidak jadi latar depan gelap
+    - {jenis: meja_lipat, posisi: [-4.7, 5.9]}
+    - {jenis: dingklik, posisi: [-4.9, 6.6], warna: biru}
+    - {jenis: aset, id: plastic_crate_01, posisi: [-6.95, 3.55], arah: 8}            # krat minuman (CC0) di belakang penjual
+    - {jenis: aset, id: plastic_crate_01, posisi: [-6.95, 3.55], arah: -4, z: 0.265}
+    - {jenis: aset, id: plastic_crate_01, posisi: [-6.92, 3.98], arah: 80}
+
+tokoh:
+  darto:                       # penjual, berdiri di balik gerobak
+    posisi: [-6.5, 4.57]       # di luar badan gerobak (lolos uji volume tubuh), di depan kompor sisi penjual
+    hadap: gerobak
+    tinggi: 1.85
+    rupa: {kulit: sawo, baju: putih, celemek: merah_tua, handuk: krem, kumis: true, rambut: [cepak, abu]}
+  jali:                        # pembeli ojol, duduk di dingklik sambil makan
+    posisi: [-5.4, 2.85]       # di ujung depan gerobak, sisi pembeli
+    hadap: darto
+    rupa: {kulit: langsat, jaket: ojol, topi: [helm, ojol], celana: hitam}
+
+aksi:
+  - {tokoh: darto, lakukan: masak, dari: 0, sampai: n4, benda: sutil}
+  - {tokoh: jali, lakukan: duduk, dari: 0}
+  - {tokoh: jali, lakukan: makan, dari: 0, sampai: n3, benda: piring}
+  - {tokoh: jali, lakukan: bicara, dari: n3, ekspresi: senyum}
+  - {tokoh: jali, lakukan: pegang, dari: n3, benda: piring}
+  - {tokoh: darto, lakukan: melirik, dari: n3, sampai: n4, arah: kanan}
+  - {tokoh: darto, lakukan: bicara, dari: n4, ekspresi: kaget, lalu: senyum, hadap: jali}
+  - {tokoh: jali, lakukan: bicara, dari: n5, ekspresi: senyum, lalu: senyum}
+  - {tokoh: darto, lakukan: senyum, dari: "n5:ulang"}
+  - {tokoh: jali, lakukan: senyum, dari: "n5:tahun"}
+
+shot:
+  # establishing singkat & rendah -> langsung memperkenalkan gerobak
+  - {mulai: n1, kamera: pembuka, subjek: gerobak}
+  # medium two-shot: gerobak sebagai pusat, penjual & pembeli dalam satu bingkai
+  - {mulai: "n1:hujan", kamera: penuh, subjek: darto, ke_arah: jali, sudut: -35, jarak: 1.3}
+  # medium Darto: ekspresi, tangan, kompor & sebagian gerobak (tanpa tiang di depan wajah)
+  - {mulai: n2, kamera: sedang, subjek: darto, sudut: -10}
+  # detail wajan: nasi, api, uap, ujung sutil mengaduk
+  - {mulai: "n2:Pak", kamera: detail, subjek: gerobak.wajan, tinggi: 0.5, jarak: 1.2, sudut: -25}
+  # interaksi makan: Jali menyuap dari piring
+  - {mulai: "n2:menyala", kamera: sedang, subjek: jali, jarak: 0.95, sudut: 40}
+  # MCU Jali (shot), lalu OTS lewat bahu Jali ke Darto (reverse), MCU Darto
+  - {mulai: n3, kamera: sedang_dekat, subjek: jali, sudut: 40}
+  - {mulai: n4, kamera: lewat_bahu, subjek: jali, ke_arah: darto}
+  - {mulai: "n4:buat", kamera: sedang_dekat, subjek: darto, sudut: 15}
+  - {mulai: n5, kamera: sedang_dekat, subjek: jali, sudut: 40}
+  - {mulai: "n5:hari", kamera: dekat, subjek: jali, gerak: maju, sudut: 40}
+  # penutup: tahan pada kedua tokoh, lalu kamera menjauh pelan
+  - {mulai: "n5:tahun", kamera: penutup, subjek: darto, ke_arah: jali, tahan: 0.65, sudut: -35, jarak: 1.3}
+
+musik: {suasana: haru, volume: 0.07}
+suara_latar: [kota, jangkrik]
+efek_suara:
+  - {jenis: langkah, saat: 0, durasi: 0.1, volume: 0.0}

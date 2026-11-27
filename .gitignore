@@ -1,0 +1,34 @@
+# --- Lingkungan Python ---
+.venv/
+__pycache__/
+*.pyc
+
+# --- Hasil generate (bisa dibuat ulang dengan make.py; ukurannya puluhan GB) ---
+# build/ cerita: frame render, scene.blend, audio TTS, cache tokoh, laporan validasi
+build/
+stories/*/build/
+stories/*/output/
+# paket review & hasil phase (paket review Phase 4.2 ada di repo terpisah phase42-review-package)
+output/
+
+# --- File sementara Blender & media ---
+*.blend1
+*.blend2
+*.mp4
+*.wav
+*.zip
+*.log
+
+# --- Rahasia / kredensial (jangan pernah di-commit) ---
+.env
+.env.*
+*.pem
+*.key
+credentials*.json
+token*.json
+
+# --- Editor / OS ---
+.vscode/
+.idea/
+.DS_Store
+*.swp

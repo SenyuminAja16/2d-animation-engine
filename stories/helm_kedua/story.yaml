@@ -1,0 +1,84 @@
+# =====================================================================
+#  TEMPLATE CERITA  —  salin dengan:  .venv/bin/python make.py baru <nama>
+#  Lalu:  make.py stories/<nama> --cek        (contact sheet, ~1 menit)
+#         make.py stories/<nama> --pratinjau  (video cepat, ~5-10 menit)
+#         make.py stories/<nama>              (video final 1080x1920)
+#  Panduan lengkap semua pilihan: README.md
+# =====================================================================
+
+judul: Helm Kedua
+suara: id-ID-ArdiNeural          # narator: id-ID-ArdiNeural (pria) / id-ID-GadisNeural (wanita)
+kecepatan: "-5%"                 # kecepatan bicara, mis. "-10%" lebih lambat, "+5%" lebih cepat
+jeda: 0.45                       # jeda (detik) sesudah tiap baris
+
+# --- NARASI ----------------------------------------------------------
+# Setiap baris punya 'id' yang dipakai sebagai patokan waktu (cue).
+# Bisa ganti suara per baris (mis. untuk dialog tokoh perempuan).
+narasi:
+  - {id: n1, teks: "Setiap malam, Bang Jali parkir di depan apotek dengan dua helm di motornya."}
+  - {id: n2, teks: "Penjual martabak di sebelahnya akhirnya penasaran."}
+  - {id: n3, teks: "Buat siapa helm satunya, Bang?", suara: id-ID-GadisNeural, jeda: 0.6}
+  - {id: n4, teks: "Bang Jali cuma tersenyum, lalu melambai ke arah pintu apotek."}
+  - {id: n5, teks: "Anaknya keluar, baru selesai shift malam pertamanya. Helm kedua itu, selalu untuk dia."}
+
+# --- LATAR -----------------------------------------------------------
+# Jalan membentang ke depan (sumbu Y). Aspal x=-4..4, trotoar kiri x=-7..-4, kanan x=4..7.
+latar:
+  jenis: jalan_malam
+  acak: 21                       # ganti angka -> susunan & warna ruko berbeda
+  nama_toko: [APOTEK, LAUNDRY, BAKSO, FOTOKOPI, SALON, PULSA]
+  basah: 0.6                     # 0 kering .. 1 banyak genangan
+  efek: [ngengat, daun]
+  properti:
+    - {jenis: motor, posisi: [-3.4, 1.2], warna: merah}
+    - {jenis: gerobak, posisi: [-6.1, 7.0], tulisan: "MARTABAK", warna: merah_tua}
+
+# --- TOKOH -----------------------------------------------------------
+# posisi [x, y] di lantai. 'rupa' menentukan gambar tokoh (lihat README).
+tokoh:
+  jali:
+    posisi: [-4.8, 0.6]
+    rupa: {kulit: sawo, jaket: ojol, topi: [helm, ojol], celana: hitam, kumis: true}
+  ibu:
+    posisi: [-5.0, 5.4]
+    rupa: {kulit: langsat, hijab: ungu, baju: krem, celemek: coklat, tangan: pinggang}
+  anak:
+    posisi: [-5.4, 16]
+    tinggi: 1.6
+    tampil: ["n4:melambai", end]   # baru muncul saat ayahnya melambai
+    rupa: {kulit: langsat, hijab: tosca, baju: putih, celana: biru_tua, tas: coklat}
+
+# --- SHOT KAMERA -----------------------------------------------------
+# 'mulai' = cue kapan shot dimulai; shot berakhir saat shot berikutnya mulai.
+# kamera: pembuka | penutup | dekat | sedang | penuh | lebar | bawah | atas | detail | lewat_bahu | bebas
+# gerak:  maju | mundur | geser_kiri | geser_kanan | naik | diam | zoom | guncang | crane_naik | crane_turun
+shot:
+  - {mulai: n1, kamera: pembuka, subjek: jali}
+  - {mulai: "n1:parkir-0.1", kamera: sedang, subjek: jali}
+  - {mulai: "n1:dua-0.1", kamera: detail, subjek: motor}
+  - {mulai: n2, kamera: lebar, subjek: ibu}
+  - {mulai: n3, kamera: dekat, subjek: ibu, gerak: [maju, zoom]}
+  - {mulai: n4, kamera: sedang, subjek: jali}
+  - {mulai: "n4:melambai", kamera: lewat_bahu, subjek: jali, ke_arah: anak}
+  - {mulai: n5, kamera: penuh, subjek: anak, gerak: mundur}
+  - {mulai: "n5:helm-0.1", kamera: dekat, subjek: jali}
+  - {mulai: "n5:untuk-0.2", kamera: penutup, subjek: jali}
+
+# --- AKSI TOKOH ------------------------------------------------------
+# lakukan: diam | senyum | sedih | marah | kaget | menoleh | menunjuk | melambai | meniup
+#          | bicara (mulut bergerak mengikuti kata) | jalan (butuh 'ke') | sembunyi | muncul
+aksi:
+  - {tokoh: ibu, lakukan: menoleh, dari: n2, sampai: n3}
+  - {tokoh: ibu, lakukan: bicara, dari: n3, sampai: "n3:bang.end", ekspresi: kaget, lalu: senyum}
+  - {tokoh: jali, lakukan: senyum, dari: n4}
+  - {tokoh: jali, lakukan: melambai, dari: "n4:melambai", sampai: n5, lalu: senyum}
+  - {tokoh: anak, lakukan: jalan, dari: "n4:melambai", sampai: "n5:untuk", ke: [-5.4, 4.2], arah: depan, lalu: senyum}
+
+# --- SUARA -----------------------------------------------------------
+musik: {suasana: haru, volume: 0.07}      # haru | ceria | tegang | misteri | tidak
+suara_latar: [jangkrik, kota]             # jangkrik | kota | hujan
+efek_suara:                               # peluit | bip | meong | klakson | langkah | ketuk | motor | whoosh_naik | whoosh_turun
+  - {jenis: langkah, saat: n5, durasi: 3.0, volume: 0.6}
+# (whoosh untuk kamera pembuka/penutup dan bunyi peluit saat 'meniup' ditambahkan otomatis)
+
+subtitle: {ukuran: 96, posisi: 640, warna_sorot: "#FFD400", maks_kata: 3}

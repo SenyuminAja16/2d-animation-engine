@@ -1,0 +1,59 @@
+judul: Uji gang_kampung
+suara: id-ID-ArdiNeural
+narasi:
+- id: n1
+  teks: Pak Darto selalu datang paling awal.
+- id: n2
+  teks: Bu Sri sudah menunggu sambil tersenyum.
+  suara: id-ID-GadisNeural
+latar:
+  lokasi: gang_kampung
+  waktu: malam
+  cuaca: cerah
+  properti:
+  - jenis: sepeda
+    posisi:
+    - -1.5
+    - 5.5
+tokoh:
+  darto:
+    posisi:
+    - -0.6
+    - 1.0
+    rupa:
+      kulit: sawo
+      baju: biru
+      celana: hitam
+      topi: peci
+      kumis: true
+  sri:
+    posisi:
+    - 0.6
+    - 3.5
+    rupa:
+      kulit: langsat
+      hijab: pink
+      baju: krem
+shot:
+- mulai: n1
+  kamera: pembuka
+  subjek: darto
+- mulai: n1:datang
+  kamera: sedang
+  subjek: darto
+- mulai: n2
+  kamera: lebar
+  subjek: sri
+- mulai: n2:sambil
+  kamera: dekat
+  subjek: sri
+- mulai: n2:tersenyum
+  kamera: penutup
+  subjek: sri
+aksi:
+- tokoh: sri
+  lakukan: senyum
+  dari: n2
+musik:
+  suasana: ceria
+  volume: 0.07

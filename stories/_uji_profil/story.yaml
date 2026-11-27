@@ -1,0 +1,43 @@
+# UJI PHASE 4.1-B: tampak PROFIL (samping) dasar yang umum.
+#  - dua tokoh BARU (bukan Darto/Jali/Sri/Dimas): Budi (topi, kacamata, kumis) dan Rina (rambut panjang, tanpa hijab)
+#  - saling berhadapan; kamera dari beberapa arah (sudut 0 / 45 / 90 / -90) -> tampak depan, 3/4, profil kanan & kiri
+#  - mata fokus-bawah vs ngantuk vs sedih vs kedip juga muncul (ekspresi)
+# Tidak ada parameter khusus di engine untuk cerita ini.
+judul: Uji Tampak Profil
+suara: id-ID-ArdiNeural
+jeda: 0.3
+narasi:
+  - {id: n1, teks: "Budi dan Rina bertemu di depan rumah."}
+  - {id: n2, teks: "Rina, kamu sudah makan?", suara: id-ID-ArdiNeural}
+  - {id: n3, teks: "Belum, aku masih mengantuk.", suara: id-ID-GadisNeural}
+  - {id: n4, teks: "Ayo, kita cari sarapan bersama.", suara: id-ID-ArdiNeural}
+  - {id: n5, teks: "Rina sedih karena warungnya tutup.", }
+
+latar:
+  lokasi: gang_kampung
+  waktu: siang
+  acak: 3
+
+tokoh:
+  budi:
+    posisi: [0.0, 1.0]
+    hadap: rina
+    rupa: {kulit: sawo, baju: biru, celana: hitam, topi: [topi, merah], kacamata: true, kumis: true}
+  rina:
+    posisi: [1.3, 1.0]
+    hadap: budi
+    tinggi: 1.5
+    rupa: {kulit: kuning, rambut: [panjang, coklat], baju: hijau, celana: krem}
+
+aksi:
+  - {tokoh: budi, lakukan: bicara, dari: n2, ekspresi: senyum, hadap: rina}
+  - {tokoh: rina, lakukan: bicara, dari: n3, ekspresi: ngantuk, hadap: budi}
+  - {tokoh: budi, lakukan: bicara, dari: n4, ekspresi: senyum, hadap: rina}
+  - {tokoh: rina, lakukan: sedih, dari: n5}
+
+shot:
+  - {mulai: n1, kamera: lebar, subjek: budi, sudut: 90}
+  - {mulai: n2, kamera: sedang, subjek: budi, sudut: 90}
+  - {mulai: n3, kamera: sedang, subjek: rina, sudut: -90}
+  - {mulai: n4, kamera: penuh, subjek: budi, sudut: -90}
+  - {mulai: n5, kamera: sedang, subjek: rina, sudut: 90}

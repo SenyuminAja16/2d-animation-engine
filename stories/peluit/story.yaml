@@ -1,0 +1,71 @@
+judul: Peluit Jam Satu Pagi
+suara: id-ID-ArdiNeural        # id-ID-ArdiNeural (pria) / id-ID-GadisNeural (wanita)
+kecepatan: "-6%"
+
+narasi:
+  - {id: s1, teks: "Di suatu malam, ada seorang tukang parkir yang selalu meniup peluit ke jalan yang kosong."}
+  - {id: s2, teks: "Tepat jam satu pagi, Pak Udin berdiri di bawah lampu jalan, lalu meniup peluit panjang."}
+  - {id: s3, teks: "Tidak ada motor. Tidak ada mobil."}
+  - {id: s4, teks: "Penjual kopi di seberang akhirnya bertanya. Buat siapa, Pak?"}
+  - {id: s5, teks: "Pak Udin menunjuk ujung jalan. Seorang perawat berjalan pulang sendirian, dan langkahnya jadi lebih tenang begitu mendengar peluit itu."}
+  - {id: s6, teks: "Supaya dia tahu, ada yang jaga sampai rumah."}
+
+latar:
+  jenis: jalan_malam
+  properti:
+    - {jenis: gerobak, posisi: [5.6, 3.6], tulisan: "KOPI 24 JAM", jam: "01:00"}
+    - {jenis: rambu_parkir, posisi: [-4.35, 4.0]}
+    - {jenis: garis_parkir, posisi: [-3.0, 3.5], jumlah: 4}
+
+tokoh:
+  udin:
+    posisi: [-4.9, 1.2]
+    rupa: {kulit: sawo, rambut: [cepak, abu], topi: [topi, biru], rompi: oranye, kumis: true, alat: peluit}
+  kopi:
+    posisi: [5.0, 2.4]
+    rupa: {kulit: langsat, rambut: [poni, hitam], baju: putih, celemek: coklat, handuk: hijau, tangan: pinggang}
+  perawat:
+    posisi: [-5.3, 19]
+    tinggi: 1.65
+    diam: back
+    rupa: {kulit: langsat, rambut: [sanggul, hitam], dress: tosca, tas: coklat}
+  kucing:
+    jenis: kucing
+    warna: oranye
+    posisi: [-3.0, 2.5]
+    tampil: ["s3:tidak#2-0.1", s4]
+
+shot:
+  - {mulai: s1, kamera: pembuka, subjek: udin}
+  - {mulai: "s1:ada-0.1", kamera: sedang, subjek: udin}
+  - {mulai: "s1:meniup-0.08", kamera: lebar, subjek: udin}
+  - {mulai: s2, kamera: detail, subjek: gerobak.jam}
+  - {mulai: "s2:pak-0.1", kamera: bawah, subjek: udin}
+  - {mulai: "s2:lalu-0.05", kamera: dekat, subjek: udin, gerak: [maju, zoom]}
+  - {mulai: s3, kamera: bebas, posisi_kamera: [[-0.5, 0.4, 0.3], [-1.3, 0.6, 0.38]], target: [[-3.2, 9, 0.3], [-3.5, 9.5, 0.3]]}
+  - {mulai: "s3:tidak#2-0.1", kamera: atas, subjek: kucing}
+  - {mulai: s4, kamera: sedang, subjek: kopi}
+  - {mulai: "s4:buat-0.15", kamera: dekat, subjek: kopi, gerak: [maju, zoom]}
+  - {mulai: s5, kamera: lewat_bahu, subjek: udin, ke_arah: perawat}
+  - {mulai: "s5:seorang-0.1", kamera: penuh, subjek: perawat, lensa: 50}
+  - {mulai: "s5:dan-0.1", kamera: sedang, subjek: perawat, gerak: geser_kiri}
+  - {mulai: "s5:itu.end+0.45", kamera: sedang, subjek: udin}
+  - {mulai: "s6:sampai-0.2", kamera: penutup, subjek: udin}
+
+aksi:
+  - {tokoh: udin, lakukan: meniup, dari: "s1:meniup", sampai: "s1:kosong.end+0.5"}
+  - {tokoh: udin, lakukan: menoleh, dari: "s2:pak-0.1", sampai: "s2:lalu-0.05"}
+  - {tokoh: udin, lakukan: meniup, dari: "s2:meniup", sampai: "s3+0.4"}
+  - {tokoh: udin, lakukan: menunjuk, dari: s5, sampai: "s5:seorang-0.1", lalu: menoleh}
+  - {tokoh: udin, lakukan: senyum, dari: "s5:itu.end+0.45"}
+  - {tokoh: udin, lakukan: bicara, dari: "s6:supaya", sampai: "s6:jaga.end", ekspresi: senyum}
+  - {tokoh: kopi, lakukan: bicara, dari: "s4:buat", sampai: "s4:pak.end", ekspresi: kaget, lalu: diam}
+  - {tokoh: perawat, lakukan: jalan, dari: s5, sampai: end, ke: [-5.3, 27], arah: belakang}
+  - {tokoh: kucing, lakukan: jalan, dari: "s3:tidak#2-0.1", sampai: "s4-0.05", ke: [2.4, 2.5]}
+
+musik: {suasana: haru, volume: 0.07}
+suara_latar: [jangkrik, kota]
+efek_suara:
+  - {jenis: bip, saat: "s2+0.1"}
+  - {jenis: meong, saat: "s3:tidak#2+0.5", volume: 0.8}
+  - {jenis: peluit, saat: "s5:peluit", durasi: 0.9, volume: 0.5}

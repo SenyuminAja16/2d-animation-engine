@@ -1,0 +1,13 @@
+{
+  "title": "Peluit Jam Satu Pagi",
+  "voice": "id-ID-ArdiNeural",
+  "rate": "-6%",
+  "shots": [
+    {"id": "s1", "text": "Di suatu malam, ada seorang tukang parkir yang selalu meniup peluit ke jalan yang kosong."},
+    {"id": "s2", "text": "Tepat jam satu pagi, Pak Udin berdiri di bawah lampu jalan, lalu meniup peluit panjang."},
+    {"id": "s3", "text": "Tidak ada motor. Tidak ada mobil."},
+    {"id": "s4", "text": "Penjual kopi di seberang akhirnya bertanya. Buat siapa, Pak?"},
+    {"id": "s5", "text": "Pak Udin menunjuk ujung jalan. Seorang perawat berjalan pulang sendirian, dan langkahnya jadi lebih tenang begitu mendengar peluit itu."},
+    {"id": "s6", "text": "Supaya dia tahu, ada yang jaga sampai rumah."}
+  ]
+}

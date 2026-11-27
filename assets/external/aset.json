@@ -1,0 +1,237 @@
+[
+ {
+  "id": "asphalt_02",
+  "jenis": "tekstur",
+  "nama": "Asphalt 02",
+  "penulis": [
+   "Rob Tuytel"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/asphalt_02",
+  "dimensi_mm": [
+   3000.000238418579,
+   3000
+  ],
+  "berkas": [
+   "diff.jpg",
+   "nor.jpg",
+   "rough.jpg",
+   "arm.jpg",
+   "disp.jpg"
+  ],
+  "kegunaan": "aspal jalan: agregat & retak halus (dicampur genangan prosedural)",
+  "diunduh": "2026-11-25"
+ },
+ {
+  "id": "concrete_pavers_02",
+  "jenis": "tekstur",
+  "nama": "Concrete Pavers 02",
+  "penulis": [
+   "Amal Kumar"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/concrete_pavers_02",
+  "dimensi_mm": [
+   2000,
+   2000
+  ],
+  "berkas": [
+   "diff.jpg",
+   "nor.jpg",
+   "rough.jpg",
+   "arm.jpg",
+   "disp.jpg"
+  ],
+  "kegunaan": "paving trotoar depan ruko",
+  "diunduh": "2026-11-25"
+ },
+ {
+  "id": "damaged_plaster",
+  "jenis": "tekstur",
+  "nama": "Damaged Plaster",
+  "penulis": [
+   "Amal Kumar"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/damaged_plaster",
+  "dimensi_mm": [
+   1850.0001430511475,
+   1850.0001430511475
+  ],
+  "berkas": [
+   "diff.jpg",
+   "nor.jpg",
+   "rough.jpg",
+   "arm.jpg",
+   "disp.jpg"
+  ],
+  "kegunaan": "plester dinding ruko yang lapuk (normal & kekasaran; warna cat tetap prosedural)",
+  "diunduh": "2026-11-25"
+ },
+ {
+  "id": "rusty_corrugated_iron",
+  "jenis": "tekstur",
+  "nama": "Rusty Corrugated Iron",
+  "penulis": [
+   "Charlotte Baglioni"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/rusty_corrugated_iron",
+  "dimensi_mm": [
+   2000,
+   2000
+  ],
+  "berkas": [
+   "diff.jpg",
+   "nor.jpg",
+   "rough.jpg",
+   "arm.jpg",
+   "disp.jpg"
+  ],
+  "kegunaan": "atap seng / kanopi ruko",
+  "diunduh": "2026-11-25"
+ },
+ {
+  "id": "rusty_metal_02",
+  "jenis": "tekstur",
+  "nama": "Rusty Metal 02",
+  "penulis": [
+   "Rob Tuytel"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/rusty_metal_02",
+  "dimensi_mm": [
+   1000,
+   1000
+  ],
+  "berkas": [
+   "diff.jpg",
+   "nor.jpg",
+   "rough.jpg",
+   "arm.jpg",
+   "disp.jpg"
+  ],
+  "kegunaan": "logam berkarat: rangka gerobak, tiang, pagar",
+  "diunduh": "2026-11-25"
+ },
+ {
+  "id": "exterior_aircon_unit",
+  "jenis": "model",
+  "nama": "Exterior Aircon Unit",
+  "penulis": [
+   "Monsta3D"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/exterior_aircon_unit",
+  "dimensi_mm": [
+   1799.971342086792,
+   374.15920197963715,
+   927.8970956802368
+  ],
+  "berkas": [
+   "exterior_aircon_unit_1k.gltf"
+  ],
+  "kegunaan": "unit luar AC di dinding ruko",
+  "diunduh": "2026-11-25"
+ },
+ {
+  "id": "potted_plant_01",
+  "jenis": "model",
+  "nama": "Potted Plant 01",
+  "penulis": [
+   "Rico Cilliers"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/potted_plant_01",
+  "dimensi_mm": [
+   588.9185070991516,
+   636.6117596626282,
+   1350.7787585258484
+  ],
+  "berkas": [
+   "potted_plant_01_1k.gltf"
+  ],
+  "kegunaan": "tanaman pot depan ruko",
+  "diunduh": "2026-11-25"
+ },
+ {
+  "id": "potted_plant_02",
+  "jenis": "model",
+  "nama": "Potted Plant 02",
+  "penulis": [
+   "Rico Cilliers"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/potted_plant_02",
+  "dimensi_mm": [
+   701.1570334434509,
+   657.3865860700607,
+   841.1787391305552
+  ],
+  "berkas": [
+   "potted_plant_02_1k.gltf"
+  ],
+  "kegunaan": "tanaman pot depan ruko",
+  "diunduh": "2026-11-25"
+ },
+ {
+  "id": "potted_plant_04",
+  "jenis": "model",
+  "nama": "Potted Plant 04",
+  "penulis": [
+   "James Ray Cock"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/potted_plant_04",
+  "dimensi_mm": [
+   170.27407884597778,
+   185.9453096985817,
+   267.5964875961654
+  ],
+  "berkas": [
+   "potted_plant_04_1k.gltf"
+  ],
+  "kegunaan": "tanaman pot depan ruko",
+  "diunduh": "2026-11-25"
+ },
+ {
+  "id": "plastic_crate_01",
+  "jenis": "model",
+  "nama": "Plastic Crate 01",
+  "penulis": [
+   "PierreB3D"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/plastic_crate_01",
+  "dimensi_mm": [
+   298.00063371658325,
+   408.00413489341736,
+   264.1694247722626
+  ],
+  "berkas": [
+   "plastic_crate_01_1k.gltf"
+  ],
+  "kegunaan": "krat plastik di samping gerobak",
+  "diunduh": "2026-11-25"
+ },
+ {
+  "id": "plastic_bottle_gallon",
+  "jenis": "model",
+  "nama": "Plastic Bottle Gallon",
+  "penulis": [
+   "Rahul Chaudhary"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/plastic_bottle_gallon",
+  "dimensi_mm": [
+   166.28039628267288,
+   126.3512596487999,
+   274.4927511084825
+  ],
+  "berkas": [
+   "plastic_bottle_gallon_1k.gltf"
+  ],
+  "kegunaan": "galon air di warung",
+  "diunduh": "2026-11-25"
+ }
+]

@@ -1,0 +1,66 @@
+# UJI GENERALISASI KE-3 (Phase 4.2-D): cerita kecil BARU di lingkungan luar yang SUDAH ADA (gang_kampung), sore hari.
+#  - tokoh berbeda dari benchmark & cerita ke-2: Pak Harjo (tua, peci, batik cokelat, kulit gelap), Wulan (muda,
+#    rambut panjang) — proporsi & siluet berbeda
+#  - primitif yang dipakai ulang (tanpa kode baru): makan (piring + sendok), pegang piring satu tangan,
+#    ambil dari meja, serahkan (berdiri -> duduk, gang sempit 3,6 m: tabrakan dunia relevan), minum
+#  - komposisi kamera dari solver umum (Phase 4.2-C); tidak ada parameter khusus engine untuk cerita ini
+judul: Kopi Sore di Gang
+suara: id-ID-ArdiNeural
+jeda: 0.3
+narasi:
+  - {id: n1, teks: "Sore itu, Pak Harjo makan nasi uduk di bangku depan rumahnya."}
+  - {id: n2, teks: "Wulan, tetangganya, membawakan secangkir kopi dari meja."}
+  - {id: n3, teks: "Kopinya, Pak. Masih hangat.", suara: id-ID-GadisNeural, nada: "+15Hz", jeda: 0.05}
+  - {id: n4, teks: "Wah, pas sekali. Terima kasih, Wulan."}
+  - {id: n5, teks: "Pak Harjo menyeruput kopinya pelan-pelan, menikmati sore di gang."}
+
+latar:
+  lokasi: gang_kampung
+  waktu: senja
+  cuaca: cerah
+  acak: 11
+  properti:
+    - {jenis: bangku, nama: bangku, posisi: [-1.45, 3.0], arah: 0}
+    - {jenis: meja_lipat, nama: meja_kopi, posisi: [-1.4, 4.55]}
+    - {jenis: pot_tanaman, posisi: [-1.6, 1.6]}
+    - {jenis: sepeda, posisi: [1.45, 5.6]}
+
+tokoh:
+  harjo:
+    posisi: [-1.45, 3.0]
+    hadap: wulan
+    tinggi: 1.68
+    rupa: {kulit: gelap, baju: [130, 82, 40], celana: [60, 58, 52], topi: peci, kumis: true, umur: tua}
+  wulan:
+    posisi: [-1.0, 4.45]          # mulai di samping meja kopi, lalu berjalan ke Harjo (bawa sambil jalan)
+    hadap: meja_kopi
+    tinggi: 1.58
+    rupa: {kulit: langsat, rambut: [panjang, hitam], baju: [70, 130, 110], celana: [50, 52, 80]}
+
+aksi:
+  - {tokoh: harjo, lakukan: duduk, dari: 0, kursi: bangku.duduk1}
+  - {tokoh: harjo, lakukan: makan, dari: 0, sampai: n2, benda: piring}
+  - {tokoh: harjo, lakukan: pegang, dari: n2, benda: piring}
+  - {tokoh: wulan, lakukan: ambil, dari: n2, benda: kopi, tempat: meja_kopi.meja}
+  - {tokoh: wulan, lakukan: jalan, dari: "n2:kopi", sampai: n3, ke: [-1.05, 3.25]}
+  - {tokoh: wulan, lakukan: hadap, dari: "n2:kopi", hadap: harjo}       # berbalik ke Harjo saat mulai berjalan
+  - {tokoh: wulan, lakukan: bicara, dari: n3, ekspresi: senyum, hadap: harjo}
+  - {tokoh: wulan, lakukan: serahkan, dari: "n3:Masih", benda: kopi, ke: harjo}
+  - {tokoh: harjo, lakukan: bicara, dari: n4, ekspresi: senyum, lalu: senyum, hadap: wulan}
+  - {tokoh: harjo, lakukan: minum, dari: n5, sampai: "n5:menikmati", benda: kopi}
+  - {tokoh: wulan, lakukan: senyum, dari: "n5:menikmati"}
+
+shot:
+  # gang sempit: aksi berlangsung SEPANJANG dinding (sumbu y) -> two-shot dari sisi tengah gang melihat keduanya
+  # (profil/3/4), wajah tidak saling menutupi; serah-terima di dalam bingkai (keterlihatan aksi)
+  - {mulai: n1, kamera: pembuka, subjek: harjo}
+  - {mulai: "n1:nasi", kamera: sedang, subjek: harjo, sudut: 30}
+  - {mulai: n2, kamera: penuh, subjek: wulan, ke_arah: harjo, sudut: 10}
+  - {mulai: n3, kamera: sedang, subjek: wulan, ke_arah: harjo, sudut: 10}
+  - {mulai: n4, kamera: sedang_dekat, subjek: harjo, sudut: 20}
+  - {mulai: n5, kamera: sedang, subjek: harjo, sudut: 30}
+  - {mulai: "n5:menikmati", kamera: penutup, subjek: harjo, ke_arah: wulan, tahan: 0.6, sudut: 10}
+
+musik:
+  suasana: ceria       # Phase 4.2: "tenang" tidak dikenal mesin audio (gagal di langkah audio sesudah render)
+  volume: 0.06
