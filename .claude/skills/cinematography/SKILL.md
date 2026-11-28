@@ -26,3 +26,15 @@ Tools: `camera.suggest`, `camera.compose`, `camera.set_lens`, `camera.set_focus`
   screen direction across the cut, and check the cut pair on the event sheet (cut:N-M rows).
 - Establishing shots: crop empty ceiling/floor (subject >= 40 % of frame height); a wide only if it reads in 2 s.
 - Every camera edit on a shot with an open defect counts as a repair attempt (all camera tools, not only repair.*).
+
+## Practical notes (moved_mug validation)
+- `insert` on a character aims at the HEAD. Shot subjects are cast members or named props under setting: props; layout props
+  (island, sofa) and held props are not. For an object insert use `camera: custom` with `camera_position` (one
+  point or [start, end]) + `target` + `lens`, and NO `subject` (the occlusion solver and composition pass then leave
+  it alone). Aim it at a static object on its anchor, not at a held prop (held props follow the camera-facing card).
+- 3/4 views need a world facing on the character (`facing: <angle>|[x,y]|<name>`) and shot `angle` 20-30
+  (front view < 38 degrees between body and camera, 3/4 up to 140, profile 72-108). `facing: camera` is always front.
+- Two-shots: `camera: full|medium|ending` + `subject` + `toward` -> camera on the viewer side of the pair, `angle`
+  default 40 (smaller = flatter profiles).
+- 9:16 frames show a lot of floor/ceiling on full/wide shots; prefer medium coverage or a longer lens for sets.
+- `camera.suggest` is line-level and geometry-blind: check its proposals with `camera.preview` before using them.

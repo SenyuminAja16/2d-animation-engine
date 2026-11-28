@@ -10,27 +10,38 @@ You are the single orchestrator. Every operation goes through registered tools (
 read a tool's contract with `python -m studio tools describe <id>` before first use. Results are JSON ToolResults
 (`--json`): trust `status`/`qc_status`, never claim a PASS a tool did not return.
 
-## Workflow (cheap first)
+## Workflow (cheap first, hardest shots first)
 1. Triage the request. Check the style is available (`style.list`; `stickman` is reserved and returns NOT_SUPPORTED;
    never fall back silently to another style). Check every requested action/location/prop against
    `style.inspect` capabilities; report unsupported items with the listed fallback BEFORE building.
-2. `project.create` -> write `production.yaml` (docs/studio/PRODUCTION_SCHEMA.md). English, en-US voices,
+2. Capability-aware storyboard (direction-and-storyboard skill) BEFORE writing shots: list the visually critical
+   beats, rate each supported / partial / high-risk / unsupported against `style.inspect`, `environment.inspect` and
+   docs/studio/KNOWN_LIMITATIONS.md, pick a practical visual for every risky beat that keeps its meaning, and name
+   the 1-3 hardest shots. Continuous on-screen physical interaction is not required to tell a story.
+3. `project.create` -> write `production.yaml` (docs/studio/PRODUCTION_SCHEMA.md). English, en-US voices,
    9:16 1080x1920 30 fps, 20-60 s unless the user says otherwise. Factual content: `content_type: factual` and a
    sources.yaml (see research-and-script).
-3. `python -m studio plan <id>` (validate + TTS + characters + plan; no Blender). Fix every BLOCKER/MAJOR from
-   `story.validate` / `qc.config`.
-   Then `creative.check` (hook length, pace, beat order, cadence, interaction visibility) -- free.
-4. `python -m studio preview <id>` (scene build + archived contact sheet, local), then `render.event_sheet`
+4. `python -m studio plan <id>` (validate + TTS + characters + plan; no Blender). Fix every BLOCKER/MAJOR from
+   `story.validate`. `creative.check` is an advisory heuristic: fix what it rightly flags, but do not re-tune a
+   working script line by line to hit a words/s number, and never treat its PASS as artistic acceptance.
+5. Critical-shot feasibility gate (before the full preview): `tools run pipeline.run --project <id> --stages
+   validate,voice,characters,plan,scene`, then only the hardest shots: `tools run camera.preview --shot N`, `tools run
+   render.event_sheet --window win:...` for each critical interaction, `qc.interaction`, `qc.occlusion`,
+   `qc.camera_clipping`, `interaction.inspect`. Check: subject and prop visible, reach OK, no set geometry between
+   camera and the action, the beat reads, framing fits, style can show it. Ask `qc-reviewer` for these stills.
+   Not feasible -> change the storyboard/coverage now (edits before the first QC report are plain edits, not repair
+   attempts). Use `camera.compare` (one scene build per candidate) only on a shot that is still in doubt.
+6. `python -m studio preview <id>` (scene build + archived contact sheet, local), then `render.event_sheet`
    (frames before/at/after every interaction, cut and expression -- critical handovers first). LOOK at both and
    record verdicts with `qc.review --evidence <archived path> --frames ... [--window win:...]`. A self-review is
    labelled self; ask the `qc-reviewer` agent for an independent look at every critical interaction window.
-5. `python -m studio qc <id>` (runs every check the style QC profile requires; anything not run is NOT_TESTED in the
+7. `python -m studio qc <id>` (runs every check the style QC profile requires; anything not run is NOT_TESTED in the
    coverage table) -> `repair.suggest` -> targeted-repair (max 2 attempts per defect id, then report).
-6. `python -m studio preflight <id>` must be ACCEPTED. Then ask the user for remote GPU minutes, record their words
+8. `python -m studio preflight <id>` must be ACCEPTED. Then ask the user for remote GPU minutes, record their words
    with `render.authorize`, `render.estimate`, `python -m studio render <id>`; always `render.cancel` after.
    Every final-render entry point re-checks the gate; changing production.yaml after authorization voids it.
    Never render video frames locally unless the user asked (budget.allow_local_video).
-7. `qc --levels 4,5` on the assembled video, `delivery.check`, then `video.export` (refuses unless the delivery
+9. `qc --levels 4,5` on the assembled video, `delivery.check`, then `video.export` (refuses unless the delivery
    gate is ACCEPTED). Never publish/upload anywhere (`project.publish` is unsupported by design).
 
 ## Rules
@@ -48,6 +59,16 @@ read a tool's contract with `python -m studio tools describe <id>` before first 
 - Never re-render the archived Phase benchmark stories (stories/*).
 - Snapshots are automatic on every tool edit; `repair.rollback` restores.
 - Report honestly: what passed, what is NOT_TESTED (perceptual lip-sync, aesthetics), what was skipped and why.
+- Artistic acceptance comes from looking (contact sheet, event sheet, `qc-reviewer`), never from a numeric PASS.
+
+## Efficiency
+- Plan once, check the hardest shots, then build: no narration re-tuning loops for a metric, no full-episode
+  rebuilds to test one shot (`camera.preview`, `render.event_sheet --window`).
+- Long CLI runs: `run_in_background` and wait for the completion notification, or poll a known PID
+  (`while kill -0 $PID`) with a bounded timeout. Never `pgrep -f "<pattern>"` from a shell whose own command line
+  contains the pattern: it matches itself and never exits.
+- Keep discovery compact: `tools list` (core) and `tools describe <id>` before first use; `--all` only to look
+  for a missing capability. Do not add tools unless a real production need proves the existing ones insufficient.
 
 ## Delegation (optional)
 Default is to do everything yourself. Use the `qc-reviewer` agent only for an independent look at a contact sheet
@@ -70,3 +91,15 @@ every 1.5-4 s; original English scripts, true/science/history/engineering/myster
 - Blank faces in profile/3-4 views on low-sample CPU previews: confirm on a full-quality still before repairing
   (it may be a preview limitation, see KNOWN_LIMITATIONS); report which it is.
 - Tools marked deferred/unsupported in `tools list --all` do not exist in practice -- name the fallback instead.
+
+## Lessons from The Moved Mug (fresh-session validation, acceptance FAILED, projects/moved_mug/VALIDATION.md)
+- The whole episode was built before the one critical beat (a mug pickup) was proven; two passes could not save
+  it. Prove the hardest shot first (step 5).
+- A table anchor BEHIND a character projects up the screen: the arm went over the head. Anchors beside the
+  character (0.3-0.6 m lateral, <= 0.3 m behind). Layout props within 0.6 m of a start position are dropped.
+- 2.5D: set geometry between the camera and a character card hides the drawn arm while the 3D prop stays
+  visible -- a close insert of a grab across a counter shows a floating prop. Show the grab in a medium shot
+  with nothing in front of the card; use inserts for the object before/after, not for the contact.
+- `facing: camera` = always the front view (frontal, repetitive). Use a world facing (angle / [x,y] / name) plus
+  shot `angle` 20-30 for 3/4 views. A character next to a counter edge gets the counter drawn across the face.
+- `camera.suggest` does not know set geometry (it re-proposed an island-blocked OTS); verify with a still.

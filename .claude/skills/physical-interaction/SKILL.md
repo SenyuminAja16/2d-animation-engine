@@ -23,5 +23,10 @@ Tools: `interaction.inspect`, `interaction.handover`, `motion.apply`, `qc.grip`,
 - Seats: start the character on '<prop>.duduk[k]' (sofa, chair, bench, stool). No walk-to-sit.
 - Known limits: reach/grip/release IK to arbitrary points is unsupported; held props may shift at camera cuts
   (sprite presentation) -- `qc.continuity` reports jumps > 25 cm.
+- Reach geometry: put the anchor BESIDE the actor (0.3-0.6 m lateral, <= 0.3 m behind the body); an anchor behind
+  the actor projects up the screen and the arm swings over the head. Pick the hand on the anchor's side (`hand:`).
+- 2.5D: the arm is drawn on the character card. Set geometry between the camera and the card (a counter corner in a
+  close insert) hides the arm while the 3D prop stays visible -> a floating prop. Show contact in a medium shot with
+  nothing in front of the card; cover the object itself with before/after inserts.
 - Verify with `render.event_sheet --window win:<action>:<prop>` (before / contact / transfer / after frames) and
   record a `qc.review --window ...`; the preflight gate requires a reviewed critical window.
