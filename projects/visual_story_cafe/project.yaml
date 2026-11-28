@@ -18,8 +18,8 @@ duration_target_s:
 - 10
 mode: standard
 budget:
-  gpu_remote_minutes: 0
-  gpu_local_minutes: 30
+  gpu_remote_minutes: 20.0
+  gpu_local_minutes: 36
   max_repair_attempts: 2
   max_full_renders: 1
   render_video_location: colab

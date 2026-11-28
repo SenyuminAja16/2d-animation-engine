@@ -53,6 +53,14 @@ setting:
     - 28
     - 46
     - 64
+  character_light:
+    ambien:
+    - 0.86
+    - 0.86
+    - 0.86
+    gain: 1.25
+    batas: 1.08
+    tint_lampu: 0.3
 cast:
   sam:
     preset: urban_creative
@@ -78,13 +86,31 @@ shots:
   foreground:
     asset: potted_plant_02
     side: right
+  composition:
+    tinggi:
+    - 0.28
+    - 0.4
 - start: n1:free
   camera: insert
   subject: sign
 - start: n2
-  camera: medium
-  subject: sam
-  toward: sign
+  camera: custom
+  camera_position:
+  - - -3.45
+    - 5.55
+    - 0.7
+  - - -3.7
+    - 5.6
+    - 0.78
+  target:
+  - - -5.25
+    - 5.95
+    - 1.0
+  - - -5.25
+    - 5.95
+    - 1.02
+  lens: 24
+  fstop: 2.8
 - start: n4
   camera: full
   subject: priya
@@ -118,9 +144,10 @@ actions:
   mood: angry
   facing: camera
 - who: sam
-  do: point
+  do: look
   from: n3:tomorrow
   until: n4
+  direction: right
 - who: priya
   do: show
   from: n4
@@ -141,7 +168,7 @@ ambience:
 subtitles:
   position: 0.72
 grade:
-  saturation: 1.1
-  contrast: 1.08
+  saturation: 1.16
+  contrast: 1.15
   vignette: 0.22
   orange_teal: 0.35
