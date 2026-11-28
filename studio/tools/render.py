@@ -70,7 +70,11 @@ def render_still(project, frames, pct, samples):
     led.record("render.still", "gpu_local", dt, frames=frames, pct=pct, samples=samples)
     record_throughput(f"local_still_{pct}pct_{samples}s", dt / len(frames))
     plan = plan_of(pr)
-    return result("render.still", pr, summary=f"{len(frames)} still(s) in {dt:.0f}s", artifacts=[rel(o) for o in outs],
+    from ..core import evidence as EV
+    from ._common import build_id
+    ev = [EV.archive(pr, o, build_id(pr), "still") for o in outs if o.exists()]
+    return result("render.still", pr, summary=f"{len(frames)} still(s) in {dt:.0f}s",
+                  artifacts=[e["path"] for e in ev] + [rel(o) for o in outs],
                   shot_ids=sorted({shot_label(s) for s in plan["shots"] for f in frames if s["f0"] <= f <= s["f1"]}),
                   resource_usage={"wall_seconds": round(dt, 1), "location": "local"})
 
@@ -96,11 +100,21 @@ def render_contact(project, pct, samples):
     dt = time.time() - t0
     led.record("render.contact_sheet", "gpu_local", dt, shots=len(plan["shots"]), pct=pct, samples=samples)
     record_throughput(f"local_still_{pct}pct_{samples}s", dt / max(1, len(plan["shots"])))
-    res = result("render.contact_sheet", pr, summary=f"{len(graded)} shots in {dt:.0f}s -> {rel(sheet)}",
-                 artifacts=[rel(sheet)] + [rel(g) for g in graded], resource_usage={"wall_seconds": round(dt, 1)})
-    res.add(Finding("visual_review", "NOT_TESTED", "INFO", "Level-3 perceptual review pending: inspect the sheet "
-                    "(composition, faces visible, action readable, lighting) -- see skill quality-control",
-                    artifacts=[rel(sheet)], kind="perceptual"))
+    from ..core import evidence as EV
+    from ._common import build_id
+    bid = build_id(pr)
+    ev = EV.archive(pr, sheet, bid, "contact_sheet")
+    for g in graded:
+        if g.exists():
+            EV.archive(pr, g, bid, "contact_sheet_shots")
+    res = result("render.contact_sheet", pr, summary=f"{len(graded)} shots in {dt:.0f}s -> {ev['path']} (archived, "
+                 f"sha {ev['sha256'][:12]})", artifacts=[ev["path"], rel(sheet)] + [rel(g) for g in graded],
+                 resource_usage={"wall_seconds": round(dt, 1)})
+    res.add(Finding("visual_review", "NOT_TESTED", "INFO", "Level-3 perceptual review pending: inspect the archived "
+                    "sheet (composition, faces visible, action readable, lighting) and record qc.review with "
+                    f"--evidence {ev['path']}. One mid-frame per shot does not cover interaction windows: use "
+                    "render.event_sheet for those.", artifacts=[ev["path"]], kind="perceptual"))
+    res.data = {"evidence": ev, "next": "render.event_sheet"}
     return res
 
 
@@ -110,7 +124,28 @@ def _video_location(pr, colab):
     return loc
 
 
+FINAL_TOOLS = ("render.final", "render.resume", "repair.rerender_affected")
+DIAGNOSTIC_TOOLS = ("render.shot", "render.clip")
+
+
 def _render_frames(tool_id, pr, frames, colab, force=False):
+    """the single path to video-frame rendering. Final renders must pass the final_render gate; diagnostic renders
+    are capped per build until preflight is accepted. Both are checked BEFORE any GPU work."""
+    from ..core import gate as G
+    from ._common import build_id
+    diag = None
+    if tool_id in FINAL_TOOLS:
+        try:
+            G.require(pr, "final_render")
+        except G.GateBlocked as e:
+            return _blocked(tool_id, pr, e)
+    elif tool_id in DIAGNOSTIC_TOOLS:
+        diag = G.diagnostic_allowance(pr, frames)
+        if not diag["ok"]:
+            return _blocked(tool_id, pr, "diagnostic render policy: " + diag["msg"] + ". Run preflight.run and get it "
+                                         "ACCEPTED, or render a shorter range.")
+    else:
+        return _blocked(tool_id, pr, f"{tool_id} is not a registered render entry point")
     loc = _video_location(pr, colab)
     led = Ledger(pr)
     tp = throughput()
@@ -127,11 +162,20 @@ def _render_frames(tool_id, pr, frames, colab, force=False):
         led.check(cost, est, tool_id)
     except BudgetExceeded as e:
         return _blocked(tool_id, pr, e)
+    from .cache import fingerprints
+    fingerprints(pr)                    # this build's frame fingerprints must exist before its frames do (future reuse)
     t0 = time.time()
-    L.render_frames(pr.story(), frames, colab=(loc == "colab"), force=force,
-                    samples=pr.mode_settings()["final_samples"])
+    lock = pr.state_path("render_lock.json")
+    lock.write_text(json.dumps({"tool": tool_id, "since": time.strftime("%Y-%m-%dT%H:%M:%S"), "frames": len(frames),
+                                "build_id": build_id(pr)}))
+    try:
+        L.render_frames(pr.story(), frames, colab=(loc == "colab"), force=force,
+                        samples=pr.mode_settings()["final_samples"])
+    finally:
+        lock.unlink(missing_ok=True)
     dt = time.time() - t0
-    led.record(tool_id, cost, dt, frames=[frames[0], frames[-1]], n=len(frames), location=loc)
+    led.record(tool_id, cost, dt, frames=[frames[0], frames[-1]], n=len(frames), location=loc,
+               build_id=build_id(pr), diagnostic=tool_id in DIAGNOSTIC_TOOLS)
     warn = []
     if loc == "colab":
         warn.append("Colab VM may still be running: run `python -m studio tools run render.cancel` when the render "
@@ -248,6 +292,10 @@ def render_animatic(project, colab):
     cost = "gpu_remote" if loc == "colab" else "gpu_local"
     if loc != "colab" and not pr.meta.get("budget", {}).get("allow_local_video", False):
         return _blocked("render.animatic", pr, "video frames render on Colab by project policy (allow_local_video: false)")
+    from ..core import gate as G
+    st = G.state(pr)["state"]
+    if st in ("CREATED", "PLANNED"):
+        return _blocked("render.animatic", pr, f"diagnostic animatic needs a current scene build (state {st})")
     try:
         led.check(cost, plan["end"] * 1.5 / 60 + 6, "render.animatic")
     except BudgetExceeded as e:
@@ -335,18 +383,33 @@ def video_assemble(project):
     t0 = time.time()
     out = L.assemble(pr.story())
     Ledger(pr).record("video.assemble", "cpu_heavy", time.time() - t0)
-    return result("video.assemble", pr, summary=rel(out), artifacts=[rel(out)])
+    from ..core.evidence import sha256_file
+    from ._common import build_id
+    side = out.with_suffix(".status.json")
+    side.write_text(json.dumps({"video": rel(out), "sha256": sha256_file(out), "build_id": build_id(pr),
+                                "assembled": time.strftime("%Y-%m-%dT%H:%M:%S"), "delivery_approved": False,
+                                "note": "assembled, NOT delivery-approved: run qc.report --levels 4,5, then delivery.check"
+                                        " / video.export"}, indent=1))
+    return result("video.assemble", pr, summary=f"{rel(out)} (assembled; NOT delivery-approved)",
+                  artifacts=[rel(out), rel(side)], data={"next": "qc.report --levels 4,5 then delivery.check"})
 
 
 @tool("video.export", "Copy the delivered MP4 + checksum + provenance summary into projects/<id>/deliveries/",
-      inputs={"project": PROJECT}, mutates=True, cost="free", artifacts=("deliveries/<id>_<build>.mp4",))
+      inputs={"project": PROJECT}, mutates=True, cost="free", artifacts=("deliveries/<id>_<build>.mp4",),
+      limits="refuses unless the delivery gate is ACCEPTED (delivery.check): delivery QC ran on this video, no BLOCKER, "
+             "MAJOR fixed or accepted, inputs current, usage rights for the declared use")
 def video_export(project):
     pr = proj(project)
     from engine import provenance as PV
+    from ..core import gate as G
     from ._common import build_id
     src = pr.dir / "output" / f"{pr.id}.mp4"
     if not src.exists():
         raise FileNotFoundError("final video not assembled")
+    try:
+        gate = G.require(pr, "delivery")
+    except G.GateBlocked as e:
+        return _blocked("video.export", pr, e)
     bid = build_id(pr)
     d = pr.dir / "deliveries"
     d.mkdir(exist_ok=True)
@@ -354,5 +417,8 @@ def video_export(project):
     shutil.copy2(src, dst)
     rec = PV.record_video(pr.dir / "build", dst, "distribusi", sumber=src, catatan="studio video.export (copy)")
     (d / f"{pr.id}_{bid}.json").write_text(json.dumps({"build_id": bid, "sha256": rec["sha256"],
-                                                       "source": rel(src), "exported": time.strftime("%Y-%m-%dT%H:%M:%S")}, indent=1))
+                                                       "source": rel(src), "exported": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                                                       "delivery_accepted": True, "use": gate.get("use"),
+                                                       "gate": [{"id": i["id"], "msg": i["msg"]} for i in gate["items"]]},
+                                                      indent=1))
     return result("video.export", pr, summary=rel(dst), artifacts=[rel(dst)])

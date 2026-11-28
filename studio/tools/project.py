@@ -13,17 +13,28 @@ from ._common import PROJECT, ToolResult, proj, rel, result
               "style": {"type": "str", "default": "hybrid_cartoon", "help": "style pack id"},
               "title": {"type": "str", "help": "working title"},
               "locale": {"type": "str", "default": "en-US", "help": "language locale"},
-              "mode": {"type": "str", "default": "standard", "choices": tuple(P.MODES)}},
+              "mode": {"type": "str", "default": "standard", "choices": tuple(P.MODES)},
+              "creative_profile": {"type": "str", "default": "cinematic_narrative",
+                                   "help": "creative profile id (creative.profiles)"}},
       mutates=True, cost="free", artifacts=("projects/<id>/project.yaml", "projects/<id>/production.yaml"),
       example="python -m studio project create episode_0001 --style hybrid_cartoon")
-def project_create(project, style, title, locale, mode):
+def project_create(project, style, title, locale, mode, creative_profile):
+    from .creative import available
+    if creative_profile not in available():
+        return ToolResult(tool_id="project.create", status="NOT_SUPPORTED", qc_status="NOT_TESTED",
+                          summary=f"creative profile '{creative_profile}' not found; available: {available()}",
+                          errors=[f"creative profile '{creative_profile}' unavailable"])
     st = S.get(style)
     if not st.available:
         return ToolResult(tool_id="project.create", status="NOT_SUPPORTED", qc_status="NOT_TESTED",
                           summary=f"style '{style}' is {st.status}: {st.reason.strip()}",
                           errors=[f"style '{style}' unavailable"])
     pr = P.create(project, style=style, title=title, locale=locale, mode=mode)
-    return result("project.create", pr, summary=f"created {rel(pr.dir)} (style {style}, {locale}, mode {mode})",
+    if pr.meta.get("creative_profile") != creative_profile:
+        pr.meta["creative_profile"] = creative_profile
+        pr.save_meta()
+    return result("project.create", pr, summary=f"created {rel(pr.dir)} (style {style}, creative profile "
+                  f"{creative_profile}, {locale}, mode {mode})",
                   artifacts=[rel(pr.dir / "project.yaml"), rel(pr.production_file)])
 
 
@@ -55,8 +66,18 @@ def project_status(project):
         nxt = nxt or "render"
     if st.get("scene_current") is False:
         nxt = "scene (inputs changed since the last scene build: rebuild before rendering/delivery)"
-    return result("project.status", pr, summary=f"{pr.id}: next missing = {nxt or 'nothing (delivered)'}",
-                  data={"artifacts": st, "budget": led, "next": nxt})
+    state = None
+    if not pr.legacy:
+        from ..core import gate as G
+        from ..core import policy
+        policy.sync_out_of_band(pr)
+        try:
+            state = G.state(pr)
+        except Exception as e:                              # noqa: BLE001 -- status must never fail
+            state = {"state": "UNKNOWN", "why": str(e)[:200]}
+    return result("project.status", pr, summary=f"{pr.id}: {state['state'] + ' -- ' if state else ''}next missing = "
+                  f"{nxt or 'nothing (delivered)'}" + (f" ({state['why'][:160]})" if state and state.get("why") else ""),
+                  data={"artifacts": st, "budget": led, "next": nxt, "state": state})
 
 
 @tool("style.list", "List style packs and their availability", cost="free", example="python -m studio styles list")

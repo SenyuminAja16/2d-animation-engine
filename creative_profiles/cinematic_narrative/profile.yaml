@@ -1,0 +1,56 @@
+# Creative profile -- HOW a story is told (structure, pacing, camera intent, light, sound).
+# Independent of the visual style pack (styles/<id>) that decides HOW IT LOOKS. Any style may use any profile;
+# a profile never changes characters, rig, palette or style. Selected in project.yaml: creative_profile: <id>.
+id: cinematic_narrative
+version: 1
+status: active
+summary: "Curiosity-hook short: absurd/surprising claim -> escalating dramatized story -> plain explanation -> twist payoff."
+compatible_styles: ["*"]               # style-independent by design
+audience: international
+language: en-US
+content: [true_story, history, science, experiment, engineering, mystery]   # original scripts; facts need sources.yaml
+reference: REFERENCE_ANALYSIS.md       # measured observations of the 3 reference shorts (no copying)
+
+structure:                             # beats in order; `beats:` in production.yaml may label lines with these ids
+  - {id: hook,        max_s: 4.5, rule: "one sentence; an absurd or counter-intuitive claim stated as fact; no greeting, no title card"}
+  - {id: setup,       rule: "the concrete situation in 1-2 lines (who, where, what is normal)"}
+  - {id: escalation,  min_lines: 2, rule: "each line raises the stakes or adds an absurd consequence; show, don't summarise"}
+  - {id: question,    optional: true, rule: "say the viewer's question aloud ('So how does this keep happening?')"}
+  - {id: explanation, rule: "'You see,' / 'Well, it's called X.' -- the real mechanism in plain words (sourced when factual)"}
+  - {id: payoff,      rule: "last line callbacks the hook with a twist; end on an image, not a summary"}
+
+pacing:
+  narration_words_per_s: [2.6, 4.0]    # reference shorts measured 3.3-3.9 w/s; TTS en-US at +0% sits ~2.6-2.9
+  target_duration_s: [25, 60]
+  hook_must_start_s: 0.0               # narration starts on frame 1
+  visual_change_every_s: [1.5, 4.0]    # a new image (cut, camera move, new setting or insert) at least this often
+  max_static_shot_s: 5.0
+
+camera:                                # objective per beat; camera.suggest uses these as defaults
+  hook:        {objective: "show the absurd claim at once", prefer: [medium, medium_closeup], avoid: [establishing]}
+  setup:       {objective: "place the viewer", prefer: [full, medium], note: "establishing only if the set reads in <2 s; crop empty ceiling/floor"}
+  escalation:  {objective: "action readable", prefer: [medium, over_shoulder, closeup], interaction: two_shot_visible_hands}
+  explanation: {objective: "the mechanism", prefer: [closeup, insert, medium_closeup]}
+  payoff:      {objective: "reaction + final image", prefer: [medium_closeup, closeup]}
+  rules:
+    - interaction shots (give/pick/put/drink/eat) must keep BOTH hands and the object in frame; no back-view receiver
+    - subject fills >= 40% of frame height in medium shots; no head crops above the eyebrows, no feet-only crops
+    - establishing shots: horizon/props in the middle band; <= 25% empty ceiling and <= 25% empty floor
+    - consider neighbouring shots: no two consecutive shots with the same camera type and subject unless it is a push-in
+
+lighting:
+  - key light on faces in every shot that shows a face; night scenes use practicals/rim, never a black face
+  - "NEVER change a character's skin tone to work around dark lighting -- fix light, exposure or grade instead"
+  - one motivated accent colour per setting (neon, lamp, screen) for depth
+
+sound:
+  - "narration on top; ambience always on; one SFX per visible impact or event; music bed low (-18 LUFS under voice)"
+  - "captions -- short pop phrases (1-3 words) synced to narration"
+
+checks:                                # evaluated by creative.check (cheap, before any rendering)
+  - hook_length
+  - narration_pace
+  - beat_order
+  - visual_change_cadence
+  - interaction_visibility
+  - factual_sources

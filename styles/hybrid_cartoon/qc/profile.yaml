@@ -1,15 +1,32 @@
-# QC profile for hybrid_cartoon: which checks run at each level and how the style treats their results.
+# QC profile for hybrid_cartoon -- the ONE authoritative list of required checks (qc.report executes exactly these;
+# every required check appears in the report's coverage table as run / NOT_TESTED with a reason).
 levels:
   1_config:   [story.validate]
-  2_scene:    [qc.collision, qc.grip, qc.seating, qc.body_intersection, qc.contact, qc.occlusion, qc.framing,
-               qc.camera_clipping, qc.z_fighting, qc.continuity, qc.foot_sliding, qc.blink]
-  3_preview:  [render.contact_sheet, qc.review]          # perceptual: reviewer verdicts only
+  2_scene:    [qc.interaction, qc.collision, qc.grip, qc.seating, qc.body_intersection, qc.contact, qc.occlusion,
+               qc.framing, qc.camera_clipping, qc.z_fighting, qc.continuity, qc.foot_sliding, qc.blink]
+  3_preview:  [render.contact_sheet, render.event_sheet, qc.review]   # perceptual: reviewer verdicts with archived evidence
   4_temporal: [qc.frames, qc.flicker, qc.black_crush, qc.highlights, qc.alpha_outline]
-  5_delivery: [qc.provenance, qc.audio, qc.lip_sync, qc.assets]
+  5_delivery: [qc.provenance, qc.audio, qc.lip_sync, qc.assets, voice.check]
+
+# Pre-render acceptance (enforced by render.final / render.resume / repair.rerender_affected / pipeline render).
+preflight:
+  levels: [1, 2]                        # every listed tool must have run on the CURRENT build (no NOT_TESTED from errors)
+  contact_sheet_evidence: true          # an archived contact sheet of the current build
+  review_critical_windows: true         # each critical interaction window has a recorded review with evidence
+  allow_not_tested: [qc.blink]          # required checks that may stay NOT_TESTED without blocking (documented reasons)
+
+# Delivery acceptance (enforced by video.export; delivery.check reports it without exporting).
+delivery:
+  levels: [4, 5]
+  require_preflight: true
+  allow_not_tested: [qc.lip_sync]       # perceptual lip-sync is never automatic: needs a review or explicit acceptance
+
 delivery_gate:
   block_on: [BLOCKER]
-  fix_before_delivery: [MAJOR]          # or document as accepted with the user's consent
+  fix_before_delivery: [MAJOR]          # or accept explicitly: policy.accept_finding (user's words recorded)
   accept: [MINOR, INFO]
 never_automatic: [lip_sync_perceptual, aesthetic_quality, character_appeal]
 max_repair_attempts_per_defect: 2
+diagnostic_render:                      # render.shot / render.clip before preflight acceptance
+  max_fraction_of_episode: 0.35         # cumulative final-quality frames per build
 known_limitations: ../../../docs/studio/KNOWN_LIMITATIONS.md

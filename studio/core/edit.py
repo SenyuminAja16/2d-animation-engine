@@ -1,34 +1,43 @@
-"""Scoped, reversible edits of a project's production.yaml (snapshot first, then write).
-Used by camera.*, scene.*, character.*, motion.*, lighting.*, repair.* tools. Note: YAML comments in production.yaml
-are not preserved by a tool edit (the snapshot keeps the original file)."""
+"""Scoped, reversible edits of a project's production.yaml -- the ONE supported write path.
+
+Used by camera.*, scene.*, character.*, motion.*, lighting.*, grade.*, repair.* tools (and by any Python caller).
+On exit the edit is handed to core.policy.commit(), which diffs before/after, attributes the change to open defects,
+enforces the per-defect repair limit (refusing before writing), snapshots, writes and appends to
+studio/mutations.jsonl. A direct `with ProductionEdit(...)` from Python is therefore counted exactly like a tool.
+
+Note: YAML comments in production.yaml are not preserved by a tool edit (the snapshot keeps the original file)."""
 from __future__ import annotations
 
-import yaml
+import copy
 
 from engine.common import StoryError
 
 
 class ProductionEdit:
-    def __init__(self, pr, label):
+    def __init__(self, pr, label, intent=None, defect=None, reason=None):
         if not pr.production_file.exists():
             raise StoryError(f"{pr.id}: no production.yaml -- tool edits work on studio projects; edit legacy "
                              f"story.yaml by hand")
-        self.pr, self.label = pr, label
-        self.doc = pr.production()
+        self.pr, self.label, self.intent, self.defect, self.reason = pr, label, intent, defect, reason
+        self.result = None
 
     def __enter__(self):
-        self.snap = self.pr.snapshot(self.label)
+        from . import policy
+        policy.sync_out_of_band(self.pr)                 # hand edits since the last tool edit are recorded first
+        self.before = self.pr.production() or {}
+        self.doc = copy.deepcopy(self.before)
         return self.doc
 
     def __exit__(self, et, ev, tb):
         if et is None:
-            self.pr.production_file.write_text(yaml.safe_dump(self.doc, sort_keys=False, allow_unicode=True, width=120))
+            from . import policy
+            self.result = policy.commit(self.pr, self.before, self.doc, self.label, intent=self.intent,
+                                        defect=self.defect, reason=self.reason)
         return False
 
 
 def shot_entry(doc, n):
-    """production shot entry for plan shot number n. Plan shots are sorted by start time, as authored order usually
-    is; we map by sorted cue order to be safe (requires timeline for exact ordering, so we use authored order)."""
+    """production shot entry for plan shot number n (authored order == plan order for studio projects)."""
     shots = doc.get("shots") or []
     if not 1 <= int(n) <= len(shots):
         raise StoryError(f"shot {n} out of range 1..{len(shots)}")

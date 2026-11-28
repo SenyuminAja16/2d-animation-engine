@@ -1,0 +1,131 @@
+schema: studio.production/1
+title: The Spare Cup
+content_type: fiction
+narrator:
+  voice: en-US-AndrewNeural
+  rate: +0%
+  pause: 0.35
+voices:
+  sam:
+    voice: en-US-BrianNeural
+    rate: +4%
+  priya:
+    voice: en-US-EmmaNeural
+    rate: +6%
+narration:
+- id: n1
+  text: Every morning, Sam made two cups of coffee.
+- id: n2
+  text: One to drink, and one spare. Just in case.
+- id: n3
+  speaker: priya
+  text: First day at the new job, and I can't find my keys!
+- id: n4
+  speaker: sam
+  text: Keys are by the door. Coffee's right here.
+- id: n5
+  text: She took the spare cup, and for a moment, the nerves went quiet.
+- id: n6
+  speaker: priya
+  text: Thank you. Same time tomorrow?
+setting:
+  location: modern_apartment
+  time: morning
+  weather: clear
+  seed: 3
+  options:
+    layout: living_kitchen
+  props: []
+cast:
+  sam:
+    preset: urban_creative
+    position:
+    - 1.25
+    - 1.55
+    facing: camera
+  priya:
+    preset: young_professional
+    position:
+    - -1.7
+    - 0.4
+    facing: sam
+shots:
+- start: n1
+  camera: establishing
+  subject: sam
+- start: n2:spare
+  camera: medium
+  subject: sam
+- start: n3
+  camera: full
+  subject: priya
+- start: n4
+  camera: over_shoulder
+  subject: priya
+  toward: sam
+- start: n5
+  camera: over_shoulder
+  subject: sam
+  toward: priya
+  angle: 0.0
+  shoulder: left
+- start: n5:nerves
+  camera: medium_closeup
+  subject: priya
+  distance: 1.25
+- start: n6
+  camera: medium_closeup
+  subject: priya
+  distance: 1.25
+- start: n6:tomorrow
+  camera: ending
+  subject: sam
+  hold: 0.8
+actions:
+- who: sam
+  do: pick
+  from: n2:spare
+  object: cup
+  at: island.meja2
+- who: priya
+  do: walk
+  from: n3
+  to:
+  - 0.3
+  - 1.3
+- who: priya
+  do: talk
+  from: n3
+  mood: surprised
+  facing: sam
+- who: sam
+  do: talk
+  from: n4
+  mood: smile
+  facing: priya
+- who: sam
+  do: give
+  from: n4:Coffee's
+  object: cup
+  to: priya
+- who: priya
+  do: drink
+  from: n5:moment
+  until: n5:quiet
+  object: cup
+- who: priya
+  do: talk
+  from: n6
+  mood: smile
+  then: smile
+  facing: sam
+- who: sam
+  do: smile
+  from: n6:tomorrow
+music:
+  mood: warm
+  volume: 0.06
+ambience:
+- city
+subtitles:
+  position: 0.72

@@ -140,7 +140,7 @@ class Compiler:
         if isinstance(l, str):
             l = {"text": l}
         spk = l.get("speaker")
-        base = {k: v for k, v in l.items() if k not in ("speaker", "kind", "claims", "note")}
+        base = {k: v for k, v in l.items() if k not in ("speaker", "kind", "claims", "note", "audio", "words")}
         if spk:
             if spk not in voices:
                 raise StoryError(f"narration line {l.get('id', i + 1)}: speaker '{spk}' has no entry in 'voices'")
@@ -201,7 +201,10 @@ class Compiler:
             o["properti"] = props
         return o
 
+    STUDIO_ONLY = {"shot": ("objective", "note", "id"), "action": ("id", "critical", "note")}   # studio metadata, not engine input
+
     def shot(self, s, i):
+        s = {k: v for k, v in (s or {}).items() if k not in self.STUDIO_ONLY["shot"]}
         o = self.keys("shot", s, f"shots[{i}]")
         if "kamera" in o:
             o["kamera"] = _tr(CAMERA, o["kamera"])
@@ -216,6 +219,7 @@ class Compiler:
         return o
 
     def action(self, a, i):
+        a = {k: v for k, v in (a or {}).items() if k not in self.STUDIO_ONLY["action"]}
         o = self.keys("action", a, f"actions[{i}]")
         do = o.get("lakukan")
         o["lakukan"] = _tr(DO, do)
@@ -275,7 +279,8 @@ class Compiler:
             if k_en in prod:
                 story[k_id] = prod[k_en]
         known_top = set(KEYS["top"]) | {"schema", "narrator", "voices", "style", "content_type", "language",
-                                        "logline", "notes", "brief", "sources", "target_duration_s"}
+                                        "logline", "notes", "brief", "sources", "target_duration_s",
+                                        "creative_profile", "audience", "hook", "beats"}
         self.unknown += [f"(top).{k}" for k in prod if k not in known_top]
         return story
 

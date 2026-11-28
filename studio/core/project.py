@@ -32,6 +32,9 @@ DEFAULT_PROJECT = {
     "language": "en",
     "locale": "en-US",
     "audience": "international",
+    "creative_profile": "cinematic_narrative",   # creative_profiles/<id>: storytelling/pacing/camera intent (style-independent)
+    "delivery": {"use": "internal"},             # internal | commercial (commercial needs verified voice rights: voice.check)
+    "voice": {"provider": "edge_tts"},           # voice.providers lists providers + commercial-use terms
     "format": {"aspect": "9:16", "width": 1080, "height": 1920, "fps": 30},
     "duration_target_s": [20, 60],
     "mode": "standard",                       # draft | preview | standard | high_quality
@@ -207,10 +210,10 @@ def status(pr: Project):
     st["final_video"] = (pr.dir / "output" / f"{pr.id}.mp4").exists()
     st["scene_current"] = None
     if st["scene"] and st["story.yaml"]:
-        try:
-            from engine import manifest
-            from engine.common import Story
-            st["scene_current"] = manifest.build_id_of(manifest.inputs(Story(pr.dir))) == st["build_id"]
+        try:                       # exact build id, or a demonstrated transport-only difference (core/identity.py)
+            from .identity import scene_equivalence
+            eq = scene_equivalence(pr)
+            st["scene_current"], st["scene_current_how"] = eq["current"], eq["how"]
         except Exception:                                   # noqa: BLE001 -- status must never fail
             st["scene_current"] = None
     return st

@@ -477,103 +477,322 @@ def qc_assets(project):
     return res.finish_qc()
 
 
-# ------------------------------------------------------------------ aggregate
-LEVEL_TOOLS = {
-    1: ["story.validate"],
-    2: ["qc.collision", "qc.grip", "qc.seating", "qc.body_intersection", "qc.contact", "qc.occlusion", "qc.framing",
-        "qc.continuity", "qc.foot_sliding", "qc.blink"],
-    4: ["qc.frames", "qc.flicker", "qc.black_crush", "qc.highlights", "qc.alpha_outline"],
-    5: ["qc.provenance", "qc.audio", "qc.lip_sync", "qc.assets"],
-}
+# ------------------------------------------------------------------ aggregate (Studio v1.1)
+def load_profile(style):
+    """the style's QC profile is the single source of required check coverage"""
+    import yaml
+    from ..registry import styles as S
+    st = S.get(style)
+    f = st.dir / "qc" / "profile.yaml"
+    d = yaml.safe_load(f.read_text()) if f.exists() else {}
+    levels = {}
+    for k, v in (d.get("levels") or {}).items():
+        levels[int(str(k).split("_")[0])] = list(v or [])
+    d["levels_by_number"] = levels
+    return d
 
 
-@tool("qc.report", "Run the QC levels whose inputs exist and write an aggregated report (JSON + Markdown) with "
-      "findings per shot", inputs={"project": PROJECT, "levels": {"type": "list", "default": "1,2,4,5"},
-                                    "step": {"type": "int", "default": 2, "help": "frame step for Blender validators"}},
-      cost="cpu_heavy", artifacts=("studio/qc/report_<build>.json", "studio/qc/report_<build>.md"),
-      example="python -m studio qc ep1")
-def qc_report(project, levels, step):
-    from ..registry.tools import run
-    pr = proj(project)
-    from ._common import build_id
-    bid = build_id(pr)
+def _inputs(pr):
     b = pr.dir / "build"
-    have = {"plan": (b / "plan.json").exists(), "scene": (b / "scene.blend").exists(),
-            "frames": any((b / "frames_penuh").glob("f_*.png")) if (b / "frames_penuh").exists() else False,
+    fr = b / "frames_penuh"
+    return {"plan": (b / "plan.json").exists(), "scene": (b / "scene.blend").exists(),
+            "interaksi": (b / "interaksi.json").exists(),
+            "frames": fr.exists() and any(fr.glob("f_*.png")),
             "video": (pr.dir / "output" / f"{pr.id}.mp4").exists()}
-    need = {1: True, 2: have["scene"], 4: have["frames"] or have["video"], 5: have["video"]}
-    runs, skipped = [], []
+
+
+LEVEL_NEEDS = {1: ("plan", None), 2: ("scene", "scene build (preview)"), 4: ("frames|video", "rendered frames or video"),
+               5: ("video", "assembled video")}
+TOOL_NEEDS = {"qc.interaction": "interaksi", "qc.collision": "interaksi", "qc.flicker": "frames|video",
+              "story.validate": None, "qc.assets": None, "voice.check": None}
+STEP_TOOLS = ("qc.grip", "qc.seating", "qc.body_intersection", "qc.contact", "qc.occlusion", "qc.blink")
+
+
+def _has(have, need):
+    return need is None or any(have.get(n) for n in need.split("|"))
+
+
+def _fd(f):
+    from dataclasses import asdict
+    return asdict(f) if not isinstance(f, dict) else dict(f)
+
+
+def _video_sha(pr):
+    v = pr.dir / "output" / f"{pr.id}.mp4"
+    if not v.exists():
+        return None
+    from ..core.evidence import sha256_file
+    return sha256_file(v)
+
+
+def _coverage_of(t, r, step):
+    m = r.metrics or {}
+    if "coverage" in m:
+        return m["coverage"]
+    if t in STEP_TOOLS:
+        return {"frame_step": step, "note": "Blender validator sampled every %d frame(s)" % step}
+    if t == "qc.camera_clipping":
+        return {"frames": "f0/mid/f1 of every shot"}
+    if t == "qc.interaction":
+        return {"frames": "every frame (engine per-frame record)"}
+    return None
+
+
+def run_levels(pr, project, levels, step, profile):
+    from ..core.policy import sync_out_of_band
+    from ..registry.tools import REGISTRY, run, sanitize
+    sync_out_of_band(pr)
+    have = _inputs(pr)
+    req = profile["levels_by_number"]
+    tools_out, skipped = [], []
+    vsha = _video_sha(pr) if have["video"] else None
     for lv in sorted(int(x) for x in levels):
         if lv == 3:
-            skipped.append({"level": 3, "reason": "perceptual preview review: done by a reviewer on the contact sheet/stills "
-                                                  "(record verdicts with qc.review)"})
+            skipped.append({"level": 3, "reason": "perceptual: reviewer verdicts recorded with qc.review (evidence "
+                                                  "archived); coverage is listed in the report"})
             continue
-        if not need.get(lv):
-            skipped.append({"level": lv, "reason": "inputs not produced yet"})
+        if lv not in req:
+            skipped.append({"level": lv, "reason": "level not in the style QC profile"})
             continue
-        for t in LEVEL_TOOLS[lv]:
+        lneed, ltxt = LEVEL_NEEDS.get(lv, (None, None))
+        for t in req[lv]:
+            need = TOOL_NEEDS.get(t, lneed)
+            entry = {"tool": t, "level": lv}
+            if t not in REGISTRY or REGISTRY[t].fn is None:
+                entry.update(exec="NOT_SUPPORTED", qc="NOT_TESTED", reason="required by the profile but not implemented",
+                             findings=[_fd(Finding(f"coverage:{t}", "NOT_TESTED", "MAJOR", f"required check {t} is not "
+                                                   f"implemented", data={"level": lv, "tool": t}))])
+                tools_out.append(entry)
+                continue
+            if not _has(have, need):
+                entry.update(exec="SKIPPED", qc="NOT_TESTED", reason=f"inputs not produced yet ({ltxt or need})", findings=[])
+                tools_out.append(entry)
+                continue
             kw = {"project": project}
-            if t in ("qc.grip", "qc.seating", "qc.body_intersection", "qc.contact", "qc.occlusion", "qc.blink"):
+            if t in STEP_TOOLS:
                 kw["step"] = step
             r = run(t, **kw)
-            runs.append((lv, r))
-    rev = pr.state / "qc" / f"review_{bid}.json"
-    reviews = json.loads(rev.read_text()) if rev.exists() else []
+            fs = []
+            for f in r.findings:
+                d = _fd(f)
+                d.setdefault("data", {})
+                d["data"] = {**d["data"], "level": lv, "tool": t}
+                fs.append(d)
+            entry.update(exec=r.status, qc=r.qc_status if r.status == "OK" else "NOT_TESTED", summary=r.summary,
+                         coverage=_coverage_of(t, r, step), findings=fs, artifacts=r.artifacts[:10],
+                         wall_s=(r.resource_usage or {}).get("wall_seconds"))
+            if lv >= 4:
+                entry["video_sha256"] = vsha
+            if r.status not in ("OK",):
+                err = sanitize("; ".join(r.errors) or r.summary, 400)
+                entry["reason"] = f"{r.status}: {err}"
+                entry["findings"] = fs + [_fd(Finding(f"qc_error:{t}", "NOT_TESTED", "MAJOR",
+                                                      f"required check {t} did not run ({r.status}): {err[:200]} -- "
+                                                      f"an execution error is never an acceptance",
+                                                      data={"level": lv, "tool": t}))]
+            tools_out.append(entry)
+    return tools_out, skipped, vsha
+
+
+def build_report(pr, bid, profile):
+    """aggregate of all runs of this build (latest per tool) + reviews + coverage of EVERY required check"""
+    from ..core import evidence as EV, qcstore
+    agg = qcstore.aggregate(pr, bid)
+    req = profile["levels_by_number"]
+    findings, coverage = [], []
+    for lv in sorted(req):
+        if lv == 3:
+            continue
+        for t in req[lv]:
+            e = agg.get(t)
+            if e is None:
+                coverage.append({"tool": t, "level": lv, "state": "NOT_RUN", "qc": "NOT_TESTED",
+                                 "reason": "never run on this build"})
+                continue
+            coverage.append({"tool": t, "level": lv, "state": e.get("exec"), "qc": e.get("qc"), "reason": e.get("reason"),
+                             "coverage": e.get("coverage"), "run_at": e.get("run_at"),
+                             "video_sha256": e.get("video_sha256")})
+            findings += e.get("findings", [])
+    revs = qcstore.reviews(pr, bid)
+    rv_cov = []
+    for rv in revs:
+        ev = rv.get("evidence") or []
+        ok = bool(ev) and all(EV.verify(x)[0] for x in ev if isinstance(x, dict))
+        legacy = rv.get("legacy_v1") or not all(isinstance(x, dict) for x in ev)
+        st = rv["status"]
+        note = rv["note"]
+        if not ok:
+            note = f"[evidence {'not archived (v1.0 review)' if legacy else 'missing/changed'}] " + note
+        findings.append(_fd(Finding(f"review:{rv['scope']}", st, rv["severity"], note, shot_ids=rv.get("shot_ids", []),
+                                    frames=rv.get("frames") or [], kind="perceptual",
+                                    data={"level": 3, "tool": "qc.review", "reviewer": rv.get("reviewer"),
+                                          "independent": rv.get("independent", False), "evidence_ok": ok,
+                                          "window": rv.get("window"), "review_id": rv.get("review_id")})))
+        rv_cov.append({"scope": rv["scope"], "window": rv.get("window"), "status": st, "reviewer": rv.get("reviewer"),
+                       "independent": rv.get("independent", False), "evidence_ok": ok})
+    return findings, coverage, rv_cov
+
+
+@tool("qc.report", "Run the QC levels whose inputs exist (checks listed by the style QC profile) and write the "
+      "build-scoped report: every required check appears with its coverage, errors are NOT_TESTED, and a partial "
+      "run never erases evidence of other checks of the same build",
+      inputs={"project": PROJECT, "levels": {"type": "list", "default": "1,2,4,5"},
+              "step": {"type": "int", "default": 2, "help": "frame step for Blender validators"}},
+      cost="cpu_heavy", artifacts=("studio/qc/<build>/report.json", "studio/qc/<build>/report.md",
+                                   "studio/qc/<build>/runs/<ts>.json"),
+      example="python -m studio qc ep1")
+def qc_report(project, levels, step):
+    from ..core import qcstore
+    from ..core.project import status as _status
+    pr = proj(project)
+    from ._common import build_id
+    bid = build_id(pr) or "nobuild"
+    profile = load_profile(pr.style)
+    tools_out, skipped, vsha = run_levels(pr, project, levels, step, profile)
+    runf = qcstore.write_run(pr, bid, {"at": time.strftime("%Y-%m-%dT%H:%M:%S"), "build_id": bid, "levels": list(levels),
+                                       "step": step, "tools": tools_out, "skipped": skipped})
+    findings, coverage, rv_cov = build_report(pr, bid, profile)
     res = result("qc.report", pr)
-    by_shot = {}
-    for lv, r in runs:
-        for f in r.findings:
-            fd = f if isinstance(f, dict) else f.__dict__
-            if fd["status"] in ("FAIL", "WARN"):
-                for s in fd["shot_ids"] or ["(episode)"]:
-                    by_shot.setdefault(s, []).append(f"[{fd['severity']}] {fd['check']}: {fd['message']}")
-            res.findings.append(f)
-        if r.status != "OK":
-            res.warnings.append(f"{r.tool_id}: {r.status} {r.summary}")
-    for rv in reviews:
-        res.add(Finding(f"review:{rv['scope']}", rv["status"], rv["severity"], rv["note"], shot_ids=rv.get("shot_ids", []),
-                        kind="perceptual"))
+    res.build_id = bid
+    for f in findings:
+        res.findings.append(Finding(**{k: f[k] for k in ("check", "status", "severity", "message", "shot_ids", "frames",
+                                                          "artifacts", "kind", "data") if k in f}))
     res.finish_qc()
-    counts = {}
-    for f in res.findings:
-        fd = f if isinstance(f, dict) else f.__dict__
-        if fd["status"] in ("FAIL", "WARN"):
-            counts[fd["severity"]] = counts.get(fd["severity"], 0) + 1
-    res.metrics = {"counts": counts, "tools_run": [r.tool_id for _, r in runs], "skipped_levels": skipped}
-    qd = pr.state / "qc"
-    qd.mkdir(parents=True, exist_ok=True)
-    jf, mf = qd / f"report_{bid}.json", qd / f"report_{bid}.md"
-    jf.write_text(res.to_json())
-    md = [f"# QC report — {pr.id} — build {bid}", "", f"Overall: **{res.qc_status}**  counts: {counts}", "",
-          "| Level | Tool | Exec | QC |", "|---|---|---|---|"]
-    md += [f"| {lv} | {r.tool_id} | {r.status} | {r.qc_status} |" for lv, r in runs]
-    md += ["", "Skipped: " + "; ".join(f"L{s['level']}: {s['reason']}" for s in skipped), "", "## Findings by shot", ""]
-    for s in sorted(by_shot):
-        md.append(f"### {s}")
-        md += [f"- {x}" for x in by_shot[s]]
+    from ..core import policy
+    counts, new_ids = {}, []
+    for f in findings:
+        if f["status"] in ("FAIL", "WARN"):
+            counts[f["severity"]] = counts.get(f["severity"], 0) + 1
+    missing = [c for c in coverage if c["qc"] == "NOT_TESTED"]
+    res.metrics = {"counts": counts, "tools_run_now": [t["tool"] for t in tools_out if t.get("exec") == "OK"],
+                   "required_checks": len(coverage), "not_tested_required": len(missing),
+                   "reviews": len(rv_cov), "skipped_levels": skipped}
+    try:
+        cur = _status(pr).get("scene_current")
+    except Exception:                                      # noqa: BLE001
+        cur = None
+    doc = {"build_id": bid, "at": time.strftime("%Y-%m-%dT%H:%M:%S"), "qc_status": res.qc_status, "counts": counts,
+           "inputs_current": cur, "video_sha256": vsha, "coverage": coverage, "reviews": rv_cov,
+           "findings": findings, "runs": [p.name for p in sorted((pr.state / "qc" / bid / "runs").glob("*.json"))],
+           "production_sha": policy.sha(pr.production_file.read_text())[:16] if pr.production_file.exists() else None}
+    jf = qcstore.report_path(pr, bid)
+    jf.write_text(json.dumps(doc, indent=1, ensure_ascii=False, default=str))
+    md = [f"# QC report -- {pr.id} -- build {bid}", "", f"Overall: **{res.qc_status}**  counts: {counts}  "
+          f"inputs current: {cur}", "", "## Required check coverage (style QC profile)", "",
+          "| Level | Check | Exec | QC | Coverage / reason |", "|---|---|---|---|---|"]
+    for c in coverage:
+        cv = c.get("reason") or (json.dumps(c["coverage"]) if c.get("coverage") else "")
+        md.append(f"| {c['level']} | {c['tool']} | {c['state']} | {c['qc']} | {str(cv)[:120]} |")
+    md += ["", "## Perceptual reviews (level 3)", ""]
+    md += [f"- {r['scope']}: {r['status']} by {r['reviewer']} ({'independent' if r['independent'] else 'self-review'}; "
+           f"evidence {'ok' if r['evidence_ok'] else 'NOT verifiable'})" for r in rv_cov] or ["- none recorded for this build"]
+    by_shot = {}
+    for f in findings:
+        if f["status"] in ("FAIL", "WARN") or (f["status"] == "NOT_TESTED" and f["severity"] in ("BLOCKER", "MAJOR")):
+            for sh in f.get("shot_ids") or ["(episode)"]:
+                by_shot.setdefault(sh, []).append(f"[{f['severity']}/{f['status']}] {f['check']}: {f['message'][:240]}")
+    md += ["", "## Findings by shot", ""]
+    for sh in sorted(by_shot):
+        md.append(f"### {sh}")
+        md += [f"- {x}" for x in by_shot[sh]]
     md += ["", "Automatic checks are measurements; heuristic checks are indicators; perceptual quality needs a reviewer.",
-           "BLOCKER/MAJOR should be fixed (max 2 repair attempts per defect); MINOR is acceptable."]
+           "NOT_TESTED is never PASS. BLOCKER blocks render/delivery; MAJOR must be fixed or explicitly accepted."]
+    mf = jf.with_suffix(".md")
     mf.write_text("\n".join(md))
-    res.artifacts = [rel(jf), rel(mf)]
-    res.summary = f"QC {res.qc_status}: {counts or 'no WARN/FAIL'}; {len(runs)} tool(s) run"
+    res.artifacts = [rel(jf), rel(mf), rel(runf)]
+    res.summary = (f"QC {res.qc_status}: {counts or 'no WARN/FAIL'}; {len(tools_out)} check(s) this run; "
+                   f"{len(missing)}/{len(coverage)} required check(s) NOT_TESTED")
+    res.data = {"coverage": coverage, "next": "repair.suggest" if counts.get("BLOCKER") or counts.get("MAJOR") else "preflight.run"}
     return res
 
 
-@tool("qc.review", "Record a perceptual review verdict (from looking at stills/clips) so it enters qc.report",
-      inputs={"project": PROJECT, "scope": {"type": "str", "required": True, "help": "e.g. contact_sheet, shot_004, clip_100_220"},
+@tool("qc.review", "Record a perceptual review verdict with archived evidence (immutable copy + SHA-256), reviewer "
+      "identity and independence, scope frames and limitations",
+      inputs={"project": PROJECT, "scope": {"type": "str", "required": True, "help": "e.g. contact_sheet, shot_004, "
+                                                                                    "win:actions[4]:kopi_sam_0"},
               "status": {"type": "str", "required": True, "choices": ("PASS", "WARN", "FAIL")},
               "severity": {"type": "str", "default": "INFO", "choices": ("BLOCKER", "MAJOR", "MINOR", "INFO")},
               "note": {"type": "str", "required": True}, "shots": {"type": "list", "default": ""},
-              "evidence": {"type": "str", "help": "artifact path that was inspected"}},
+              "evidence": {"type": "list", "required": True, "help": "artifact path(s) that were inspected (comma list)"},
+              "frames": {"type": "list", "default": "", "help": "frame numbers covered by the evidence"},
+              "reviewer": {"type": "str", "default": "self:operator", "help": "who looked: self:<agent>, "
+                                                                              "agent:qc-reviewer, human:<role>"},
+              "independent": {"type": "bool", "default": False, "help": "true only if the reviewer did not build it"},
+              "window": {"type": "str", "help": "interaction window id this review covers (qc.interaction windows)"},
+              "limitations": {"type": "str", "help": "what could not be judged from this evidence"}},
       mutates=True, cost="free")
-def qc_review(project, scope, status, severity, note, shots, evidence):
+def qc_review(project, scope, status, severity, note, shots, evidence, frames, reviewer, independent, window, limitations):
+    from ..core import evidence as EV, qcstore
+    from ..core.policy import sha
     pr = proj(project)
     from ._common import build_id
     bid = build_id(pr)
-    f = pr.state_path("qc", f"review_{bid}.json")
-    d = json.loads(f.read_text()) if f.exists() else []
-    d.append({"scope": scope, "status": status, "severity": severity, "note": note,
-              "shot_ids": [f"shot_{int(s):03d}" if str(s).isdigit() else s for s in shots], "evidence": evidence,
-              "at": time.strftime("%Y-%m-%dT%H:%M:%S")})
-    f.write_text(json.dumps(d, indent=1))
-    return result("qc.review", pr, summary=f"recorded {status}/{severity} for {scope}", artifacts=[rel(f)])
+    if not evidence:
+        raise ValueError("a perceptual review needs --evidence: the archived path(s) actually inspected")
+    recs = []
+    for e in evidence:
+        p = EV.resolve(pr, e)
+        if p is None:
+            raise FileNotFoundError(f"evidence not found: {e}")
+        if EV.is_archived(pr, p):
+            b = p.relative_to((pr.state / "evidence").resolve()).parts[0]
+            if b != str(bid):
+                raise ValueError(f"evidence {e} belongs to build {b}, the current build is {bid}: review the current "
+                                 f"build's evidence (render.contact_sheet / render.event_sheet)")
+            recs.append({"path": rel(p), "sha256": EV.sha256_file(p), "build_id": b})
+        else:
+            recs.append(EV.archive(pr, p, bid, "review_input"))
+    rec = {"scope": scope, "status": status, "severity": severity, "note": note,
+           "shot_ids": [f"shot_{int(s):03d}" if str(s).isdigit() else s for s in shots], "evidence": recs,
+           "frames": [int(x) for x in frames if str(x).isdigit()], "reviewer": reviewer, "independent": bool(independent),
+           "window": window, "limitations": limitations, "build_id": bid, "at": time.strftime("%Y-%m-%dT%H:%M:%S")}
+    rec["review_id"] = "R-" + sha(json.dumps(rec, sort_keys=True))[:10]
+    f = qcstore.add_review(pr, bid, rec)
+    return result("qc.review", pr, summary=f"recorded {status}/{severity} for {scope} by {reviewer} "
+                  f"({'independent' if independent else 'self-review'}; {len(recs)} evidence file(s) archived)",
+                  artifacts=[rel(f)] + [r["path"] for r in recs], data={"review": rec})
+
+
+@tool("qc.diff", "Compare QC findings between two builds: new, resolved, changed and persistent defects (compact)",
+      inputs={"project": PROJECT, "base": {"type": "str", "help": "older build id (default: previous report)"},
+              "head": {"type": "str", "help": "newer build id (default: latest report)"},
+              "all": {"type": "bool", "default": False, "help": "include MINOR/INFO and PASS changes"}},
+      cost="free", example="python -m studio tools run qc.diff --project ep1")
+def qc_diff(project, base, head, all):
+    from ..core import policy, qcstore
+    pr = proj(project)
+    qd = pr.state / "qc"
+    reps = sorted([p for p in qd.glob("*/report.json")] + [p for p in qd.glob("report_*.json")],
+                  key=lambda p: p.stat().st_mtime) if qd.exists() else []
+    def bid_of(p):
+        return p.parent.name if p.name == "report.json" else p.stem.replace("report_", "")
+    by = {bid_of(p): p for p in reps}
+    if len(by) < 2 and not (base and head):
+        return result("qc.diff", pr, status="SKIPPED", qc_status="NOT_TESTED", summary="need two QC reports to compare")
+    order = [bid_of(p) for p in reps]
+    head = head or order[-1]
+    base = base or next(b for b in reversed(order) if b != head)
+    A, B = qcstore.load_report(pr, base), qcstore.load_report(pr, head)
+    def keyed(rep):
+        out = {}
+        for f in rep.get("findings", []):
+            if not all and (f["status"] not in ("FAIL", "WARN", "NOT_TESTED") or f["severity"] not in ("BLOCKER", "MAJOR")):
+                continue
+            out[policy.defect_id(f)] = f
+        return out
+    a, b = keyed(A), keyed(B)
+    new = sorted(set(b) - set(a))
+    resolved = sorted(set(a) - set(b))
+    changed = sorted(k for k in set(a) & set(b) if (a[k]["status"], a[k]["severity"]) != (b[k]["status"], b[k]["severity"]))
+    persistent = sorted(k for k in set(a) & set(b) if k not in changed)
+    rows = {"new": [{"defect": k, "status": b[k]["status"], "severity": b[k]["severity"], "message": b[k]["message"][:160]} for k in new],
+            "resolved": [{"defect": k, "was": f"{a[k]['status']}/{a[k]['severity']}"} for k in resolved],
+            "changed": [{"defect": k, "from": f"{a[k]['status']}/{a[k]['severity']}", "to": f"{b[k]['status']}/{b[k]['severity']}"} for k in changed],
+            "persistent": [{"defect": k, "status": b[k]["status"], "severity": b[k]["severity"]} for k in persistent]}
+    res = result("qc.diff", pr, summary=f"{base} -> {head}: {len(new)} new, {len(resolved)} resolved, {len(changed)} changed, "
+                 f"{len(persistent)} persistent", data=rows,
+                 metrics={"new": len(new), "resolved": len(resolved), "changed": len(changed), "persistent": len(persistent)})
+    for r in rows["new"]:
+        res.add(Finding(f"new:{r['defect']}", "FAIL" if r["status"] == "FAIL" else ("WARN" if r["status"] == "WARN" else "NOT_TESTED"),
+                        r["severity"] if r["status"] in ("FAIL", "WARN") else "INFO", r["message"]))
+    return res.finish_qc() if res.findings else res

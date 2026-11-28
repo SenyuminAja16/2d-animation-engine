@@ -6,7 +6,8 @@ voice        TTS + word timestamps                        network     per-line t
 characters   character art + rigs                         cpu_light   per-look hash (chars cache)
 plan         plan.json (frames, cameras, actions)         free        -
 scene        Blender scene build (+ frame fingerprints)   cpu_heavy   build id (all inputs hashed)
-contact      contact sheet (1 still per shot)             gpu_local   -
+contact      contact sheet (1 still per shot, archived)    gpu_local   -
+preflight    pre-render acceptance gate (no rendering)    free        -  (render stops here unless ACCEPTED)
 audio        music/ambience/sfx mix                       cpu_light   -
 subtitles    ASS captions                                 free        -
 render       all frames (Colab by default)                gpu_remote  per-frame build id / fingerprint reuse
@@ -24,11 +25,12 @@ from ..core.result import Finding
 from ..registry.tools import run, tool
 from ._common import PROJECT, ToolResult, plan_of, proj, rel, result
 
-ORDER = ["validate", "voice", "characters", "plan", "scene", "contact", "audio", "subtitles", "render", "video", "qc"]
+ORDER = ["validate", "voice", "characters", "plan", "scene", "contact", "preflight", "audio", "subtitles", "render",
+         "video", "qc"]
 PRESETS = {
     "plan": ["validate", "voice", "characters", "plan", "validate"],
     "preview": ["validate", "voice", "characters", "plan", "validate", "scene", "contact", "audio", "subtitles"],
-    "render": ["voice", "characters", "plan", "scene", "audio", "subtitles", "render", "video", "qc"],
+    "render": ["voice", "characters", "plan", "scene", "preflight", "audio", "subtitles", "render", "video", "qc"],
 }
 
 
@@ -67,6 +69,22 @@ def pipeline_run(project, stages, colab, fingerprint):
         try:
             if s == "validate":
                 sub = run("story.validate", project=project)
+            elif s == "voice" and pr.meta.get("voice", {}).get("provider", "edge_tts") == "user_narration":
+                from ..core import voice as V
+                story = pr.story()
+                V.prepare_user_narration(pr, story, log)
+                L.run_stage("voice", story, log)               # engine/tts.py now reuses the user audio (cache)
+            elif s == "preflight":
+                sub = run("preflight.run", project=project)
+                if sub.data.get("verdict") != "ACCEPTED":
+                    rec["stages"].append({"stage": s, "status": "BLOCKED", "seconds": round(time.time() - t0, 1),
+                                          "summary": sub.summary})
+                    res.status = "BLOCKED_BUDGET"
+                    res.errors.append(f"stage preflight: {sub.data.get('verdict')} -- {sub.data.get('next')}")
+                    for x in sub.findings:
+                        if (x.status if not isinstance(x, dict) else x["status"]) == "FAIL":
+                            res.add(x)
+                    break
             elif s in ("voice", "characters", "plan", "audio", "subtitles"):
                 story = pr.story()
                 L.run_stage(s, story, log)
@@ -77,8 +95,11 @@ def pipeline_run(project, stages, colab, fingerprint):
                 story = pr.story()
                 L.run_stage("scene", story, log)
                 Ledger(pr).record("pipeline.scene", "cpu_heavy", time.time() - t0)
-                if fingerprint:
-                    sub = run("cache.fingerprint", project=project)
+                fr = pr.dir / "build" / "frames_penuh"
+                if fingerprint and fr.exists() and any(fr.glob("f_*.png")):
+                    sub = run("cache.fingerprint", project=project)      # only when rendered frames may be reused
+                elif fingerprint:
+                    log("  fingerprints deferred: no rendered frames to reuse (computed before the first render)")
             elif s == "contact":
                 sub = run("render.contact_sheet", project=project)
             elif s == "render":

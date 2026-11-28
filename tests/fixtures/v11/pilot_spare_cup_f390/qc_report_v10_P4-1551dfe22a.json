@@ -1,0 +1,474 @@
+{
+ "tool_id": "qc.report",
+ "status": "OK",
+ "qc_status": "FAIL",
+ "project_id": "pilot_spare_cup",
+ "shot_ids": [],
+ "build_id": "P4-1551dfe22a",
+ "summary": "",
+ "metrics": {
+  "counts": {
+   "MAJOR": 2,
+   "MINOR": 2
+  },
+  "tools_run": [
+   "story.validate",
+   "qc.collision",
+   "qc.grip",
+   "qc.seating",
+   "qc.body_intersection",
+   "qc.contact",
+   "qc.occlusion",
+   "qc.framing",
+   "qc.continuity",
+   "qc.foot_sliding",
+   "qc.blink"
+  ],
+  "skipped_levels": []
+ },
+ "findings": [
+  {
+   "check": "action_partial",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "actions[0] pick: partial support -- from a table anchor '<prop>.meja' or [x,y,z]; must be within arm reach (warning otherwise)",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "automatic",
+   "data": {}
+  },
+  {
+   "check": "action_partial",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "actions[4] give: partial support -- handover between two characters; close handovers can overlap sprites (known limitation)",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "automatic",
+   "data": {}
+  },
+  {
+   "check": "action_partial",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "actions[5] drink: partial support -- cup/glass to mouth; default object glass",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "automatic",
+   "data": {}
+  },
+  {
+   "check": "factual_sources",
+   "status": "NOT_APPLICABLE",
+   "severity": "INFO",
+   "message": "fiction: no source record required",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "automatic",
+   "data": {}
+  },
+  {
+   "check": "voice_locale",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "voices ['en-US-AndrewNeural', 'en-US-BrianNeural', 'en-US-EmmaNeural'] vs project locale en-US",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "automatic",
+   "data": {}
+  },
+  {
+   "check": "duration_estimate",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "~24s from 55 words (target 20-60s); measured after TTS",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "heuristic",
+   "data": {}
+  },
+  {
+   "check": "engine_plan",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "engine plan OK: 8 shots, 642 frames",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "automatic",
+   "data": {}
+  },
+  {
+   "check": "collision:held_prop_world",
+   "status": "FAIL",
+   "severity": "MAJOR",
+   "message": "kopi_sam_0: 3 frame(s) inside world geometry",
+   "shot_ids": [
+    "shot_002"
+   ],
+   "frames": [
+    168,
+    169,
+    170
+   ],
+   "artifacts": [],
+   "kind": "automatic",
+   "data": {}
+  },
+  {
+   "check": "collision:handover",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "handover kopi_sam_0 f390: ok (clearance 0.725 m)",
+   "shot_ids": [
+    "shot_004"
+   ],
+   "frames": [
+    390
+   ],
+   "artifacts": [],
+   "kind": "automatic",
+   "data": {}
+  },
+  {
+   "check": "grip:lapisan:lapisan+lapisan_belakang",
+   "status": "WARN",
+   "severity": "MINOR",
+   "message": "lapisan:lapisan+lapisan_belakang: WARN (2 violation(s) / 184 samples)",
+   "shot_ids": [
+    "shot_002"
+   ],
+   "frames": [
+    171,
+    173
+   ],
+   "artifacts": [],
+   "kind": "automatic",
+   "data": {}
+  },
+  {
+   "check": "grip:melayang:melayang",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "melayang:melayang: PASS (0 violation(s) / 166 samples)",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "heuristic",
+   "data": {}
+  },
+  {
+   "check": "grip:genggam:genggam_meleset+telapak_genggam_tersembunyi",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "genggam:genggam_meleset+telapak_genggam_tersembunyi: PASS (0 violation(s) / 166 samples)",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "heuristic",
+   "data": {}
+  },
+  {
+   "check": "grip:lapisan:lengan_tersembunyi_saat_memegang",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "lapisan:lengan_tersembunyi_saat_memegang: PASS (0 violation(s) / 184 samples)",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "heuristic",
+   "data": {}
+  },
+  {
+   "check": "grip:sutil:sutil_di_luar_wajan",
+   "status": "NOT_APPLICABLE",
+   "severity": "INFO",
+   "message": "sutil:sutil_di_luar_wajan: NOT_APPLICABLE -- tidak ada sampel yang relevan di rentang frame ini",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "automatic",
+   "data": {}
+  },
+  {
+   "check": "grip:orientasi_genggam:kopi_sam_0",
+   "status": "NOT_TESTED",
+   "severity": "INFO",
+   "message": "orientasi_genggam:kopi_sam_0: NOT_TESTED -- butuh semua frame (langkah 1)",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "automatic",
+   "data": {}
+  },
+  {
+   "check": "seating:dudukan:pantat_tidak_di_dudukan+dingklik_memotong_tokoh",
+   "status": "NOT_APPLICABLE",
+   "severity": "INFO",
+   "message": "dudukan:pantat_tidak_di_dudukan+dingklik_memotong_tokoh: NOT_APPLICABLE -- tidak ada sampel yang relevan di rentang frame ini",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "automatic",
+   "data": {}
+  },
+  {
+   "check": "body_intersection:tembus:tembus_tubuh",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "tembus:tembus_tubuh: PASS (0 violation(s) / 2 samples)",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "automatic",
+   "data": {}
+  },
+  {
+   "check": "contact:pandang:pandang_ke_kamera_saat_masak",
+   "status": "NOT_APPLICABLE",
+   "severity": "INFO",
+   "message": "pandang:pandang_ke_kamera_saat_masak: NOT_APPLICABLE -- tidak ada sampel yang relevan di rentang frame ini",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "heuristic",
+   "data": {}
+  },
+  {
+   "check": "contact:rencana_mulut:dialog_tanpa_gerak_mulut",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "rencana_mulut:dialog_tanpa_gerak_mulut: PASS (0 violation(s) / 3 samples)",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "automatic",
+   "data": {}
+  },
+  {
+   "check": "occlusion:wajah:wajah_terhalang",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "wajah:wajah_terhalang: PASS (0 violation(s) / 54 samples)",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "heuristic",
+   "data": {}
+  },
+  {
+   "check": "occlusion:efek_wajah:efek_menutupi_wajah",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "efek_wajah:efek_menutupi_wajah: PASS (0 violation(s) / 64 samples)",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "heuristic",
+   "data": {}
+  },
+  {
+   "check": "occlusion:wajah_subjek",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "face-shot subject facing/visibility: PASS",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "automatic",
+   "data": {
+    "issues": []
+   }
+  },
+  {
+   "check": "framing:komposisi_pita",
+   "status": "WARN",
+   "severity": "MINOR",
+   "message": "komposisi_pita: WARN",
+   "shot_ids": [
+    "shot_001",
+    "shot_005",
+    "shot_008"
+   ],
+   "frames": [],
+   "artifacts": [],
+   "kind": "heuristic",
+   "data": {
+    "kunci_diuji": 14,
+    "di_luar_pita": [
+     {
+      "shot": 1,
+      "frame": 151,
+      "metrik": "tinggi",
+      "nilai": 0.179,
+      "pita": [
+       0.34,
+       0.6
+      ],
+      "status": "WARN",
+      "alasan": "dibatasi_lebar_kelompok (lebar 1.67 NDC, termasuk tokoh lain di bingkai)"
+     },
+     {
+      "shot": 5,
+      "frame": 426,
+      "metrik": "tinggi",
+      "nilai": 0.178,
+      "pita": [
+       0.4,
+       0.78
+      ],
+      "status": "WARN",
+      "alasan": "dibatasi_lebar_kelompok (lebar 1.79 NDC, termasuk tokoh lain di bingkai)"
+     },
+     {
+      "shot": 5,
+      "frame": 508,
+      "metrik": "tinggi",
+      "nilai": 0.241,
+      "pita": [
+       0.4,
+       0.78
+      ],
+      "status": "WARN",
+      "alasan": "dibatasi_lebar_kelompok (lebar 2.68 NDC, termasuk tokoh lain di bingkai)"
+     },
+     {
+      "shot": 8,
+      "frame": 607,
+      "metrik": "tinggi",
+      "nilai": 0.258,
+      "pita": [
+       0.3,
+       0.6
+      ],
+      "status": "WARN",
+      "alasan": "dibatasi_lebar_kelompok (lebar 2.29 NDC, termasuk tokoh lain di bingkai)"
+     }
+    ]
+   }
+  },
+  {
+   "check": "framing:wajah_subjek",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "wajah_subjek: PASS",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "heuristic",
+   "data": {
+    "shot_diuji": 4,
+    "masalah": []
+   }
+  },
+  {
+   "check": "framing:aksi_dalam_shot",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "aksi_dalam_shot: PASS",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "heuristic",
+   "data": {
+    "aksi": [
+     {
+      "frame": 390,
+      "benda": "kopi_sam_0",
+      "shot": 4,
+      "kamera": "ots",
+      "status": "PASS"
+     }
+    ],
+    "catatan": "heuristik berbasis daftar shot; bukti visual = still/klip"
+   }
+  },
+  {
+   "check": "framing:suapan_dalam_shot",
+   "status": "NOT_APPLICABLE",
+   "severity": "INFO",
+   "message": "suapan_dalam_shot: NOT_APPLICABLE",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "heuristic",
+   "data": {
+    "alasan": "tidak ada shot pemakan yang tumpang tindih dgn makan/minum"
+   }
+  },
+  {
+   "check": "continuity:180_line",
+   "status": "WARN",
+   "severity": "MAJOR",
+   "message": "shot 4 -> 5: camera crosses the priya-sam line (screen direction flips)",
+   "shot_ids": [
+    "shot_004",
+    "shot_005"
+   ],
+   "frames": [],
+   "artifacts": [],
+   "kind": "heuristic",
+   "data": {}
+  },
+  {
+   "check": "foot_sliding",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "sam: ok",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "heuristic",
+   "data": {
+    "spans": []
+   }
+  },
+  {
+   "check": "foot_sliding",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "priya: ok",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "heuristic",
+   "data": {
+    "spans": []
+   }
+  },
+  {
+   "check": "blink:rencana_mulut:dialog_tanpa_gerak_mulut",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "rencana_mulut:dialog_tanpa_gerak_mulut: PASS (0 violation(s) / 3 samples)",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "automatic",
+   "data": {}
+  },
+  {
+   "check": "blink:kedip:emosi_tanpa_kedip",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "kedip:emosi_tanpa_kedip: PASS (0 violation(s) / 2 samples)",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "automatic",
+   "data": {}
+  }
+ ],
+ "artifacts": [],
+ "warnings": [],
+ "errors": [],
+ "suggested_repairs": [],
+ "resource_usage": {},
+ "data": {}
+}

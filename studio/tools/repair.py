@@ -36,49 +36,52 @@ RECIPES = {
 }
 
 
-@tool("repair.suggest", "Suggest scoped repairs for the latest QC report (does not change anything)",
-      inputs={"project": PROJECT}, cost="free", example="python -m studio tools run repair.suggest --project ep1")
+@tool("repair.suggest", "List open defects (stable ids) from the latest QC report with recipes, attempts used and the "
+      "limit (does not change anything)", inputs={"project": PROJECT}, cost="free",
+      example="python -m studio tools run repair.suggest --project ep1")
 def suggest(project):
+    from ..core import policy, qcstore
     pr = proj(project)
-    qd = pr.state / "qc"
-    reps = sorted(qd.glob("report_*.json"), key=lambda p: p.stat().st_mtime) if qd.exists() else []
-    if not reps:
+    rep = qcstore.latest_report(pr)
+    if not rep:
         return result("repair.suggest", pr, status="SKIPPED", qc_status="NOT_TESTED", summary="no qc report: run qc.report first")
-    d = json.loads(reps[-1].read_text())
-    led = Ledger(pr)
+    opn = policy.open_defects(pr)
     out = []
-    for f in d["findings"]:
-        if f["status"] not in ("FAIL", "WARN") or f["severity"] not in ("BLOCKER", "MAJOR"):
-            continue
-        key = next((k for k in RECIPES if f["check"].startswith(k) or k in f["check"]), None)
-        tries = led.d.get("repairs", {})
-        out.append({"check": f["check"], "severity": f["severity"], "shots": f["shot_ids"], "message": f["message"],
-                    "recipes": RECIPES.get(key, ["manual review"]),
-                    "attempts_used": {s: tries.get(f"{s}:{f['check']}", 0) for s in f["shot_ids"]}})
-    minors = sum(1 for f in d["findings"] if f["status"] in ("FAIL", "WARN") and f["severity"] == "MINOR")
-    return result("repair.suggest", pr, summary=f"{len(out)} BLOCKER/MAJOR item(s); {minors} MINOR left as acceptable",
-                  suggested_repairs=out, artifacts=[rel(reps[-1])])
+    for did, d in sorted(opn.items(), key=lambda kv: (kv[1]["severity"] != "BLOCKER", kv[0])):
+        key = next((k for k in RECIPES if d["check"].startswith(k) or k in d["check"]), None)
+        f = next((x for x in rep["findings"] if policy.defect_id(x) == did), {})
+        recipes = list((f.get("data") or {}).get("recovery") or []) + RECIPES.get(key, ["manual review"])
+        n, lim = policy.attempts(pr, did), policy.repair_limit(pr, did)
+        out.append({"defect": did, "severity": d["severity"], "shots": d["shots"], "message": d["message"],
+                    "recipes": recipes, "attempts_used": n, "limit": lim,
+                    "state": "LIMIT_REACHED: report with evidence; further attempts need the user's explicit approval"
+                    if n >= lim else f"{lim - n} attempt(s) left"})
+    minors = sum(1 for f in rep["findings"] if f["status"] in ("FAIL", "WARN") and f["severity"] == "MINOR")
+    return result("repair.suggest", pr, summary=f"{len(out)} open BLOCKER/MAJOR defect(s) (report {rep.get('build_id')}); "
+                  f"{minors} MINOR left as acceptable", suggested_repairs=out,
+                  data={"note": "attempts are counted by what an edit changes (any tool or hand edit), not by tool name"})
 
 
-def _attempt(pr, key):
-    try:
-        return Ledger(pr).repair_attempt(key), None
-    except BudgetExceeded as e:
-        return None, result("repair", pr, status="BLOCKED_BUDGET", qc_status="NOT_TESTED", summary=str(e), errors=[str(e)])
+_DEFECT = {"type": "str", "help": "defect id from repair.suggest (optional: edits are attributed to overlapping open "
+                                 "defects automatically)"}
+_CHECK = {"type": "str", "help": "deprecated free-text label (v1.0); recorded as the reason, never used for counting"}
+
+
+def _attempt_note(res):
+    m = (res or {}).get("mutation") or {}
+    ds = m.get("defects") or []
+    return ", ".join(f"{d['id']} attempt {d['attempt']}/{d['limit']}" for d in ds) or "no open defect in scope"
 
 
 @tool("repair.camera", "Nudge one shot's camera (angle/distance/height/lens deltas) -- counts as a repair attempt",
-      inputs={"project": PROJECT, "shot": {**SHOT, "required": True}, "check": {"type": "str", "default": "camera"},
+      inputs={"project": PROJECT, "shot": {**SHOT, "required": True}, "check": _CHECK, "defect": _DEFECT,
               "angle": {"type": "float", "default": 0.0}, "distance": {"type": "float", "default": 0.0},
               "height": {"type": "float", "default": 0.0}, "lens": {"type": "float"}},
       mutates=True, cost="free")
-def repair_camera(project, shot, check, angle, distance, height, lens):
+def repair_camera(project, shot, check, defect, angle, distance, height, lens):
     pr = proj(project)
-    n, blocked = _attempt(pr, f"shot_{int(shot):03d}:{check}")
-    if blocked:
-        blocked.tool_id = "repair.camera"
-        return blocked
-    with ProductionEdit(pr, f"repair_shot{shot}_{check}") as doc:
+    ed = ProductionEdit(pr, f"repair_shot{shot}", intent="repair", defect=defect, reason=check)
+    with ed as doc:
         e = shot_entry(doc, shot)
         if angle:
             e["angle"] = round(float(e.get("angle", 0) or 0) + angle, 2)
@@ -89,70 +92,61 @@ def repair_camera(project, shot, check, angle, distance, height, lens):
         if lens:
             e["lens"] = lens
         new = dict(e)
-    return result("repair.camera", pr, shot_ids=[f"shot_{int(shot):03d}"], summary=f"attempt {n}: shot {shot} -> {new}",
+    return result("repair.camera", pr, shot_ids=[f"shot_{int(shot):03d}"], summary=f"{_attempt_note(ed.result)}: shot {shot} -> {new}",
                   artifacts=[rel(pr.production_file)],
                   suggested_repairs=["repair.preview to check the still, then repair.rerender_affected"])
 
 
 @tool("repair.blocking", "Move a cast member's start position by a delta (counts as a repair attempt)", mutates=True,
       cost="free", inputs={"project": PROJECT, "name": {"type": "str", "required": True}, "dx": {"type": "float", "default": 0.0},
-                           "dy": {"type": "float", "default": 0.0}, "check": {"type": "str", "default": "blocking"}})
-def repair_blocking(project, name, dx, dy, check):
+                           "dy": {"type": "float", "default": 0.0}, "check": _CHECK, "defect": _DEFECT})
+def repair_blocking(project, name, dx, dy, check, defect):
     pr = proj(project)
-    n, blocked = _attempt(pr, f"{name}:{check}")
-    if blocked:
-        blocked.tool_id = "repair.blocking"
-        return blocked
-    with ProductionEdit(pr, f"repair_{name}_{check}") as doc:
+    ed = ProductionEdit(pr, f"repair_{name}", intent="repair", defect=defect, reason=check)
+    with ed as doc:
         c = (doc.get("cast") or {}).get(name)
         if c is None:
             raise ValueError(f"no cast member {name}")
         c["position"] = [round(c["position"][0] + dx, 3), round(c["position"][1] + dy, 3)]
         new = c["position"]
-    return result("repair.blocking", pr, summary=f"attempt {n}: {name} -> {new}", artifacts=[rel(pr.production_file)],
+    return result("repair.blocking", pr, summary=f"{_attempt_note(ed.result)}: {name} -> {new}", artifacts=[rel(pr.production_file)],
                   warnings=["position change affects every shot with this character: whole-scene rebuild"])
 
 
 @tool("repair.lighting", "Switch the lighting preset or scale the camera fill light (counts as a repair attempt)",
       mutates=True, cost="free", inputs={"project": PROJECT, "preset": {"type": "str"}, "fill_light": {"type": "float"},
-                                         "check": {"type": "str", "default": "lighting"}})
-def repair_lighting(project, preset, fill_light, check):
+                                         "check": _CHECK, "defect": _DEFECT})
+def repair_lighting(project, preset, fill_light, check, defect):
     from ..core import compile as CC
     pr = proj(project)
     if preset and preset not in CC.LIGHTING:
         raise ValueError(f"preset must be one of {', '.join(CC.LIGHTING)}")
-    n, blocked = _attempt(pr, f"episode:{check}")
-    if blocked:
-        blocked.tool_id = "repair.lighting"
-        return blocked
-    with ProductionEdit(pr, f"repair_lighting_{check}") as doc:
+    ed = ProductionEdit(pr, "repair_lighting", intent="repair", defect=defect, reason=check)
+    with ed as doc:
         s = doc.setdefault("setting", {})
         if preset:
             s["lighting"] = preset
         if fill_light is not None:
             s["fill_light"] = fill_light
-    return result("repair.lighting", pr, summary=f"attempt {n}: lighting {preset or ''} fill {fill_light}",
+    return result("repair.lighting", pr, summary=f"{_attempt_note(ed.result)}: lighting {preset or ''} fill {fill_light}",
                   artifacts=[rel(pr.production_file)])
 
 
 @tool("repair.interaction", "Change the hand used by an action or its target anchor (counts as a repair attempt)",
       mutates=True, cost="free", inputs={"project": PROJECT, "action": {"type": "int", "required": True, "help": "index in actions (0-based)"},
                                          "hand": {"type": "str", "choices": ("left", "right")}, "at": {"type": "str"},
-                                         "check": {"type": "str", "default": "grip"}})
-def repair_interaction(project, action, hand, at, check):
+                                         "check": _CHECK, "defect": _DEFECT})
+def repair_interaction(project, action, hand, at, check, defect):
     pr = proj(project)
-    n, blocked = _attempt(pr, f"action{action}:{check}")
-    if blocked:
-        blocked.tool_id = "repair.interaction"
-        return blocked
-    with ProductionEdit(pr, f"repair_action{action}_{check}") as doc:
+    ed = ProductionEdit(pr, f"repair_action{action}", intent="repair", defect=defect, reason=check)
+    with ed as doc:
         a = (doc.get("actions") or [])[int(action)]
         if hand:
             a["hand"] = hand
         if at:
             a["at"] = at
         new = dict(a)
-    return result("repair.interaction", pr, summary=f"attempt {n}: action {action} -> {new}", artifacts=[rel(pr.production_file)])
+    return result("repair.interaction", pr, summary=f"{_attempt_note(ed.result)}: action {action} -> {new}", artifacts=[rel(pr.production_file)])
 
 
 @tool("repair.preview", "Rebuild plan+scene after a repair and render a still of each affected shot (local)",
@@ -180,13 +174,20 @@ def rollback(project, snapshot):
     src = next((s for s in snaps if s.name == snapshot), None) if snapshot else snaps[-1]
     if src is None:
         raise ValueError(f"snapshot {snapshot} not found; have {[s.name for s in snaps][-10:]}")
+    from ..core import policy
+    policy.sync_out_of_band(pr)
+    before = pr.production_file.read_text() if pr.production_file.exists() else ""
     pr.snapshot("before_rollback")
     restored = []
     for f in ("project.yaml", "production.yaml", "story.yaml"):
         if (src / f).exists():
             shutil.copy2(src / f, pr.dir / f)
             restored.append(f)
-    return result("repair.rollback", pr, summary=f"restored {restored} from {src.name}", artifacts=restored)
+    after = pr.production_file.read_text() if pr.production_file.exists() else ""
+    pr.meta = proj(project).meta
+    rec = policy.record_rollback(pr, src.name, before, after)
+    return result("repair.rollback", pr, summary=f"restored {restored} from {src.name} ({rec['mutation_id']}; attempt "
+                  f"history kept)", artifacts=restored)
 
 
 @tool("repair.rerender_affected", "Rebuild the scene, reuse every cached frame whose per-frame scene fingerprint is "
@@ -198,6 +199,12 @@ def rerender_affected(project, colab):
     r = run("pipeline.run", project=project, stages=["voice", "characters", "plan", "scene"])
     if r.status != "OK":
         return r
+    from ..core import gate as G
+    try:                                                  # same final-render gate as render.final, before any reuse
+        G.require(pr, "final_render")
+    except G.GateBlocked as e:
+        return result("repair.rerender_affected", pr, status="BLOCKED_BUDGET", qc_status="NOT_TESTED", summary=str(e),
+                      errors=[str(e)])
     reuse = run("cache.reuse_frames", project=project)
     if reuse.status != "OK":
         return reuse

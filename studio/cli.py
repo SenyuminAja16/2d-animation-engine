@@ -6,11 +6,16 @@
   plan <id>        validate + voice + characters + plan (cheap, no Blender)
   preview <id>     plan + scene build + contact sheet + audio + subtitles (local, no video frames)
   qc <id> [--levels 1,2,4,5]
-  render <id> [--local]   final frames (Colab by project policy) + video + QC
+  render <id> [--local]   preflight gate + final frames (Colab, authorized builds only) + video + delivery QC
   resume <id> [--until STAGE]
-  tools list [--group G] [--status S] | tools describe <tool_id> | tools run <tool_id> --arg value ...
+  preflight <id>                           pre-render acceptance gate (no rendering)
+  state <id>                               production state + policy status (defects, attempts, violations)
+  mode [production|development --by WHO --reason WHY]   studio operating mode
+  tools list [--all] [--tier T] [--group G] [--stage S] [--status S] [--mutating true|false] [--tested true|false]
+  tools describe <tool_id> | tools run <tool_id> --arg value ...
   skills list
-Add --json to any command for the machine-readable ToolResult.
+Output is compact by default (status, key metrics, new findings, artifacts, next step); --full prints every finding,
+--json the machine-readable ToolResult.
 """
 from __future__ import annotations
 
@@ -31,7 +36,7 @@ from .registry import tools as T  # noqa: E402
 ICON = {"PASS": "PASS", "WARN": "WARN", "FAIL": "FAIL", "NOT_TESTED": "n/t", "NOT_APPLICABLE": "n/a"}
 
 
-def emit(res: ToolResult, as_json=False):
+def emit(res: ToolResult, as_json=False, full=False):
     if as_json:
         print(res.to_json())
         return
@@ -40,22 +45,34 @@ def emit(res: ToolResult, as_json=False):
           + (f"  ({d['project_id']}" + (f", build {d['build_id']}" if d.get("build_id") else "") + ")" if d.get("project_id") else ""))
     if d.get("summary"):
         print("  " + d["summary"].replace("\n", "\n  "))
-    for f in d.get("findings", []):
-        if f["status"] in ("FAIL", "WARN") or len(d["findings"]) <= 12:
-            sh = f" {','.join(f['shot_ids'][:6])}" if f.get("shot_ids") else ""
-            print(f"  - {ICON.get(f['status'], f['status']):4} {f['severity']:7} {f['check']}{sh}: {f['message'][:220]}")
-    hidden = sum(1 for f in d.get("findings", []) if f["status"] not in ("FAIL", "WARN")) if len(d.get("findings", [])) > 12 else 0
+    fs = d.get("findings", [])
+    shown = [f for f in fs if full or f["status"] in ("FAIL", "WARN") or
+             (f["status"] == "NOT_TESTED" and f["severity"] in ("BLOCKER", "MAJOR"))]
+    if not full:
+        shown.sort(key=lambda f: ({"BLOCKER": 0, "MAJOR": 1, "MINOR": 2, "INFO": 3}.get(f["severity"], 4)))
+        limit = 12
+    else:
+        limit = len(shown)
+    for f in shown[:limit]:
+        sh = f" {','.join(f['shot_ids'][:4])}" if f.get("shot_ids") else ""
+        print(f"  - {ICON.get(f['status'], f['status']):4} {f['severity']:7} {f['check']}{sh}: {f['message'][:200 if not full else 400]}")
+    hidden = len(fs) - min(len(shown), limit)
     if hidden:
-        print(f"  ({hidden} passing/not-tested finding(s) hidden; --json for all)")
+        print(f"  ({hidden} more finding(s), mostly PASS/INFO; --full or --json for all)")
     for k in ("errors", "warnings"):
-        for x in d.get(k, []):
+        for x in d.get(k, [])[: (8 if not full else 99)]:
             print(f"  {k[:-1]}: {str(x)[:600]}")
-    for r in d.get("suggested_repairs", [])[:12]:
-        print("  repair: " + (json.dumps(r) if not isinstance(r, str) else r)[:300])
+    for r in d.get("suggested_repairs", [])[: (6 if not full else 50)]:
+        print("  repair: " + (json.dumps(r) if not isinstance(r, str) else r)[:400])
     if d.get("artifacts"):
-        print("  artifacts: " + ", ".join(map(str, d["artifacts"][:12])))
+        print("  artifacts: " + ", ".join(map(str, d["artifacts"][: (6 if not full else 30)])))
     if d.get("metrics"):
-        print("  metrics: " + json.dumps(d["metrics"])[:600])
+        m = d["metrics"] if full else {k: v for k, v in d["metrics"].items() if not isinstance(v, (list, dict)) or k in ("counts",)}
+        if m:
+            print("  metrics: " + json.dumps(m)[:400])
+    nxt = (d.get("data") or {}).get("next") if isinstance(d.get("data"), dict) else None
+    if nxt:
+        print(f"  next: {str(nxt)[:240]}")
 
 
 def _kv(rest):
@@ -127,7 +144,8 @@ def doctor():
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     as_json = "--json" in argv
-    argv = [a for a in argv if a != "--json"]
+    full = "--full" in argv
+    argv = [a for a in argv if a not in ("--json", "--full")]
     if not argv or argv[0] in ("-h", "--help", "help"):
         print(__doc__)
         return 0
@@ -154,6 +172,15 @@ def main(argv=None):
         res = r("pipeline.run", project=rest[0], stages=["render"], colab=not local, **kv)
     elif cmd == "qc":
         res = r("qc.report", project=rest[0], **_kv(rest[1:]))
+    elif cmd == "preflight":
+        res = r("preflight.run", project=rest[0])
+    elif cmd == "state":
+        res = r("policy.status", project=rest[0])
+    elif cmd == "mode":
+        if rest and not rest[0].startswith("--"):
+            res = r("studio.mode", set=rest[0], **_kv(rest[1:]))
+        else:
+            res = r("studio.mode")
     elif cmd == "resume":
         res = r("pipeline.resume", project=rest[0], **_kv(rest[1:]))
     elif cmd == "tools":
@@ -161,17 +188,43 @@ def main(argv=None):
         T.load_all()
         if sub == "list":
             kv = _kv(rest[1:])
+            show_all = kv.pop("all", "false") == "true"
+            tested = _tested_tools()
             rows = sorted(T.REGISTRY.values(), key=lambda t: t.id)
-            rows = [t for t in rows if (not kv.get("group") or t.id.split(".")[0] == kv["group"])
-                    and (not kv.get("status") or t.status == kv["status"])]
+
+            def keep(t):
+                if kv.get("group") and t.id.split(".")[0] != kv["group"]:
+                    return False
+                if kv.get("status") and t.status != kv["status"]:
+                    return False
+                if kv.get("tier") and t.effective_tier != kv["tier"]:
+                    return False
+                if kv.get("stage") and kv["stage"] not in t.stages:
+                    return False
+                if kv.get("style") and "*" not in t.styles and kv["style"] not in t.styles:
+                    return False
+                if kv.get("mutating") and (kv["mutating"] == "true") != t.mutates:
+                    return False
+                if kv.get("tested") and (kv["tested"] == "true") != (t.id in tested):
+                    return False
+                if not show_all and not any(kv.get(k) for k in ("tier", "status", "group")):
+                    return t.effective_tier == "core"          # compact default catalog
+                return True
+            rows = [t for t in rows if keep(t)]
             if as_json:
-                print(json.dumps([t.describe() for t in rows], indent=1))
+                print(json.dumps([{**t.describe(), "tested": t.id in tested} for t in rows], indent=1))
                 return 0
             cnt = {}
             for t in rows:
-                cnt[t.status] = cnt.get(t.status, 0) + 1
-                print(f"{t.id:32} {t.status:12} {t.cost:10} {'M' if t.mutates else ' '}  {t.purpose[:90]}")
-            print(f"\n{len(rows)} tools: {cnt}   (M = modifies project state)")
+                cnt[t.effective_tier] = cnt.get(t.effective_tier, 0) + 1
+                print(f"{t.id:28} {t.effective_tier:11} {t.cost:10} {'M' if t.mutates else ' '}{'T' if t.id in tested else ' '} "
+                      f"{t.purpose[:80]}")
+            tiers = {}
+            for t in T.REGISTRY.values():
+                tiers[t.effective_tier] = tiers.get(t.effective_tier, 0) + 1
+            print(f"\n{len(rows)} shown {cnt}  (M = modifies project state, T = exercised by unit tests or a logged run)")
+            print(f"registry: {len(T.REGISTRY)} tools {tiers}; default view = core. --all, --tier specialist|advanced|"
+                  f"experimental|deferred, --stage plan|preview|preflight|render|repair|delivery")
             return 0
         if sub == "describe":
             print(json.dumps(T.get(rest[1]).describe(), indent=1))
@@ -190,8 +243,26 @@ def main(argv=None):
     else:
         print(__doc__)
         raise SystemExit(f"unknown command {cmd}")
-    emit(res, as_json)
+    emit(res, as_json, full)
     return 0 if res.status in ("OK", "SKIPPED") else 2
+
+
+def _tested_tools():
+    """tool ids with evidence of execution: referenced by a unit test via run("<id>") or present in an invocation log"""
+    import re
+    out = set()
+    for f in (ROOT / "tests").glob("*.py"):
+        out |= set(re.findall(r'run\(\s*"([a-z_]+\.[a-z_]+)"', f.read_text()))
+    for log in list((ROOT / "projects").glob("*/studio/invocations.jsonl")) + [ROOT / "cache/studio/invocations.jsonl"]:
+        if log.exists():
+            for line in log.read_text().splitlines():
+                try:
+                    rec = json.loads(line)
+                    if rec.get("status") == "OK":
+                        out.add(rec["tool"])
+                except (json.JSONDecodeError, KeyError):
+                    pass
+    return out
 
 
 if __name__ == "__main__":

@@ -33,7 +33,21 @@ Recognise these instead of chasing them with repairs. Each lists the QC signal a
 
 - TTS: edge-tts commercial-use terms are not granted (VOICE.md).
 - `camera.compare` rebuilds the full scene per candidate, about 1–3 min each locally. Use it on hard shots only.
-- QC validators reuse their output for the same build id. `qc.report` overwrites the report for that build, and
-  running fewer levels replaces the full report.
-- Repair attempt counting is keyed per tool + target + check. Two different repair tools on the same defect count
-  separately, so the operator must still apply the "max 2 per defect" rule (the pilot did).
+- QC validators reuse their output for the same build id. Since v1.1 each `qc.report` run is stored immutably
+  (qc/<build>/runs/) and the report aggregates the latest result per check, so a partial run keeps earlier evidence.
+- ~~Repair attempts counted per tool + target~~ **Fixed in v1.1**: attempts are attributed by edit scope to stable
+  defect ids, for every tool, direct ProductionEdit and hand edit (core/policy.py).
+- Hand edits of production.yaml cannot be prevented (it is a file on disk). They are detected by hash on the next
+  tool call and recorded; one beyond a repair limit becomes a violation that blocks the render gate.
+- Defects are opened from the latest QC report plus perceptual reviews read by the gate. A defect never reported
+  (e.g. a visual problem nobody reviewed) cannot be counted; event sheets + independent review reduce that gap.
+- `qc.interaction` measures what the engine solved: frames where a hand has no IK solve (e.g. a back-view receiver)
+  are NOT measured and reported NOT_TESTED, never PASS. It cannot see occlusion; the event sheet review can.
+- Blank faces in profile / 3-4 views on low-sample CPU previews: not yet characterised. Confirm on a full-quality
+  still of the same frame before treating it as a defect; the pilot's final Colab frames showed faces correctly.
+- Build identity: the engine build id hashes the Colab transport code (engine/colab). The studio treats a build as
+  current when the only difference is transport code AND that is proven by exact hash reconstruction
+  (core/identity.py, proof in studio/identity/<build>.json). The engine id itself is unchanged.
+- `creative.check` reads timing from the TTS timeline; before `plan` it estimates at 2.75 words/s (labelled).
+- Event sheets reuse rendered frames only when the frame provenance index names the same build; otherwise they
+  render low-resolution local stills (gpu_local budget).

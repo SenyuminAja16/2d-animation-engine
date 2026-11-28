@@ -11,4 +11,8 @@ Tools: `lighting.list`, `lighting.inspect`, `lighting.apply_preset`, `lighting.s
 - Motivate light: window sun in interiors by day; practicals (pendants, floor lamp, shop windows, LED street
   lamps) at night. Modern sets keep emissive strengths low to avoid excessive bloom.
 - Check after changes: still of the affected shot (`camera.preview`), then `qc.highlights`, `qc.black_crush`,
-  `qc.flicker` on rendered frames. `lighting.compare` is deferred: compare presets with one still each.
+  `qc.flicker` on rendered frames. `lighting.compare` is DEFERRED (not available): compare presets with one
+  `camera.preview` still each instead.
+- Faces must read in every shot that shows one (pilot lesson: dark faces). Fix with key/fill/character light,
+  exposure or grade. NEVER change a character's skin tone to compensate for lighting.
+- Night (cinematic_narrative): coloured practicals + rim on the subject, never a black face.

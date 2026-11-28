@@ -2,7 +2,7 @@
 
 # Tool registry
 
-137 tools -- 19 deferred, 103 implemented, 15 unsupported.
+152 tools -- 19 deferred, 118 implemented, 15 unsupported.
 Machine-readable: `docs/studio/tools.json` or `python -m studio tools list --json`.
 
 Status: implemented = real operation; partial = real but limited (see limits); deferred = planned, returns NOT_SUPPORTED; unsupported = not possible with this style/backend, returns NOT_SUPPORTED.
@@ -54,7 +54,7 @@ Status: implemented = real operation; partial = real but limited (see limits); d
 | `camera.set_focus` | implemented | free | yes | Set aperture (f-stop) for depth of field (focus distance follows the subject automatically) |
 | `camera.set_lens` | implemented | free | yes | Set focal length (mm) of a shot, or a start->end zoom |
 | `camera.split_screen` | unsupported | free |  | Split-screen / picture-in-picture _Limits: single camera per frame_ |
-| `camera.suggest` | implemented | free |  | Suggest a coverage shot list from narration, speakers and action beats (does not apply unless --apply true) |
+| `camera.suggest` | implemented | free |  | Suggest an objective-driven shot list: each shot gets an `objective` from the creative profile beat (hook/setup/escalation/explanation/payoff) or the interaction it must show; interaction shots favour hand+object visibility (side two-shot, never a foreground-head OTS); neighbouring shots never repeat the same camera+subject. Does not apply unless --apply true. |
 | `camera.track` | implemented | free | yes | Side tracking shot following a walking subject |
 
 ## character
@@ -71,11 +71,24 @@ Status: implemented = real operation; partial = real but limited (see limits); d
 | `character.set_expression` | implemented | free | yes | Add an expression/gesture beat (smile, sad, angry, surprised, sleepy, look, point, wave, idle) |
 | `character.set_pose` | unsupported | free |  | Free-form pose a character (arbitrary joint angles) _Limits: 2D sprite rig: poses are a fixed library (variants); use motion.apply with a supported action_ |
 
+## creative
+
+| Tool | Status | Cost | Mutates | Purpose / limits |
+|---|---|---|---|---|
+| `creative.check` | implemented | free |  | Check production.yaml (+ TTS timeline / plan when present) against the project's creative profile: hook length, narration pace, duration, beat order, visual change cadence, interaction visibility, factual sources. Cheap: no Blender, no rendering. |
+| `creative.profiles` | implemented | free |  | List creative profiles (storytelling/pacing/camera intent; style-independent) |
+
 ## crowd
 
 | Tool | Status | Cost | Mutates | Purpose / limits |
 |---|---|---|---|---|
 | `crowd.populate` | unsupported | free |  | Background crowd _Limits: no crowd system; cast is explicit (<= 4 recommended)_ |
+
+## delivery
+
+| Tool | Status | Cost | Mutates | Purpose / limits |
+|---|---|---|---|---|
+| `delivery.check` | implemented | free |  | Evaluate delivery acceptance of the assembled video (delivery QC on THIS video, no BLOCKER, MAJOR fixed/accepted, preflight accepted, usage rights for the declared use). Does not export. |
 
 ## environment
 
@@ -141,6 +154,21 @@ Status: implemented = real operation; partial = real but limited (see limits); d
 | `pipeline.resume` | implemented | cpu_heavy | yes | Continue from the first missing artifact (uses caches; renders only missing frames) |
 | `pipeline.run` | implemented | cpu_heavy | yes | Run production stages in order (validate, voice, characters, plan, scene, contact, audio, subtitles, render, video, qc). Stops at the first error, BLOCKER finding or budget block. |
 
+## policy
+
+| Tool | Status | Cost | Mutates | Purpose / limits |
+|---|---|---|---|---|
+| `policy.accept_finding` | implemented | free | yes | Record the user's explicit acceptance of a MAJOR finding for delivery (BLOCKER cannot be accepted) |
+| `policy.approve_repair` | implemented | free | yes | Record the user's explicit approval for extra repair attempts on ONE defect id (a general 'continue' is not approval) |
+| `policy.status` | implemented | free |  | Operating mode, open defects with repair attempts/limits, mutation counts by intent, policy violations, production state |
+| `policy.waive_violation` | implemented | free | yes | Record the user's decision about an out-of-band edit that exceeded a repair limit |
+
+## preflight
+
+| Tool | Status | Cost | Mutates | Purpose / limits |
+|---|---|---|---|---|
+| `preflight.run` | implemented | free |  | Evaluate pre-render acceptance for the CURRENT build: config valid, build current, required level 1-2 checks ran, critical interaction windows reviewed with evidence, no BLOCKER, MAJOR fixed or accepted, evidence archived, no repair-policy violation, engine unchanged in production mode. Does not render. |
+
 ## project
 
 | Tool | Status | Cost | Mutates | Purpose / limits |
@@ -168,18 +196,20 @@ Status: implemented = real operation; partial = real but limited (see limits); d
 | `qc.config` | implemented | free |  | Level-1 QC: configuration validity (alias of story.validate) |
 | `qc.contact` | implemented | cpu_heavy |  | Contacts: cup/spoon to mouth, gaze at target while eating/cooking, surface contact on pick/put |
 | `qc.continuity` | implemented | free |  | Cut continuity: 180-degree line between the two subjects across consecutive shots, and held-prop jumps at camera cuts (presentation shift) |
+| `qc.diff` | implemented | free |  | Compare QC findings between two builds: new, resolved, changed and persistent defects (compact) |
 | `qc.flicker` | implemented | cpu_light |  | Temporal light flicker inside shots (2nd derivative of luma, global + tiles), from rendered frames or the final video |
 | `qc.foot_sliding` | implemented | free |  | Characters translating while not in a walk cycle (sliding) or walking in place -- from plan.json |
 | `qc.frames` | implemented | cpu_light |  | Rendered frame completeness/readability/size + duplicated consecutive frames |
 | `qc.framing` | implemented | free |  | Composition bands per shot type (occupancy, headroom, eye line) + action visibility in framing shots |
 | `qc.grip` | implemented | cpu_heavy |  | Held-object grip checks: floating, grip point in hand, hidden arm, orientation, handovers, utensil in wok |
 | `qc.highlights` | implemented | cpu_light |  | Highlight clipping fraction |
+| `qc.interaction` | implemented | free |  | Semantic interaction acceptance per critical window (handover reach, IK misses, giver/receiver contact, ownership transition, contact continuity, pick/put/drink/eat contact) from the engine's per-frame records; missing measurements are NOT_TESTED, never PASS |
 | `qc.lip_sync` | implemented | cpu_light |  | Dialogue timing: animation word events vs TTS timestamps and audio onsets. Perceptual lip-sync stays NOT_TESTED (needs a human/visual review) |
 | `qc.lip_sync_perceptual` | unsupported | free |  | Perceptual lip-sync scoring _Limits: needs a visual model/human; the studio reports NOT_TESTED, never PASS_ |
 | `qc.occlusion` | implemented | cpu_heavy |  | Subject faces hidden by objects/characters/effects (ray cast + sprite alpha) and face-away checks |
 | `qc.provenance` | implemented | cpu_light |  | Frame provenance: every frame from the current build, chunk metadata + checksums intact |
-| `qc.report` | implemented | cpu_heavy |  | Run the QC levels whose inputs exist and write an aggregated report (JSON + Markdown) with findings per shot |
-| `qc.review` | implemented | free | yes | Record a perceptual review verdict (from looking at stills/clips) so it enters qc.report |
+| `qc.report` | implemented | cpu_heavy |  | Run the QC levels whose inputs exist (checks listed by the style QC profile) and write the build-scoped report: every required check appears with its coverage, errors are NOT_TESTED, and a partial run never erases evidence of other checks of the same build |
+| `qc.review` | implemented | free | yes | Record a perceptual review verdict with archived evidence (immutable copy + SHA-256), reviewer identity and independence, scope frames and limitations |
 | `qc.seating` | implemented | cpu_heavy |  | Seated characters: hips on the world seat surface (screen-measured), stool not cutting the sprite |
 | `qc.z_fighting` | implemented | cpu_heavy |  | Coplanar overlapping faces of different visible meshes (z-fighting candidates) -- Blender scan |
 
@@ -188,12 +218,14 @@ Status: implemented = real operation; partial = real but limited (see limits); d
 | Tool | Status | Cost | Mutates | Purpose / limits |
 |---|---|---|---|---|
 | `render.animatic` | implemented | gpu_remote | yes | Low-res whole-episode preview video (540x960, 12 samples) for motion & timing _Limits: renders every frame at 50% -- still a full-length render job; prefer render.clip on the risky span_ |
+| `render.authorize` | implemented | free | yes | Record the USER's explicit authorization to spend remote GPU on the current build (bound to its build id and production hash). Raises project budget.gpu_remote_minutes to cover it. |
 | `render.cancel` | implemented | free | yes | Stop the Colab VM(s) used for rendering (prevents idle compute-unit burn) |
 | `render.clip` | implemented | gpu_remote | yes | Render a frame range and assemble a graded clip with audio+subtitles (motion/timing check) |
 | `render.contact_sheet` | implemented | gpu_local | yes | One graded still per shot (mid frame) + labelled sheet; cheapest visual preview |
 | `render.cycles` | unsupported | free |  | Render with Cycles _Limits: the studio backend is Eevee only (style manifest)_ |
 | `render.distributed` | deferred | free |  | Render across several machines _Limits: the engine can split a range between 2 Colab sessions (scripts/colab); not exposed as a tool_ |
 | `render.estimate` | implemented | free |  | Estimate render time/cost for frames or the whole episode from measured throughput |
+| `render.event_sheet` | implemented | gpu_local | yes | Event-based review sheet: frames before/at/after interactions (give/pick/drink...), camera cuts, walks, sit/stand and expression changes, derived from the compiled timeline + engine records. Uses rendered frames of the same build when present, else low-res local stills. |
 | `render.final` | implemented | gpu_remote | yes | Render all missing/stale frames of the episode (resumable; cached frames of the same build are kept). Counts against max_full_renders. |
 | `render.resume` | implemented | gpu_remote | yes | Resume an interrupted render: renders only frames missing for the current build id |
 | `render.shot` | implemented | gpu_remote | yes | Render (or force re-render) all frames of one or more shots |
@@ -210,7 +242,7 @@ Status: implemented = real operation; partial = real but limited (see limits); d
 | `repair.preview` | implemented | gpu_local | yes | Rebuild plan+scene after a repair and render a still of each affected shot (local) |
 | `repair.rerender_affected` | implemented | gpu_remote | yes | Rebuild the scene, reuse every cached frame whose per-frame scene fingerprint is unchanged, and render only the frames that changed |
 | `repair.rollback` | implemented | free | yes | Restore production/story/project files from a snapshot (default: the latest) |
-| `repair.suggest` | implemented | free |  | Suggest scoped repairs for the latest QC report (does not change anything) |
+| `repair.suggest` | implemented | free |  | List open defects (stable ids) from the latest QC report with recipes, attempts used and the limit (does not change anything) |
 
 ## research
 
@@ -234,6 +266,12 @@ Status: implemented = real operation; partial = real but limited (see limits); d
 |---|---|---|---|---|
 | `story.compile` | implemented | free | yes | Compile production.yaml (English, studio.production/1) into the engine story.yaml |
 | `story.validate` | implemented | free |  | Level-1 configuration QC: schema, style capabilities, references, cues, sources, voice, duration; plus an engine dry-run plan when the narration timeline exists |
+
+## studio
+
+| Tool | Status | Cost | Mutates | Purpose / limits |
+|---|---|---|---|---|
+| `studio.mode` | implemented | free | yes | Show or set the studio operating mode: production (default; episode config only) or development (explicitly authorized shared engine/asset work) |
 
 ## style
 
@@ -266,6 +304,13 @@ Status: implemented = real operation; partial = real but limited (see limits); d
 | Tool | Status | Cost | Mutates | Purpose / limits |
 |---|---|---|---|---|
 | `video.assemble` | implemented | cpu_heavy | yes | Assemble graded frames + audio + subtitles into the final MP4 (provenance-checked) |
-| `video.export` | implemented | free | yes | Copy the delivered MP4 + checksum + provenance summary into projects/<id>/deliveries/ |
+| `video.export` | implemented | free | yes | Copy the delivered MP4 + checksum + provenance summary into projects/<id>/deliveries/ _Limits: refuses unless the delivery gate is ACCEPTED (delivery.check): delivery QC ran on this video, no BLOCKER, MAJOR fixed or accepted, inputs current, usage rights for the declared use_ |
 | `video.localize` | deferred | free |  | Re-voice/caption for another locale _Limits: change locale/voices in project.yaml/production.yaml and re-run voice/audio/subtitles (frames reusable only if timing is unchanged)_ |
 | `video.thumbnail` | deferred | free |  | Make a thumbnail _Limits: use render.still on a chosen frame_ |
+
+## voice
+
+| Tool | Status | Cost | Mutates | Purpose / limits |
+|---|---|---|---|---|
+| `voice.check` | implemented | free |  | Usage-rights check for the project's voice provider against its declared use (project.yaml delivery.use); commercial use is blocked without a verified licence record |
+| `voice.providers` | implemented | free |  | Voice providers with implementation status, cost, word timestamps and commercial-use terms |

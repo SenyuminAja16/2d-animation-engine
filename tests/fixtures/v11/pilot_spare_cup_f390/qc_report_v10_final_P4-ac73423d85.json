@@ -1,0 +1,998 @@
+{
+ "tool_id": "qc.report",
+ "status": "OK",
+ "qc_status": "FAIL",
+ "project_id": "pilot_spare_cup",
+ "shot_ids": [],
+ "build_id": "P4-ac73423d85",
+ "summary": "",
+ "metrics": {
+  "counts": {
+   "MAJOR": 1,
+   "MINOR": 3
+  },
+  "tools_run": [
+   "story.validate",
+   "qc.collision",
+   "qc.grip",
+   "qc.seating",
+   "qc.body_intersection",
+   "qc.contact",
+   "qc.occlusion",
+   "qc.framing",
+   "qc.continuity",
+   "qc.foot_sliding",
+   "qc.blink",
+   "qc.frames",
+   "qc.flicker",
+   "qc.black_crush",
+   "qc.highlights",
+   "qc.alpha_outline",
+   "qc.provenance",
+   "qc.audio",
+   "qc.lip_sync",
+   "qc.assets"
+  ],
+  "skipped_levels": []
+ },
+ "findings": [
+  {
+   "check": "action_partial",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "actions[0] pick: partial support -- from a table anchor '<prop>.meja' or [x,y,z]; must be within arm reach (warning otherwise)",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "automatic",
+   "data": {}
+  },
+  {
+   "check": "action_partial",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "actions[4] give: partial support -- handover between two characters; close handovers can overlap sprites (known limitation)",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "automatic",
+   "data": {}
+  },
+  {
+   "check": "action_partial",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "actions[5] drink: partial support -- cup/glass to mouth; default object glass",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "automatic",
+   "data": {}
+  },
+  {
+   "check": "factual_sources",
+   "status": "NOT_APPLICABLE",
+   "severity": "INFO",
+   "message": "fiction: no source record required",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "automatic",
+   "data": {}
+  },
+  {
+   "check": "voice_locale",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "voices ['en-US-AndrewNeural', 'en-US-BrianNeural', 'en-US-EmmaNeural'] vs project locale en-US",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "automatic",
+   "data": {}
+  },
+  {
+   "check": "duration_estimate",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "~24s from 55 words (target 20-60s); measured after TTS",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "heuristic",
+   "data": {}
+  },
+  {
+   "check": "engine_plan",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "engine plan OK: 8 shots, 642 frames",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "automatic",
+   "data": {}
+  },
+  {
+   "check": "collision:held_prop_world",
+   "status": "FAIL",
+   "severity": "MAJOR",
+   "message": "kopi_sam_0: 1 frame(s) inside world geometry",
+   "shot_ids": [
+    "shot_002"
+   ],
+   "frames": [
+    170
+   ],
+   "artifacts": [],
+   "kind": "automatic",
+   "data": {}
+  },
+  {
+   "check": "collision:handover",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "handover kopi_sam_0 f390: ok (clearance 0.5416 m)",
+   "shot_ids": [
+    "shot_004"
+   ],
+   "frames": [
+    390
+   ],
+   "artifacts": [],
+   "kind": "automatic",
+   "data": {}
+  },
+  {
+   "check": "grip:lapisan:lapisan+lapisan_belakang",
+   "status": "WARN",
+   "severity": "MINOR",
+   "message": "lapisan:lapisan+lapisan_belakang: WARN (3 violation(s) / 184 samples)",
+   "shot_ids": [
+    "shot_002"
+   ],
+   "frames": [
+    169,
+    171,
+    173
+   ],
+   "artifacts": [],
+   "kind": "automatic",
+   "data": {}
+  },
+  {
+   "check": "grip:melayang:melayang",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "melayang:melayang: PASS (0 violation(s) / 166 samples)",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "heuristic",
+   "data": {}
+  },
+  {
+   "check": "grip:genggam:genggam_meleset+telapak_genggam_tersembunyi",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "genggam:genggam_meleset+telapak_genggam_tersembunyi: PASS (0 violation(s) / 166 samples)",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "heuristic",
+   "data": {}
+  },
+  {
+   "check": "grip:lapisan:lengan_tersembunyi_saat_memegang",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "lapisan:lengan_tersembunyi_saat_memegang: PASS (0 violation(s) / 184 samples)",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "heuristic",
+   "data": {}
+  },
+  {
+   "check": "grip:sutil:sutil_di_luar_wajan",
+   "status": "NOT_APPLICABLE",
+   "severity": "INFO",
+   "message": "sutil:sutil_di_luar_wajan: NOT_APPLICABLE -- tidak ada sampel yang relevan di rentang frame ini",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "automatic",
+   "data": {}
+  },
+  {
+   "check": "grip:orientasi_genggam:kopi_sam_0",
+   "status": "NOT_TESTED",
+   "severity": "INFO",
+   "message": "orientasi_genggam:kopi_sam_0: NOT_TESTED -- butuh semua frame (langkah 1)",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "automatic",
+   "data": {}
+  },
+  {
+   "check": "seating:dudukan:pantat_tidak_di_dudukan+dingklik_memotong_tokoh",
+   "status": "NOT_APPLICABLE",
+   "severity": "INFO",
+   "message": "dudukan:pantat_tidak_di_dudukan+dingklik_memotong_tokoh: NOT_APPLICABLE -- tidak ada sampel yang relevan di rentang frame ini",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "automatic",
+   "data": {}
+  },
+  {
+   "check": "body_intersection:tembus:tembus_tubuh",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "tembus:tembus_tubuh: PASS (0 violation(s) / 2 samples)",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "automatic",
+   "data": {}
+  },
+  {
+   "check": "contact:pandang:pandang_ke_kamera_saat_masak",
+   "status": "NOT_APPLICABLE",
+   "severity": "INFO",
+   "message": "pandang:pandang_ke_kamera_saat_masak: NOT_APPLICABLE -- tidak ada sampel yang relevan di rentang frame ini",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "heuristic",
+   "data": {}
+  },
+  {
+   "check": "contact:rencana_mulut:dialog_tanpa_gerak_mulut",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "rencana_mulut:dialog_tanpa_gerak_mulut: PASS (0 violation(s) / 3 samples)",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "automatic",
+   "data": {}
+  },
+  {
+   "check": "occlusion:wajah:wajah_terhalang",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "wajah:wajah_terhalang: PASS (0 violation(s) / 46 samples)",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "heuristic",
+   "data": {}
+  },
+  {
+   "check": "occlusion:efek_wajah:efek_menutupi_wajah",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "efek_wajah:efek_menutupi_wajah: PASS (0 violation(s) / 64 samples)",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "heuristic",
+   "data": {}
+  },
+  {
+   "check": "occlusion:wajah_subjek",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "face-shot subject facing/visibility: PASS",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "automatic",
+   "data": {
+    "issues": []
+   }
+  },
+  {
+   "check": "framing:komposisi_pita",
+   "status": "WARN",
+   "severity": "MINOR",
+   "message": "komposisi_pita: WARN",
+   "shot_ids": [
+    "shot_001",
+    "shot_008"
+   ],
+   "frames": [],
+   "artifacts": [],
+   "kind": "heuristic",
+   "data": {
+    "kunci_diuji": 12,
+    "di_luar_pita": [
+     {
+      "shot": 1,
+      "frame": 151,
+      "metrik": "tinggi",
+      "nilai": 0.179,
+      "pita": [
+       0.34,
+       0.6
+      ],
+      "status": "WARN",
+      "alasan": "dibatasi_lebar_kelompok (lebar 1.67 NDC, termasuk tokoh lain di bingkai)"
+     },
+     {
+      "shot": 8,
+      "frame": 607,
+      "metrik": "tinggi",
+      "nilai": 0.258,
+      "pita": [
+       0.3,
+       0.6
+      ],
+      "status": "WARN",
+      "alasan": "dibatasi_lebar_kelompok (lebar 2.29 NDC, termasuk tokoh lain di bingkai)"
+     }
+    ]
+   }
+  },
+  {
+   "check": "framing:wajah_subjek",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "wajah_subjek: PASS",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "heuristic",
+   "data": {
+    "shot_diuji": 3,
+    "masalah": []
+   }
+  },
+  {
+   "check": "framing:aksi_dalam_shot",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "aksi_dalam_shot: PASS",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "heuristic",
+   "data": {
+    "aksi": [
+     {
+      "frame": 390,
+      "benda": "kopi_sam_0",
+      "shot": 4,
+      "kamera": "ots",
+      "status": "PASS"
+     }
+    ],
+    "catatan": "heuristik berbasis daftar shot; bukti visual = still/klip"
+   }
+  },
+  {
+   "check": "framing:suapan_dalam_shot",
+   "status": "NOT_APPLICABLE",
+   "severity": "INFO",
+   "message": "suapan_dalam_shot: NOT_APPLICABLE",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "heuristic",
+   "data": {
+    "alasan": "tidak ada shot pemakan yang tumpang tindih dgn makan/minum"
+   }
+  },
+  {
+   "check": "continuity",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "no line crossings or large prop jumps detected",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "heuristic",
+   "data": {}
+  },
+  {
+   "check": "foot_sliding",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "sam: ok",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "heuristic",
+   "data": {
+    "spans": []
+   }
+  },
+  {
+   "check": "foot_sliding",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "priya: ok",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "heuristic",
+   "data": {
+    "spans": []
+   }
+  },
+  {
+   "check": "blink:rencana_mulut:dialog_tanpa_gerak_mulut",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "rencana_mulut:dialog_tanpa_gerak_mulut: PASS (0 violation(s) / 3 samples)",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "automatic",
+   "data": {}
+  },
+  {
+   "check": "blink:kedip:emosi_tanpa_kedip",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "kedip:emosi_tanpa_kedip: PASS (0 violation(s) / 2 samples)",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "automatic",
+   "data": {}
+  },
+  {
+   "check": "frames:frame_lengkap",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "frame_lengkap: PASS",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "automatic",
+   "data": {
+    "rentang": [
+     1,
+     642
+    ],
+    "hilang": [],
+    "n_hilang": 0,
+    "rusak": [],
+    "ukuran": [
+     [
+      1080,
+      1920
+     ]
+    ]
+   }
+  },
+  {
+   "check": "frames:frame_kembar",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "frame_kembar: PASS",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "automatic",
+   "data": {
+    "n": 0,
+    "contoh": [],
+    "catatan": "frame identik berurutan; bisa sah (tahan diam tanpa efek) atau render macet"
+   }
+  },
+  {
+   "check": "flicker",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "temporal flicker (video): PASS (max 0.37)",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "heuristic",
+   "data": {}
+  },
+  {
+   "check": "black_crush:black_crush",
+   "status": "WARN",
+   "severity": "MINOR",
+   "message": "black_crush: WARN",
+   "shot_ids": [
+    "shot_007"
+   ],
+   "frames": [
+    599
+   ],
+   "artifacts": [],
+   "kind": "automatic",
+   "data": {
+    "hilang_detail_oleh_grading_p95": 0.0171,
+    "hilang_detail_oleh_grading_maks": 0.018,
+    "frame_terburuk_grading": 599,
+    "hitam_absolut_p95_info": 0.0561,
+    "hitam_absolut_frame_maks_info": 508,
+    "toleransi": "status = fraksi piksel yang di render mentah luma>=10 tetapi <=4 setelah grading (detail bayangan hilang): WARN >1%, FAIL >4% (p95, tiap 5 frame). Hitam absolut (termasuk garis tinta/rambut hitam = gaya) hanya informasi."
+   }
+  },
+  {
+   "check": "highlights:highlight_clipping",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "highlight_clipping: PASS",
+   "shot_ids": [
+    "shot_007"
+   ],
+   "frames": [
+    594
+   ],
+   "artifacts": [],
+   "kind": "automatic",
+   "data": {
+    "fraksi_p95": 0.003,
+    "fraksi_maks": 0.0041,
+    "frame_terburuk": 594,
+    "toleransi": "fraksi kanal>=253: WARN >1%, FAIL >5% (p95); lampu praktis memang boleh terang"
+   }
+  },
+  {
+   "check": "alpha_outline:artefak_alpha_outline",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "artefak_alpha_outline: PASS",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "heuristic",
+   "data": {
+    "heuristik": true,
+    "bintik_terang_terisolasi_p95": 0.0,
+    "bintik_maks": 1,
+    "frame_bintik_terbanyak": [
+     37,
+     1,
+     4,
+     7,
+     10
+    ],
+    "piksel_magenta_maks": 0,
+    "catatan": "bintik = piksel terang (luma>120) yang SEMUA 8 tetangganya gelap (luma<50): pola khas alpha HASHED/dither di garis tinta. Ambang WARN p95>40/frame. Heuristik, perlu dicek visual."
+   }
+  },
+  {
+   "check": "provenance:inputs_current",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "current inputs (story, timeline, plan, engine source, assets) still hash to the rendered build",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "automatic",
+   "data": {}
+  },
+  {
+   "check": "provenance:frame_lengkap",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "frame_lengkap: PASS",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "automatic",
+   "data": {}
+  },
+  {
+   "check": "provenance:metadata_potongan",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "metadata_potongan: PASS",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "automatic",
+   "data": {}
+  },
+  {
+   "check": "provenance:checksum_keluaran",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "checksum_keluaran: PASS",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "automatic",
+   "data": {}
+  },
+  {
+   "check": "provenance:build_id_sama",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "build_id_sama: PASS",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "automatic",
+   "data": {}
+  },
+  {
+   "check": "provenance:checksum_adegan_sama",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "checksum_adegan_sama: PASS",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "automatic",
+   "data": {}
+  },
+  {
+   "check": "provenance:source_hash_sama",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "source_hash_sama: PASS",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "automatic",
+   "data": {}
+  },
+  {
+   "check": "provenance:setelan_render_seragam",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "setelan_render_seragam: PASS",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "automatic",
+   "data": {}
+  },
+  {
+   "check": "provenance:config_hash_sama",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "config_hash_sama: PASS",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "automatic",
+   "data": {}
+  },
+  {
+   "check": "provenance:identitas_potongan_lengkap",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "identitas_potongan_lengkap: PASS",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "automatic",
+   "data": {}
+  },
+  {
+   "check": "audio:durasi_av",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "durasi_av: PASS",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "automatic",
+   "data": {
+    "video_dtk": 21.4,
+    "audio_dtk": 21.394,
+    "harapan_dtk": 21.4,
+    "frame_video": 642,
+    "frame_harapan": 642,
+    "komentar_build": "build_id=P4-ac73423d85 frames=P4-ac73423d85"
+   }
+  },
+  {
+   "check": "lip_sync:sinkron_dialog_timestamp",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "sinkron_dialog_timestamp: PASS",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "automatic",
+   "data": {
+    "event_kata_vs_timestamp_tts": {
+     "status": "PASS",
+     "selisih_maks_frame": 0.49,
+     "n_kata": 25,
+     "rincian": [
+      {
+       "baris": "n3",
+       "kata": "First",
+       "frame_event": 232,
+       "frame_audio": 232.18,
+       "selisih_frame": -0.18
+      },
+      {
+       "baris": "n3",
+       "kata": "day",
+       "frame_event": 242,
+       "frame_audio": 242.44,
+       "selisih_frame": -0.44
+      },
+      {
+       "baris": "n3",
+       "kata": "at",
+       "frame_event": 246,
+       "frame_audio": 246.34,
+       "selisih_frame": -0.34
+      },
+      {
+       "baris": "n3",
+       "kata": "the",
+       "frame_event": 249,
+       "frame_audio": 249.16,
+       "selisih_frame": -0.16
+      },
+      {
+       "baris": "n3",
+       "kata": "new",
+       "frame_event": 251,
+       "frame_audio": 251.29,
+       "selisih_frame": -0.29
+      },
+      {
+       "baris": "n3",
+       "kata": "job",
+       "frame_event": 256,
+       "frame_audio": 255.52,
+       "selisih_frame": 0.48
+      },
+      {
+       "baris": "n3",
+       "kata": "and",
+       "frame_event": 271,
+       "frame_audio": 271.09,
+       "selisih_frame": -0.09
+      },
+      {
+       "baris": "n3",
+       "kata": "I",
+       "frame_event": 274,
+       "frame_audio": 273.94,
+       "selisih_frame": 0.06
+      },
+      {
+       "baris": "n3",
+       "kata": "can't",
+       "frame_event": 276,
+       "frame_audio": 276.04,
+       "selisih_frame": -0.04
+      },
+      {
+       "baris": "n3",
+       "kata": "find",
+       "frame_event": 283,
+       "frame_audio": 283.48,
+       "selisih_frame": -0.48
+      },
+      {
+       "baris": "n3",
+       "kata": "my",
+       "frame_event": 290,
+       "frame_audio": 290.2,
+       "selisih_frame": -0.2
+      },
+      {
+       "baris": "n3",
+       "kata": "keys",
+       "frame_event": 294,
+       "frame_audio": 293.74,
+       "selisih_frame": 0.26
+      },
+      {
+       "baris": "n4",
+       "kata": "Keys",
+       "frame_event": 337,
+       "frame_audio": 337.18,
+       "selisih_frame": -0.18
+      },
+      {
+       "baris": "n4",
+       "kata": "are",
+       "frame_event": 345,
+       "frame_audio": 345.46,
+       "selisih_frame": -0.46
+      },
+      {
+       "baris": "n4",
+       "kata": "by",
+       "frame_event": 348,
+       "frame_audio": 348.01,
+       "selisih_frame": -0.01
+      },
+      {
+       "baris": "n4",
+       "kata": "the",
+       "frame_event": 353,
+       "frame_audio": 352.69,
+       "selisih_frame": 0.31
+      },
+      {
+       "baris": "n4",
+       "kata": "door",
+       "frame_event": 356,
+       "frame_audio": 355.93,
+       "selisih_frame": 0.07
+      },
+      {
+       "baris": "n4",
+       "kata": "Coffee's",
+       "frame_event": 376,
+       "frame_audio": 376.06,
+       "selisih_frame": -0.06
+      },
+      {
+       "baris": "n4",
+       "kata": "right",
+       "frame_event": 390,
+       "frame_audio": 390.49,
+       "selisih_frame": -0.49
+      },
+      {
+       "baris": "n4",
+       "kata": "here",
+       "frame_event": 396,
+       "frame_audio": 396.25,
+       "selisih_frame": -0.25
+      },
+      {
+       "baris": "n6",
+       "kata": "Thank",
+       "frame_event": 565,
+       "frame_audio": 565.18,
+       "selisih_frame": -0.18
+      },
+      {
+       "baris": "n6",
+       "kata": "you",
+       "frame_event": 572,
+       "frame_audio": 572.26,
+       "selisih_frame": -0.26
+      },
+      {
+       "baris": "n6",
+       "kata": "Same",
+       "frame_event": 591,
+       "frame_audio": 590.92,
+       "selisih_frame": 0.08
+      },
+      {
+       "baris": "n6",
+       "kata": "time",
+       "frame_event": 600,
+       "frame_audio": 600.46,
+       "selisih_frame": -0.46
+      },
+      {
+       "baris": "n6",
+       "kata": "tomorrow",
+       "frame_event": 607,
+       "frame_audio": 607.18,
+       "selisih_frame": -0.18
+      }
+     ],
+     "toleransi": "PASS <=1 frame, WARN <=2, FAIL >2"
+    },
+    "geser_audio_vs_timestamp": {
+     "status": "PASS",
+     "geser_maks_ms": 10.0,
+     "video": [
+      {
+       "baris": "n1",
+       "geser_ms": 0.0,
+       "korelasi": 0.664
+      },
+      {
+       "baris": "n2",
+       "geser_ms": 10.0,
+       "korelasi": 0.788
+      },
+      {
+       "baris": "n3",
+       "geser_ms": 10.0,
+       "korelasi": 0.768
+      },
+      {
+       "baris": "n4",
+       "geser_ms": 10.0,
+       "korelasi": 0.772
+      },
+      {
+       "baris": "n5",
+       "geser_ms": 10.0,
+       "korelasi": 0.773
+      },
+      {
+       "baris": "n6",
+       "geser_ms": 10.0,
+       "korelasi": 0.726
+      }
+     ],
+     "mix_wav_sebelum_encode": [
+      {
+       "baris": "n1",
+       "geser_ms": 0.0,
+       "korelasi": 0.677
+      },
+      {
+       "baris": "n2",
+       "geser_ms": 10.0,
+       "korelasi": 0.779
+      },
+      {
+       "baris": "n3",
+       "geser_ms": 10.0,
+       "korelasi": 0.772
+      },
+      {
+       "baris": "n4",
+       "geser_ms": 10.0,
+       "korelasi": 0.776
+      },
+      {
+       "baris": "n5",
+       "geser_ms": 10.0,
+       "korelasi": 0.775
+      },
+      {
+       "baris": "n6",
+       "geser_ms": 10.0,
+       "korelasi": 0.751
+      }
+     ],
+     "toleransi": "korelasi silang amplop pita bicara (resolusi 10 ms), baris dgn korelasi >=0.5: PASS <=1 frame (33 ms), WARN <=2 frame, FAIL >2 frame"
+    }
+   }
+  },
+  {
+   "check": "lip_sync:lip_sync_perseptual",
+   "status": "NOT_TESTED",
+   "severity": "INFO",
+   "message": "lip_sync_perseptual: NOT_TESTED -- kecocokan bentuk mulut dengan bunyi memerlukan penilaian manusia; tidak disimpulkan dari uji timestamp",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "perceptual",
+   "data": {
+    "alasan": "kecocokan bentuk mulut dengan bunyi memerlukan penilaian manusia; tidak disimpulkan dari uji timestamp"
+   }
+  },
+  {
+   "check": "assets:font",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "subtitle font Poppins (OFL)",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "automatic",
+   "data": {}
+  },
+  {
+   "check": "assets",
+   "status": "PASS",
+   "severity": "INFO",
+   "message": "11 external assets with license records; procedural assets are project-original",
+   "shot_ids": [],
+   "frames": [],
+   "artifacts": [],
+   "kind": "automatic",
+   "data": {}
+  }
+ ],
+ "artifacts": [],
+ "warnings": [],
+ "errors": [],
+ "suggested_repairs": [],
+ "resource_usage": {},
+ "data": {}
+}

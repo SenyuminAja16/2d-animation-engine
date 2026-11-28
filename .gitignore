@@ -41,3 +41,4 @@ stories/*/studio/
 cache/
 # scratch QA copies
 projects/_*/
+backups/

@@ -6,9 +6,15 @@ description: Write short-form English narration/dialogue (hooks, beats, 30-60 s 
 
 Covers: topic research, fact checking, source recording, scriptwriting, hook writing, narration writing, dialogue writing, pacing, localization
 
-- Length: ~2.6 spoken words/s (en-US). 20 s ~ 50 words, 45 s ~ 115 words. `story.validate` estimates; the real
+- Length: ~2.6-2.9 spoken words/s with en-US TTS at +0 % (reference shorts run 3.3-3.9; use rate +10-15 % for
+  dense narration). 20 s ~ 50 words, 45 s ~ 115 words. `story.validate` estimates; the real
   duration comes after TTS (`timeline.inspect`).
-- Shape for Shorts: hook in line 1 (a question, tension or surprise), 3-5 beats, a visual payoff, a closing line.
+- Shape (creative profile cinematic_narrative, see creative_profiles/cinematic_narrative/): line 1 is an absurd or
+  counter-intuitive claim stated as fact (<= 4.5 s, no greeting/title); setup; 2+ escalating consequences; the
+  viewer's question aloud; "You see," / "Well, it's called X." with the real mechanism; a payoff line that calls
+  back to the hook with a twist. Label lines with `beats:` in production.yaml; `creative.check` verifies it.
+- Original scripts only. Reference shorts teach structure and pacing; never reuse their stories, lines, characters
+  or branding.
   Each line should map to something the camera can show with supported actions (style.inspect).
 - Dialogue: `speaker:` on a narration line + a `voices:` entry. Keep lines short (<= 12 words) so cuts can land
   on word cues (`n3:word`). Avoid words the TTS mangles; check with `timeline.inspect`.

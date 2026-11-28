@@ -4,6 +4,11 @@
   "purpose": "Generate a 3D asset with AI",
   "status": "unsupported",
   "cost": "free",
+  "tier": "deferred",
+  "stages": [
+   "plan"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -21,6 +26,11 @@
   "purpose": "Download a CC0 asset from Poly Haven (glTF/texture data only, no scripts) into assets/external and record source + license",
   "status": "implemented",
   "cost": "network",
+  "tier": "advanced",
+  "stages": [
+   "plan"
+  ],
+  "alias_of": null,
   "modifies_project_state": true,
   "styles": [
    "*"
@@ -64,6 +74,11 @@
   "purpose": "Full metadata of one asset",
   "status": "implemented",
   "cost": "free",
+  "tier": "specialist",
+  "stages": [
+   "plan"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -88,6 +103,11 @@
   "purpose": "Normalize scale/pivot/materials of an imported asset",
   "status": "deferred",
   "cost": "free",
+  "tier": "deferred",
+  "stages": [
+   "plan"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -105,6 +125,11 @@
   "purpose": "Register/replace a curated asset entry (requires id, category, source, license, version, styles)",
   "status": "implemented",
   "cost": "free",
+  "tier": "advanced",
+  "stages": [
+   "plan"
+  ],
+  "alias_of": null,
   "modifies_project_state": true,
   "styles": [
    "*"
@@ -131,6 +156,11 @@
   "purpose": "Search the asset registry (curated + external + style capabilities)",
   "status": "implemented",
   "cost": "free",
+  "tier": "specialist",
+  "stages": [
+   "plan"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -167,6 +197,12 @@
   "purpose": "Generate narration/dialogue TTS + word timestamps (edge-tts; cached per line)",
   "status": "implemented",
   "cost": "network",
+  "tier": "specialist",
+  "stages": [
+   "plan",
+   "delivery"
+  ],
+  "alias_of": null,
   "modifies_project_state": true,
   "styles": [
    "*"
@@ -194,6 +230,12 @@
   "purpose": "Durations of narration timeline vs mix vs plan; integrated loudness of the mix",
   "status": "implemented",
   "cost": "cpu_light",
+  "tier": "specialist",
+  "stages": [
+   "plan",
+   "delivery"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -218,6 +260,12 @@
   "purpose": "Mix narration + synthesized music + ambience + sfx -> build/audio/mix.wav",
   "status": "implemented",
   "cost": "cpu_light",
+  "tier": "specialist",
+  "stages": [
+   "plan",
+   "delivery"
+  ],
+  "alias_of": null,
   "modifies_project_state": true,
   "styles": [
    "*"
@@ -244,6 +292,12 @@
   "purpose": "Generate music",
   "status": "unsupported",
   "cost": "free",
+  "tier": "deferred",
+  "stages": [
+   "plan",
+   "delivery"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -261,6 +315,11 @@
   "purpose": "Compute per-frame scene fingerprints of the current build (enables safe frame reuse after later edits)",
   "status": "implemented",
   "cost": "cpu_light",
+  "tier": "advanced",
+  "stages": [
+   "render"
+  ],
+  "alias_of": null,
   "modifies_project_state": true,
   "styles": [
    "*"
@@ -287,6 +346,11 @@
   "purpose": "Carry rendered frames of earlier builds over to the current build where the scene fingerprint proves they are identical; report the frames that still need rendering",
   "status": "implemented",
   "cost": "cpu_light",
+  "tier": "advanced",
+  "stages": [
+   "render"
+  ],
+  "alias_of": null,
   "modifies_project_state": true,
   "styles": [
    "*"
@@ -317,6 +381,13 @@
   "purpose": "180-degree rule / screen direction across cuts (wraps qc.continuity)",
   "status": "implemented",
   "cost": "free",
+  "tier": "advanced",
+  "stages": [
+   "plan",
+   "preview",
+   "repair"
+  ],
+  "alias_of": "qc.continuity",
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -341,6 +412,13 @@
   "purpose": "Face/subject occlusion per shot (wraps qc.occlusion)",
   "status": "implemented",
   "cost": "cpu_heavy",
+  "tier": "advanced",
+  "stages": [
+   "plan",
+   "preview",
+   "repair"
+  ],
+  "alias_of": "qc.occlusion",
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -365,6 +443,13 @@
   "purpose": "Compare camera candidates for ONE shot without re-rendering the episode: each candidate is planned + built in a temp workspace (exact: solver, composition, sprite views) and its mid frame rendered",
   "status": "implemented",
   "cost": "gpu_local",
+  "tier": "core",
+  "stages": [
+   "plan",
+   "preview",
+   "repair"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -421,6 +506,13 @@
   "purpose": "Edit a shot's framing: camera type, subject, toward (two-shot/OTS), angle, distance, height, lens, move",
   "status": "implemented",
   "cost": "free",
+  "tier": "core",
+  "stages": [
+   "plan",
+   "preview",
+   "repair"
+  ],
+  "alias_of": null,
   "modifies_project_state": true,
   "styles": [
    "*"
@@ -509,6 +601,13 @@
   "purpose": "Crane up or down over the shot",
   "status": "implemented",
   "cost": "free",
+  "tier": "advanced",
+  "stages": [
+   "plan",
+   "preview",
+   "repair"
+  ],
+  "alias_of": "camera.compose",
   "modifies_project_state": true,
   "styles": [
    "*"
@@ -549,6 +648,13 @@
   "purpose": "Lateral dolly while aiming at the subject",
   "status": "implemented",
   "cost": "free",
+  "tier": "advanced",
+  "stages": [
+   "plan",
+   "preview",
+   "repair"
+  ],
+  "alias_of": "camera.compose",
   "modifies_project_state": true,
   "styles": [
    "*"
@@ -589,6 +695,13 @@
   "purpose": "Custom handheld noise profile",
   "status": "deferred",
   "cost": "free",
+  "tier": "deferred",
+  "stages": [
+   "plan",
+   "preview",
+   "repair"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -606,6 +719,13 @@
   "purpose": "Shot list with frames, camera type, subjects, and the Blender solver/composition report",
   "status": "implemented",
   "cost": "free",
+  "tier": "core",
+  "stages": [
+   "plan",
+   "preview",
+   "repair"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -636,6 +756,13 @@
   "purpose": "Orbit around the subject",
   "status": "unsupported",
   "cost": "free",
+  "tier": "deferred",
+  "stages": [
+   "plan",
+   "preview",
+   "repair"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -653,6 +780,13 @@
   "purpose": "Pan left/right, rise, push/pull or static move for the shot",
   "status": "implemented",
   "cost": "free",
+  "tier": "advanced",
+  "stages": [
+   "plan",
+   "preview",
+   "repair"
+  ],
+  "alias_of": "camera.compose",
   "modifies_project_state": true,
   "styles": [
    "*"
@@ -699,6 +833,13 @@
   "purpose": "Render the mid frame (or given frame) of one shot as a graded still (local)",
   "status": "implemented",
   "cost": "gpu_local",
+  "tier": "specialist",
+  "stages": [
+   "plan",
+   "preview",
+   "repair"
+  ],
+  "alias_of": null,
   "modifies_project_state": true,
   "styles": [
    "*"
@@ -735,6 +876,13 @@
   "purpose": "Override composition bands for a shot (subject height fraction, centre/head/eye screen y)",
   "status": "implemented",
   "cost": "free",
+  "tier": "advanced",
+  "stages": [
+   "plan",
+   "preview",
+   "repair"
+  ],
+  "alias_of": null,
   "modifies_project_state": true,
   "styles": [
    "*"
@@ -795,6 +943,13 @@
   "purpose": "Set aperture (f-stop) for depth of field (focus distance follows the subject automatically)",
   "status": "implemented",
   "cost": "free",
+  "tier": "advanced",
+  "stages": [
+   "plan",
+   "preview",
+   "repair"
+  ],
+  "alias_of": null,
   "modifies_project_state": true,
   "styles": [
    "*"
@@ -831,6 +986,13 @@
   "purpose": "Set focal length (mm) of a shot, or a start->end zoom",
   "status": "implemented",
   "cost": "free",
+  "tier": "advanced",
+  "stages": [
+   "plan",
+   "preview",
+   "repair"
+  ],
+  "alias_of": "camera.compose",
   "modifies_project_state": true,
   "styles": [
    "*"
@@ -873,6 +1035,13 @@
   "purpose": "Split-screen / picture-in-picture",
   "status": "unsupported",
   "cost": "free",
+  "tier": "deferred",
+  "stages": [
+   "plan",
+   "preview",
+   "repair"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -887,9 +1056,16 @@
  },
  {
   "id": "camera.suggest",
-  "purpose": "Suggest a coverage shot list from narration, speakers and action beats (does not apply unless --apply true)",
+  "purpose": "Suggest an objective-driven shot list: each shot gets an `objective` from the creative profile beat (hook/setup/escalation/explanation/payoff) or the interaction it must show; interaction shots favour hand+object visibility (side two-shot, never a foreground-head OTS); neighbouring shots never repeat the same camera+subject. Does not apply unless --apply true.",
   "status": "implemented",
   "cost": "free",
+  "tier": "core",
+  "stages": [
+   "plan",
+   "preview",
+   "repair"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -920,6 +1096,13 @@
   "purpose": "Side tracking shot following a walking subject",
   "status": "implemented",
   "cost": "free",
+  "tier": "advanced",
+  "stages": [
+   "plan",
+   "preview",
+   "repair"
+  ],
+  "alias_of": "camera.compose",
   "modifies_project_state": true,
   "styles": [
    "*"
@@ -950,6 +1133,12 @@
   "purpose": "Generate character art + layered rigs for the project's cast (engine chars stage; cached per look spec)",
   "status": "implemented",
   "cost": "cpu_light",
+  "tier": "specialist",
+  "stages": [
+   "plan",
+   "preview"
+  ],
+  "alias_of": null,
   "modifies_project_state": true,
   "styles": [
    "*"
@@ -976,6 +1165,12 @@
   "purpose": "Build a character from a reference image",
   "status": "unsupported",
   "cost": "free",
+  "tier": "deferred",
+  "stages": [
+   "plan",
+   "preview"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -993,6 +1188,12 @@
   "purpose": "Turn a character's body toward a cast member, prop, [x,y] or 'camera' from a cue",
   "status": "implemented",
   "cost": "free",
+  "tier": "specialist",
+  "stages": [
+   "plan",
+   "preview"
+  ],
+  "alias_of": null,
   "modifies_project_state": true,
   "styles": [
    "*"
@@ -1041,6 +1242,12 @@
   "purpose": "Normalized look spec, available presets and generated variants for a cast member",
   "status": "implemented",
   "cost": "free",
+  "tier": "specialist",
+  "stages": [
+   "plan",
+   "preview"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -1071,6 +1278,12 @@
   "purpose": "Aim head/eyes at an arbitrary world point",
   "status": "deferred",
   "cost": "free",
+  "tier": "deferred",
+  "stages": [
+   "plan",
+   "preview"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -1088,6 +1301,12 @@
   "purpose": "List style character presets (international appearance archetypes)",
   "status": "implemented",
   "cost": "free",
+  "tier": "core",
+  "stages": [
+   "plan",
+   "preview"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -1112,6 +1331,12 @@
   "purpose": "Contact sheet of each cast member (expressions + back view) without Blender",
   "status": "implemented",
   "cost": "cpu_light",
+  "tier": "core",
+  "stages": [
+   "plan",
+   "preview"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -1144,6 +1369,12 @@
   "purpose": "Add an expression/gesture beat (smile, sad, angry, surprised, sleepy, look, point, wave, idle)",
   "status": "implemented",
   "cost": "free",
+  "tier": "specialist",
+  "stages": [
+   "plan",
+   "preview"
+  ],
+  "alias_of": null,
   "modifies_project_state": true,
   "styles": [
    "*"
@@ -1203,6 +1434,12 @@
   "purpose": "Free-form pose a character (arbitrary joint angles)",
   "status": "unsupported",
   "cost": "free",
+  "tier": "deferred",
+  "stages": [
+   "plan",
+   "preview"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -1216,10 +1453,66 @@
   "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
  },
  {
+  "id": "creative.check",
+  "purpose": "Check production.yaml (+ TTS timeline / plan when present) against the project's creative profile: hook length, narration pace, duration, beat order, visual change cadence, interaction visibility, factual sources. Cheap: no Blender, no rendering.",
+  "status": "implemented",
+  "cost": "free",
+  "tier": "specialist",
+  "stages": [
+   "other"
+  ],
+  "alias_of": null,
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "python -m studio tools run creative.check --project ep1",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "creative.profiles",
+  "purpose": "List creative profiles (storytelling/pacing/camera intent; style-independent)",
+  "status": "implemented",
+  "cost": "free",
+  "tier": "specialist",
+  "stages": [
+   "other"
+  ],
+  "alias_of": null,
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {},
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
   "id": "crowd.populate",
   "purpose": "Background crowd",
   "status": "unsupported",
   "cost": "free",
+  "tier": "deferred",
+  "stages": [
+   "plan"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -1233,10 +1526,46 @@
   "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
  },
  {
+  "id": "delivery.check",
+  "purpose": "Evaluate delivery acceptance of the assembled video (delivery QC on THIS video, no BLOCKER, MAJOR fixed/accepted, preflight accepted, usage rights for the declared use). Does not export.",
+  "status": "implemented",
+  "cost": "free",
+  "tier": "core",
+  "stages": [
+   "delivery"
+  ],
+  "alias_of": null,
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [
+   "studio/qc/<build>/delivery.json"
+  ],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
   "id": "environment.create",
   "purpose": "Create a new environment from a description",
   "status": "deferred",
   "cost": "free",
+  "tier": "deferred",
+  "stages": [
+   "plan"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -1254,6 +1583,11 @@
   "purpose": "Auto-dress a set with props",
   "status": "deferred",
   "cost": "free",
+  "tier": "deferred",
+  "stages": [
+   "plan"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -1271,6 +1605,11 @@
   "purpose": "Environment details: coordinate frame, camera bounds, options, recommended staging",
   "status": "implemented",
   "cost": "free",
+  "tier": "core",
+  "stages": [
+   "plan"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -1295,6 +1634,11 @@
   "purpose": "Rearrange a set's furniture layout",
   "status": "deferred",
   "cost": "free",
+  "tier": "deferred",
+  "stages": [
+   "plan"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -1312,6 +1656,11 @@
   "purpose": "List environments (locations) for a style with family, interior flag and status",
   "status": "implemented",
   "cost": "free",
+  "tier": "core",
+  "stages": [
+   "plan"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -1336,6 +1685,12 @@
   "purpose": "Set grade values globally or for one shot (saturation, contrast, brightness, vignette, orange_teal, lift_blacks, sharpen, grain)",
   "status": "implemented",
   "cost": "free",
+  "tier": "specialist",
+  "stages": [
+   "repair",
+   "delivery"
+  ],
+  "alias_of": null,
   "modifies_project_state": true,
   "styles": [
    "*"
@@ -1372,6 +1727,12 @@
   "purpose": "Show the final ffmpeg grading chain for a shot (base grade + per-shot auto/override)",
   "status": "implemented",
   "cost": "free",
+  "tier": "specialist",
+  "stages": [
+   "repair",
+   "delivery"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -1402,6 +1763,12 @@
   "purpose": "Custom grip pose per object",
   "status": "deferred",
   "cost": "free",
+  "tier": "deferred",
+  "stages": [
+   "plan",
+   "preview"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -1419,6 +1786,12 @@
   "purpose": "Add a handover: <who> gives <object> to <to> at cue (requires the giver holds/picks it)",
   "status": "implemented",
   "cost": "free",
+  "tier": "core",
+  "stages": [
+   "plan",
+   "preview"
+  ],
+  "alias_of": null,
   "modifies_project_state": true,
   "styles": [
    "*"
@@ -1473,6 +1846,12 @@
   "purpose": "Hand/prop interaction report from the last scene build (grips, residuals, handovers, seats, collisions) -- build/interaksi.json",
   "status": "implemented",
   "cost": "free",
+  "tier": "core",
+  "stages": [
+   "plan",
+   "preview"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -1497,6 +1876,12 @@
   "purpose": "IK reach to an arbitrary point",
   "status": "unsupported",
   "cost": "free",
+  "tier": "deferred",
+  "stages": [
+   "plan",
+   "preview"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -1514,6 +1899,12 @@
   "purpose": "Drop/throw an object with physics",
   "status": "unsupported",
   "cost": "free",
+  "tier": "deferred",
+  "stages": [
+   "plan",
+   "preview"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -1531,6 +1922,12 @@
   "purpose": "Add a practical light",
   "status": "deferred",
   "cost": "free",
+  "tier": "deferred",
+  "stages": [
+   "plan",
+   "repair"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -1548,6 +1945,12 @@
   "purpose": "Force a lighting preset for the project",
   "status": "implemented",
   "cost": "free",
+  "tier": "core",
+  "stages": [
+   "plan",
+   "repair"
+  ],
+  "alias_of": null,
   "modifies_project_state": true,
   "styles": [
    "*"
@@ -1588,6 +1991,12 @@
   "purpose": "Render the same shot under several lighting presets",
   "status": "deferred",
   "cost": "free",
+  "tier": "deferred",
+  "stages": [
+   "plan",
+   "repair"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -1605,6 +2014,12 @@
   "purpose": "Resolved lighting for a project (preset, time, weather, interior)",
   "status": "implemented",
   "cost": "free",
+  "tier": "specialist",
+  "stages": [
+   "plan",
+   "repair"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -1629,6 +2044,12 @@
   "purpose": "Lighting presets (style names -> engine presets) and the automatic choice per time/weather",
   "status": "implemented",
   "cost": "free",
+  "tier": "specialist",
+  "stages": [
+   "plan",
+   "repair"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -1646,6 +2067,12 @@
   "purpose": "Set time of day",
   "status": "implemented",
   "cost": "free",
+  "tier": "specialist",
+  "stages": [
+   "plan",
+   "repair"
+  ],
+  "alias_of": null,
   "modifies_project_state": true,
   "styles": [
    "*"
@@ -1687,6 +2114,12 @@
   "purpose": "Set weather",
   "status": "implemented",
   "cost": "free",
+  "tier": "specialist",
+  "stages": [
+   "plan",
+   "repair"
+  ],
+  "alias_of": null,
   "modifies_project_state": true,
   "styles": [
    "*"
@@ -1729,6 +2162,11 @@
   "purpose": "Assign a material to an object",
   "status": "deferred",
   "cost": "free",
+  "tier": "deferred",
+  "stages": [
+   "plan"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -1746,6 +2184,11 @@
   "purpose": "Create a material",
   "status": "deferred",
   "cost": "free",
+  "tier": "deferred",
+  "stages": [
+   "plan"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -1763,6 +2206,11 @@
   "purpose": "Inspect materials of the scene",
   "status": "deferred",
   "cost": "free",
+  "tier": "deferred",
+  "stages": [
+   "plan"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -1780,6 +2228,11 @@
   "purpose": "Add any supported action (validated against the style capability catalog)",
   "status": "implemented",
   "cost": "free",
+  "tier": "core",
+  "stages": [
+   "plan"
+  ],
+  "alias_of": null,
   "modifies_project_state": true,
   "styles": [
    "*"
@@ -1810,6 +2263,11 @@
   "purpose": "Blend/crossfade two actions",
   "status": "unsupported",
   "cost": "free",
+  "tier": "deferred",
+  "stages": [
+   "plan"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -1827,6 +2285,11 @@
   "purpose": "Resolved per-character timeline from build/plan.json (rig actions, walks, expression events)",
   "status": "implemented",
   "cost": "free",
+  "tier": "specialist",
+  "stages": [
+   "plan"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -1857,6 +2320,11 @@
   "purpose": "Phoneme-accurate mouth shapes",
   "status": "unsupported",
   "cost": "free",
+  "tier": "deferred",
+  "stages": [
+   "plan"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -1874,6 +2342,11 @@
   "purpose": "Retime an action curve (ease, hold, speed)",
   "status": "deferred",
   "cost": "free",
+  "tier": "deferred",
+  "stages": [
+   "plan"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -1891,6 +2364,12 @@
   "purpose": "Continue from the first missing artifact (uses caches; renders only missing frames)",
   "status": "implemented",
   "cost": "cpu_heavy",
+  "tier": "core",
+  "stages": [
+   "plan",
+   "preview"
+  ],
+  "alias_of": null,
   "modifies_project_state": true,
   "styles": [
    "*"
@@ -1915,6 +2394,7 @@
      "plan",
      "scene",
      "contact",
+     "preflight",
      "audio",
      "subtitles",
      "render",
@@ -1940,6 +2420,12 @@
   "purpose": "Run production stages in order (validate, voice, characters, plan, scene, contact, audio, subtitles, render, video, qc). Stops at the first error, BLOCKER finding or budget block.",
   "status": "implemented",
   "cost": "cpu_heavy",
+  "tier": "core",
+  "stages": [
+   "plan",
+   "preview"
+  ],
+  "alias_of": null,
   "modifies_project_state": true,
   "styles": [
    "*"
@@ -1978,10 +2464,226 @@
   "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
  },
  {
+  "id": "policy.accept_finding",
+  "purpose": "Record the user's explicit acceptance of a MAJOR finding for delivery (BLOCKER cannot be accepted)",
+  "status": "implemented",
+  "cost": "free",
+  "tier": "advanced",
+  "stages": [
+   "repair",
+   "render"
+  ],
+  "alias_of": null,
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "defect": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": ""
+   },
+   "by": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": ""
+   },
+   "note": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": ""
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "policy.approve_repair",
+  "purpose": "Record the user's explicit approval for extra repair attempts on ONE defect id (a general 'continue' is not approval)",
+  "status": "implemented",
+  "cost": "free",
+  "tier": "core",
+  "stages": [
+   "repair",
+   "render"
+  ],
+  "alias_of": null,
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "defect": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": ""
+   },
+   "by": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": ""
+   },
+   "note": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "the user's explicit words, quoted"
+   },
+   "attempts": {
+    "type": "int",
+    "required": false,
+    "default": 1,
+    "help": ""
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "policy.status",
+  "purpose": "Operating mode, open defects with repair attempts/limits, mutation counts by intent, policy violations, production state",
+  "status": "implemented",
+  "cost": "free",
+  "tier": "core",
+  "stages": [
+   "repair",
+   "render"
+  ],
+  "alias_of": null,
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "policy.waive_violation",
+  "purpose": "Record the user's decision about an out-of-band edit that exceeded a repair limit",
+  "status": "implemented",
+  "cost": "free",
+  "tier": "advanced",
+  "stages": [
+   "repair",
+   "render"
+  ],
+  "alias_of": null,
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "defect": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": ""
+   },
+   "by": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": ""
+   },
+   "note": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": ""
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "preflight.run",
+  "purpose": "Evaluate pre-render acceptance for the CURRENT build: config valid, build current, required level 1-2 checks ran, critical interaction windows reviewed with evidence, no BLOCKER, MAJOR fixed or accepted, evidence archived, no repair-policy violation, engine unchanged in production mode. Does not render.",
+  "status": "implemented",
+  "cost": "free",
+  "tier": "core",
+  "stages": [
+   "preflight"
+  ],
+  "alias_of": null,
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [
+   "studio/qc/<build>/preflight.json"
+  ],
+  "example": "python -m studio tools run preflight.run --project ep1",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
   "id": "project.archive",
   "purpose": "Archive a finished project (build caches pruned, deliveries kept)",
   "status": "deferred",
   "cost": "free",
+  "tier": "deferred",
+  "stages": [
+   "setup"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -1999,6 +2701,11 @@
   "purpose": "Create an independent episode workspace (project.yaml + production.yaml template)",
   "status": "implemented",
   "cost": "free",
+  "tier": "core",
+  "stages": [
+   "setup"
+  ],
+  "alias_of": null,
   "modifies_project_state": true,
   "styles": [
    "*"
@@ -2040,6 +2747,12 @@
      "standard",
      "high_quality"
     ]
+   },
+   "creative_profile": {
+    "type": "str",
+    "required": false,
+    "default": "cinematic_narrative",
+    "help": "creative profile id (creative.profiles)"
    }
   },
   "outputs": "ToolResult",
@@ -2056,6 +2769,11 @@
   "purpose": "Show project metadata, style, budget and file layout",
   "status": "implemented",
   "cost": "free",
+  "tier": "core",
+  "stages": [
+   "setup"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -2080,6 +2798,11 @@
   "purpose": "List studio projects",
   "status": "implemented",
   "cost": "free",
+  "tier": "core",
+  "stages": [
+   "setup"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -2097,6 +2820,11 @@
   "purpose": "Upload a delivery to a platform",
   "status": "unsupported",
   "cost": "free",
+  "tier": "deferred",
+  "stages": [
+   "setup"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -2114,6 +2842,11 @@
   "purpose": "Pipeline progress (which artifacts exist), build id, budget usage",
   "status": "implemented",
   "cost": "free",
+  "tier": "core",
+  "stages": [
+   "setup"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -2138,6 +2871,12 @@
   "purpose": "Automatic aesthetic scoring",
   "status": "unsupported",
   "cost": "free",
+  "tier": "deferred",
+  "stages": [
+   "preflight",
+   "delivery"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -2155,6 +2894,12 @@
   "purpose": "Heuristic speckle/dither artifacts on ink outlines; missing-texture magenta",
   "status": "implemented",
   "cost": "cpu_light",
+  "tier": "specialist",
+  "stages": [
+   "preflight",
+   "delivery"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -2185,6 +2930,12 @@
   "purpose": "Assets used by the project exist and carry source + license records",
   "status": "implemented",
   "cost": "free",
+  "tier": "specialist",
+  "stages": [
+   "preflight",
+   "delivery"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -2209,6 +2960,12 @@
   "purpose": "Video vs audio vs plan duration (+ mix loudness via audio.inspect)",
   "status": "implemented",
   "cost": "cpu_light",
+  "tier": "specialist",
+  "stages": [
+   "preflight",
+   "delivery"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -2239,6 +2996,12 @@
   "purpose": "Shadow detail lost by grading (raw vs graded)",
   "status": "implemented",
   "cost": "cpu_light",
+  "tier": "specialist",
+  "stages": [
+   "preflight",
+   "delivery"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -2269,6 +3032,12 @@
   "purpose": "Plan-level performance: mouth events per dialogue line, blinks during long open-eye emotions",
   "status": "implemented",
   "cost": "cpu_heavy",
+  "tier": "specialist",
+  "stages": [
+   "preflight",
+   "delivery"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -2307,6 +3076,12 @@
   "purpose": "3D objects penetrating a character's sprite silhouette (candidate clipping)",
   "status": "implemented",
   "cost": "cpu_heavy",
+  "tier": "specialist",
+  "stages": [
+   "preflight",
+   "delivery"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -2345,6 +3120,12 @@
   "purpose": "Camera inside geometry / geometry closer than the near clip at sampled frames of every shot",
   "status": "implemented",
   "cost": "cpu_heavy",
+  "tier": "specialist",
+  "stages": [
+   "preflight",
+   "delivery"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -2371,6 +3152,12 @@
   "purpose": "Held props vs world collision proxies + handover path clearance (from the scene build report)",
   "status": "implemented",
   "cost": "free",
+  "tier": "specialist",
+  "stages": [
+   "preflight",
+   "delivery"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -2395,6 +3182,12 @@
   "purpose": "Level-1 QC: configuration validity (alias of story.validate)",
   "status": "implemented",
   "cost": "free",
+  "tier": "advanced",
+  "stages": [
+   "preflight",
+   "delivery"
+  ],
+  "alias_of": "story.validate",
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -2419,6 +3212,12 @@
   "purpose": "Contacts: cup/spoon to mouth, gaze at target while eating/cooking, surface contact on pick/put",
   "status": "implemented",
   "cost": "cpu_heavy",
+  "tier": "specialist",
+  "stages": [
+   "preflight",
+   "delivery"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -2457,6 +3256,12 @@
   "purpose": "Cut continuity: 180-degree line between the two subjects across consecutive shots, and held-prop jumps at camera cuts (presentation shift)",
   "status": "implemented",
   "cost": "free",
+  "tier": "specialist",
+  "stages": [
+   "preflight",
+   "delivery"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -2477,10 +3282,64 @@
   "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
  },
  {
+  "id": "qc.diff",
+  "purpose": "Compare QC findings between two builds: new, resolved, changed and persistent defects (compact)",
+  "status": "implemented",
+  "cost": "free",
+  "tier": "core",
+  "stages": [
+   "preflight",
+   "delivery"
+  ],
+  "alias_of": null,
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "base": {
+    "type": "str",
+    "required": false,
+    "default": null,
+    "help": "older build id (default: previous report)"
+   },
+   "head": {
+    "type": "str",
+    "required": false,
+    "default": null,
+    "help": "newer build id (default: latest report)"
+   },
+   "all": {
+    "type": "bool",
+    "required": false,
+    "default": false,
+    "help": "include MINOR/INFO and PASS changes"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "python -m studio tools run qc.diff --project ep1",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
   "id": "qc.flicker",
   "purpose": "Temporal light flicker inside shots (2nd derivative of luma, global + tiles), from rendered frames or the final video",
   "status": "implemented",
   "cost": "cpu_light",
+  "tier": "specialist",
+  "stages": [
+   "preflight",
+   "delivery"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -2530,6 +3389,12 @@
   "purpose": "Characters translating while not in a walk cycle (sliding) or walking in place -- from plan.json",
   "status": "implemented",
   "cost": "free",
+  "tier": "specialist",
+  "stages": [
+   "preflight",
+   "delivery"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -2560,6 +3425,12 @@
   "purpose": "Rendered frame completeness/readability/size + duplicated consecutive frames",
   "status": "implemented",
   "cost": "cpu_light",
+  "tier": "specialist",
+  "stages": [
+   "preflight",
+   "delivery"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -2590,6 +3461,12 @@
   "purpose": "Composition bands per shot type (occupancy, headroom, eye line) + action visibility in framing shots",
   "status": "implemented",
   "cost": "free",
+  "tier": "specialist",
+  "stages": [
+   "preflight",
+   "delivery"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -2616,6 +3493,12 @@
   "purpose": "Held-object grip checks: floating, grip point in hand, hidden arm, orientation, handovers, utensil in wok",
   "status": "implemented",
   "cost": "cpu_heavy",
+  "tier": "specialist",
+  "stages": [
+   "preflight",
+   "delivery"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -2654,6 +3537,12 @@
   "purpose": "Highlight clipping fraction",
   "status": "implemented",
   "cost": "cpu_light",
+  "tier": "specialist",
+  "stages": [
+   "preflight",
+   "delivery"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -2680,10 +3569,48 @@
   "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
  },
  {
+  "id": "qc.interaction",
+  "purpose": "Semantic interaction acceptance per critical window (handover reach, IK misses, giver/receiver contact, ownership transition, contact continuity, pick/put/drink/eat contact) from the engine's per-frame records; missing measurements are NOT_TESTED, never PASS",
+  "status": "implemented",
+  "cost": "free",
+  "tier": "core",
+  "stages": [
+   "preflight",
+   "delivery"
+  ],
+  "alias_of": null,
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [
+   "build/interaksi.json"
+  ],
+  "example": "python -m studio tools run qc.interaction --project ep1",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
   "id": "qc.lip_sync",
   "purpose": "Dialogue timing: animation word events vs TTS timestamps and audio onsets. Perceptual lip-sync stays NOT_TESTED (needs a human/visual review)",
   "status": "implemented",
   "cost": "cpu_light",
+  "tier": "specialist",
+  "stages": [
+   "preflight",
+   "delivery"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -2714,6 +3641,12 @@
   "purpose": "Perceptual lip-sync scoring",
   "status": "unsupported",
   "cost": "free",
+  "tier": "deferred",
+  "stages": [
+   "preflight",
+   "delivery"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -2731,6 +3664,12 @@
   "purpose": "Subject faces hidden by objects/characters/effects (ray cast + sprite alpha) and face-away checks",
   "status": "implemented",
   "cost": "cpu_heavy",
+  "tier": "specialist",
+  "stages": [
+   "preflight",
+   "delivery"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -2769,6 +3708,12 @@
   "purpose": "Frame provenance: every frame from the current build, chunk metadata + checksums intact",
   "status": "implemented",
   "cost": "cpu_light",
+  "tier": "specialist",
+  "stages": [
+   "preflight",
+   "delivery"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -2790,9 +3735,15 @@
  },
  {
   "id": "qc.report",
-  "purpose": "Run the QC levels whose inputs exist and write an aggregated report (JSON + Markdown) with findings per shot",
+  "purpose": "Run the QC levels whose inputs exist (checks listed by the style QC profile) and write the build-scoped report: every required check appears with its coverage, errors are NOT_TESTED, and a partial run never erases evidence of other checks of the same build",
   "status": "implemented",
   "cost": "cpu_heavy",
+  "tier": "core",
+  "stages": [
+   "preflight",
+   "delivery"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -2820,8 +3771,9 @@
   },
   "outputs": "ToolResult",
   "artifacts": [
-   "studio/qc/report_<build>.json",
-   "studio/qc/report_<build>.md"
+   "studio/qc/<build>/report.json",
+   "studio/qc/<build>/report.md",
+   "studio/qc/<build>/runs/<ts>.json"
   ],
   "example": "python -m studio qc ep1",
   "limits": "",
@@ -2829,9 +3781,15 @@
  },
  {
   "id": "qc.review",
-  "purpose": "Record a perceptual review verdict (from looking at stills/clips) so it enters qc.report",
+  "purpose": "Record a perceptual review verdict with archived evidence (immutable copy + SHA-256), reviewer identity and independence, scope frames and limitations",
   "status": "implemented",
   "cost": "free",
+  "tier": "core",
+  "stages": [
+   "preflight",
+   "delivery"
+  ],
+  "alias_of": null,
   "modifies_project_state": true,
   "styles": [
    "*"
@@ -2848,7 +3806,7 @@
     "type": "str",
     "required": true,
     "default": null,
-    "help": "e.g. contact_sheet, shot_004, clip_100_220"
+    "help": "e.g. contact_sheet, shot_004, win:actions[4]:kopi_sam_0"
    },
    "status": {
     "type": "str",
@@ -2886,10 +3844,40 @@
     "help": ""
    },
    "evidence": {
+    "type": "list",
+    "required": true,
+    "default": null,
+    "help": "artifact path(s) that were inspected (comma list)"
+   },
+   "frames": {
+    "type": "list",
+    "required": false,
+    "default": "",
+    "help": "frame numbers covered by the evidence"
+   },
+   "reviewer": {
+    "type": "str",
+    "required": false,
+    "default": "self:operator",
+    "help": "who looked: self:<agent>, agent:qc-reviewer, human:<role>"
+   },
+   "independent": {
+    "type": "bool",
+    "required": false,
+    "default": false,
+    "help": "true only if the reviewer did not build it"
+   },
+   "window": {
     "type": "str",
     "required": false,
     "default": null,
-    "help": "artifact path that was inspected"
+    "help": "interaction window id this review covers (qc.interaction windows)"
+   },
+   "limitations": {
+    "type": "str",
+    "required": false,
+    "default": null,
+    "help": "what could not be judged from this evidence"
    }
   },
   "outputs": "ToolResult",
@@ -2903,6 +3891,12 @@
   "purpose": "Seated characters: hips on the world seat surface (screen-measured), stool not cutting the sprite",
   "status": "implemented",
   "cost": "cpu_heavy",
+  "tier": "specialist",
+  "stages": [
+   "preflight",
+   "delivery"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -2941,6 +3935,12 @@
   "purpose": "Coplanar overlapping faces of different visible meshes (z-fighting candidates) -- Blender scan",
   "status": "implemented",
   "cost": "cpu_heavy",
+  "tier": "specialist",
+  "stages": [
+   "preflight",
+   "delivery"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -2973,6 +3973,12 @@
   "purpose": "Low-res whole-episode preview video (540x960, 12 samples) for motion & timing",
   "status": "implemented",
   "cost": "gpu_remote",
+  "tier": "advanced",
+  "stages": [
+   "preview",
+   "render"
+  ],
+  "alias_of": null,
   "modifies_project_state": true,
   "styles": [
    "*"
@@ -3001,10 +4007,64 @@
   "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
  },
  {
+  "id": "render.authorize",
+  "purpose": "Record the USER's explicit authorization to spend remote GPU on the current build (bound to its build id and production hash). Raises project budget.gpu_remote_minutes to cover it.",
+  "status": "implemented",
+  "cost": "free",
+  "tier": "core",
+  "stages": [
+   "preview",
+   "render"
+  ],
+  "alias_of": null,
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "minutes": {
+    "type": "float",
+    "required": true,
+    "default": null,
+    "help": ""
+   },
+   "by": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "who authorized (e.g. user)"
+   },
+   "note": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "the user's explicit words, quoted"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "python -m studio tools run render.authorize --project ep1 --minutes 30 --by user --note \"yes, render it on Colab, 30 min\"",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
   "id": "render.cancel",
   "purpose": "Stop the Colab VM(s) used for rendering (prevents idle compute-unit burn)",
   "status": "implemented",
   "cost": "free",
+  "tier": "core",
+  "stages": [
+   "preview",
+   "render"
+  ],
+  "alias_of": null,
   "modifies_project_state": true,
   "styles": [
    "*"
@@ -3029,6 +4089,12 @@
   "purpose": "Render a frame range and assemble a graded clip with audio+subtitles (motion/timing check)",
   "status": "implemented",
   "cost": "gpu_remote",
+  "tier": "advanced",
+  "stages": [
+   "preview",
+   "render"
+  ],
+  "alias_of": null,
   "modifies_project_state": true,
   "styles": [
    "*"
@@ -3073,6 +4139,12 @@
   "purpose": "One graded still per shot (mid frame) + labelled sheet; cheapest visual preview",
   "status": "implemented",
   "cost": "gpu_local",
+  "tier": "core",
+  "stages": [
+   "preview",
+   "render"
+  ],
+  "alias_of": null,
   "modifies_project_state": true,
   "styles": [
    "*"
@@ -3112,6 +4184,12 @@
   "purpose": "Render with Cycles",
   "status": "unsupported",
   "cost": "free",
+  "tier": "deferred",
+  "stages": [
+   "preview",
+   "render"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -3129,6 +4207,12 @@
   "purpose": "Render across several machines",
   "status": "deferred",
   "cost": "free",
+  "tier": "deferred",
+  "stages": [
+   "preview",
+   "render"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -3146,6 +4230,12 @@
   "purpose": "Estimate render time/cost for frames or the whole episode from measured throughput",
   "status": "implemented",
   "cost": "free",
+  "tier": "core",
+  "stages": [
+   "preview",
+   "render"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -3178,10 +4268,72 @@
   "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
  },
  {
+  "id": "render.event_sheet",
+  "purpose": "Event-based review sheet: frames before/at/after interactions (give/pick/drink...), camera cuts, walks, sit/stand and expression changes, derived from the compiled timeline + engine records. Uses rendered frames of the same build when present, else low-res local stills.",
+  "status": "implemented",
+  "cost": "gpu_local",
+  "tier": "core",
+  "stages": [
+   "preview",
+   "render"
+  ],
+  "alias_of": null,
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "max_frames": {
+    "type": "int",
+    "required": false,
+    "default": 28,
+    "help": ""
+   },
+   "window": {
+    "type": "str",
+    "required": false,
+    "default": null,
+    "help": "only this window id (e.g. win:actions[4]:kopi_sam_0)"
+   },
+   "pct": {
+    "type": "int",
+    "required": false,
+    "default": 35,
+    "help": "still resolution percent when rendering"
+   },
+   "samples": {
+    "type": "int",
+    "required": false,
+    "default": 8,
+    "help": ""
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [
+   "studio/evidence/<build>/event_sheet/<sha>_<id>_events.jpg"
+  ],
+  "example": "python -m studio tools run render.event_sheet --project ep1",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
   "id": "render.final",
   "purpose": "Render all missing/stale frames of the episode (resumable; cached frames of the same build are kept). Counts against max_full_renders.",
   "status": "implemented",
   "cost": "gpu_remote",
+  "tier": "core",
+  "stages": [
+   "preview",
+   "render"
+  ],
+  "alias_of": null,
   "modifies_project_state": true,
   "styles": [
    "*"
@@ -3214,6 +4366,12 @@
   "purpose": "Resume an interrupted render: renders only frames missing for the current build id",
   "status": "implemented",
   "cost": "gpu_remote",
+  "tier": "advanced",
+  "stages": [
+   "preview",
+   "render"
+  ],
+  "alias_of": null,
   "modifies_project_state": true,
   "styles": [
    "*"
@@ -3244,6 +4402,12 @@
   "purpose": "Render (or force re-render) all frames of one or more shots",
   "status": "implemented",
   "cost": "gpu_remote",
+  "tier": "advanced",
+  "stages": [
+   "preview",
+   "render"
+  ],
+  "alias_of": null,
   "modifies_project_state": true,
   "styles": [
    "*"
@@ -3288,6 +4452,12 @@
   "purpose": "Render graded full-res stills of specific frames locally (Eevee) -> output/still/",
   "status": "implemented",
   "cost": "gpu_local",
+  "tier": "core",
+  "stages": [
+   "preview",
+   "render"
+  ],
+  "alias_of": null,
   "modifies_project_state": true,
   "styles": [
    "*"
@@ -3332,6 +4502,11 @@
   "purpose": "Move a cast member's start position by a delta (counts as a repair attempt)",
   "status": "implemented",
   "cost": "free",
+  "tier": "core",
+  "stages": [
+   "repair"
+  ],
+  "alias_of": null,
   "modifies_project_state": true,
   "styles": [
    "*"
@@ -3365,8 +4540,14 @@
    "check": {
     "type": "str",
     "required": false,
-    "default": "blocking",
-    "help": ""
+    "default": null,
+    "help": "deprecated free-text label (v1.0); recorded as the reason, never used for counting"
+   },
+   "defect": {
+    "type": "str",
+    "required": false,
+    "default": null,
+    "help": "defect id from repair.suggest (optional: edits are attributed to overlapping open defects automatically)"
    }
   },
   "outputs": "ToolResult",
@@ -3380,6 +4561,11 @@
   "purpose": "Nudge one shot's camera (angle/distance/height/lens deltas) -- counts as a repair attempt",
   "status": "implemented",
   "cost": "free",
+  "tier": "core",
+  "stages": [
+   "repair"
+  ],
+  "alias_of": null,
   "modifies_project_state": true,
   "styles": [
    "*"
@@ -3401,8 +4587,14 @@
    "check": {
     "type": "str",
     "required": false,
-    "default": "camera",
-    "help": ""
+    "default": null,
+    "help": "deprecated free-text label (v1.0); recorded as the reason, never used for counting"
+   },
+   "defect": {
+    "type": "str",
+    "required": false,
+    "default": null,
+    "help": "defect id from repair.suggest (optional: edits are attributed to overlapping open defects automatically)"
    },
    "angle": {
     "type": "float",
@@ -3440,6 +4632,11 @@
   "purpose": "Change the hand used by an action or its target anchor (counts as a repair attempt)",
   "status": "implemented",
   "cost": "free",
+  "tier": "core",
+  "stages": [
+   "repair"
+  ],
+  "alias_of": null,
   "modifies_project_state": true,
   "styles": [
    "*"
@@ -3477,8 +4674,14 @@
    "check": {
     "type": "str",
     "required": false,
-    "default": "grip",
-    "help": ""
+    "default": null,
+    "help": "deprecated free-text label (v1.0); recorded as the reason, never used for counting"
+   },
+   "defect": {
+    "type": "str",
+    "required": false,
+    "default": null,
+    "help": "defect id from repair.suggest (optional: edits are attributed to overlapping open defects automatically)"
    }
   },
   "outputs": "ToolResult",
@@ -3492,6 +4695,11 @@
   "purpose": "Switch the lighting preset or scale the camera fill light (counts as a repair attempt)",
   "status": "implemented",
   "cost": "free",
+  "tier": "core",
+  "stages": [
+   "repair"
+  ],
+  "alias_of": null,
   "modifies_project_state": true,
   "styles": [
    "*"
@@ -3519,8 +4727,14 @@
    "check": {
     "type": "str",
     "required": false,
-    "default": "lighting",
-    "help": ""
+    "default": null,
+    "help": "deprecated free-text label (v1.0); recorded as the reason, never used for counting"
+   },
+   "defect": {
+    "type": "str",
+    "required": false,
+    "default": null,
+    "help": "defect id from repair.suggest (optional: edits are attributed to overlapping open defects automatically)"
    }
   },
   "outputs": "ToolResult",
@@ -3534,6 +4748,11 @@
   "purpose": "Rebuild plan+scene after a repair and render a still of each affected shot (local)",
   "status": "implemented",
   "cost": "gpu_local",
+  "tier": "core",
+  "stages": [
+   "repair"
+  ],
+  "alias_of": null,
   "modifies_project_state": true,
   "styles": [
    "*"
@@ -3564,6 +4783,11 @@
   "purpose": "Rebuild the scene, reuse every cached frame whose per-frame scene fingerprint is unchanged, and render only the frames that changed",
   "status": "implemented",
   "cost": "gpu_remote",
+  "tier": "advanced",
+  "stages": [
+   "repair"
+  ],
+  "alias_of": null,
   "modifies_project_state": true,
   "styles": [
    "*"
@@ -3594,6 +4818,11 @@
   "purpose": "Restore production/story/project files from a snapshot (default: the latest)",
   "status": "implemented",
   "cost": "free",
+  "tier": "core",
+  "stages": [
+   "repair"
+  ],
+  "alias_of": null,
   "modifies_project_state": true,
   "styles": [
    "*"
@@ -3621,9 +4850,14 @@
  },
  {
   "id": "repair.suggest",
-  "purpose": "Suggest scoped repairs for the latest QC report (does not change anything)",
+  "purpose": "List open defects (stable ids) from the latest QC report with recipes, attempts used and the limit (does not change anything)",
   "status": "implemented",
   "cost": "free",
+  "tier": "core",
+  "stages": [
+   "repair"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -3648,6 +4882,11 @@
   "purpose": "Collect sources for factual content",
   "status": "deferred",
   "cost": "free",
+  "tier": "deferred",
+  "stages": [
+   "plan"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -3665,6 +4904,12 @@
   "purpose": "World-collision audit from the last scene build (props vs world proxies, handovers) -- reads build/interaksi.json written by the Blender build",
   "status": "implemented",
   "cost": "free",
+  "tier": "advanced",
+  "stages": [
+   "plan",
+   "repair"
+  ],
+  "alias_of": "qc.collision",
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -3689,6 +4934,12 @@
   "purpose": "Move a named prop or cast member to [x, y]",
   "status": "implemented",
   "cost": "free",
+  "tier": "core",
+  "stages": [
+   "plan",
+   "repair"
+  ],
+  "alias_of": null,
   "modifies_project_state": true,
   "styles": [
    "*"
@@ -3731,6 +4982,12 @@
   "purpose": "Add a named prop to the project's setting",
   "status": "implemented",
   "cost": "free",
+  "tier": "core",
+  "stages": [
+   "plan",
+   "repair"
+  ],
+  "alias_of": null,
   "modifies_project_state": true,
   "styles": [
    "*"
@@ -3791,6 +5048,12 @@
   "purpose": "Remove a named prop",
   "status": "implemented",
   "cost": "free",
+  "tier": "specialist",
+  "stages": [
+   "plan",
+   "repair"
+  ],
+  "alias_of": null,
   "modifies_project_state": true,
   "styles": [
    "*"
@@ -3821,6 +5084,12 @@
   "purpose": "Rotate a named prop (degrees)",
   "status": "implemented",
   "cost": "free",
+  "tier": "specialist",
+  "stages": [
+   "plan",
+   "repair"
+  ],
+  "alias_of": null,
   "modifies_project_state": true,
   "styles": [
    "*"
@@ -3857,6 +5126,11 @@
   "purpose": "Compile production.yaml (English, studio.production/1) into the engine story.yaml",
   "status": "implemented",
   "cost": "free",
+  "tier": "core",
+  "stages": [
+   "plan"
+  ],
+  "alias_of": null,
   "modifies_project_state": true,
   "styles": [
    "*"
@@ -3883,6 +5157,11 @@
   "purpose": "Level-1 configuration QC: schema, style capabilities, references, cues, sources, voice, duration; plus an engine dry-run plan when the narration timeline exists",
   "status": "implemented",
   "cost": "free",
+  "tier": "core",
+  "stages": [
+   "plan"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -3903,10 +5182,60 @@
   "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
  },
  {
+  "id": "studio.mode",
+  "purpose": "Show or set the studio operating mode: production (default; episode config only) or development (explicitly authorized shared engine/asset work)",
+  "status": "implemented",
+  "cost": "free",
+  "tier": "advanced",
+  "stages": [
+   "setup"
+  ],
+  "alias_of": null,
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "set": {
+    "type": "str",
+    "required": false,
+    "default": null,
+    "help": "",
+    "choices": [
+     "production",
+     "development"
+    ]
+   },
+   "by": {
+    "type": "str",
+    "required": false,
+    "default": null,
+    "help": ""
+   },
+   "reason": {
+    "type": "str",
+    "required": false,
+    "default": null,
+    "help": ""
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "python -m studio mode development --by user --reason 'fix handover solver (approved)'",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
   "id": "style.inspect",
   "purpose": "Show a style's manifest and capability catalog (actions, cameras, props, locations, ...)",
   "status": "implemented",
   "cost": "free",
+  "tier": "core",
+  "stages": [
+   "setup"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -3937,6 +5266,11 @@
   "purpose": "List style packs and their availability",
   "status": "implemented",
   "cost": "free",
+  "tier": "core",
+  "stages": [
+   "setup"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -3954,6 +5288,11 @@
   "purpose": "Word-highlight subtitles (ASS) from the narration timeline",
   "status": "implemented",
   "cost": "free",
+  "tier": "specialist",
+  "stages": [
+   "delivery"
+  ],
+  "alias_of": null,
   "modifies_project_state": true,
   "styles": [
    "*"
@@ -3980,6 +5319,11 @@
   "purpose": "Narration timeline: line/word timestamps (ms) and frames",
   "status": "implemented",
   "cost": "free",
+  "tier": "core",
+  "stages": [
+   "plan"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -4004,6 +5348,11 @@
   "purpose": "Resolve a cue (n2, n2:word, n2:word.end+0.2, end) to seconds and frame",
   "status": "implemented",
   "cost": "free",
+  "tier": "specialist",
+  "stages": [
+   "plan"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -4034,6 +5383,11 @@
   "purpose": "Rain/snow/dust particles",
   "status": "deferred",
   "cost": "free",
+  "tier": "deferred",
+  "stages": [
+   "plan"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -4051,6 +5405,11 @@
   "purpose": "Assemble graded frames + audio + subtitles into the final MP4 (provenance-checked)",
   "status": "implemented",
   "cost": "cpu_heavy",
+  "tier": "core",
+  "stages": [
+   "delivery"
+  ],
+  "alias_of": null,
   "modifies_project_state": true,
   "styles": [
    "*"
@@ -4077,6 +5436,11 @@
   "purpose": "Copy the delivered MP4 + checksum + provenance summary into projects/<id>/deliveries/",
   "status": "implemented",
   "cost": "free",
+  "tier": "core",
+  "stages": [
+   "delivery"
+  ],
+  "alias_of": null,
   "modifies_project_state": true,
   "styles": [
    "*"
@@ -4095,7 +5459,7 @@
    "deliveries/<id>_<build>.mp4"
   ],
   "example": "",
-  "limits": "",
+  "limits": "refuses unless the delivery gate is ACCEPTED (delivery.check): delivery QC ran on this video, no BLOCKER, MAJOR fixed or accepted, inputs current, usage rights for the declared use",
   "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
  },
  {
@@ -4103,6 +5467,11 @@
   "purpose": "Re-voice/caption for another locale",
   "status": "deferred",
   "cost": "free",
+  "tier": "deferred",
+  "stages": [
+   "delivery"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -4120,6 +5489,11 @@
   "purpose": "Make a thumbnail",
   "status": "deferred",
   "cost": "free",
+  "tier": "deferred",
+  "stages": [
+   "delivery"
+  ],
+  "alias_of": null,
   "modifies_project_state": false,
   "styles": [
    "*"
@@ -4130,6 +5504,59 @@
   "artifacts": [],
   "example": "",
   "limits": "use render.still on a chosen frame",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "voice.check",
+  "purpose": "Usage-rights check for the project's voice provider against its declared use (project.yaml delivery.use); commercial use is blocked without a verified licence record",
+  "status": "implemented",
+  "cost": "free",
+  "tier": "core",
+  "stages": [
+   "plan",
+   "delivery"
+  ],
+  "alias_of": null,
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "voice.providers",
+  "purpose": "Voice providers with implementation status, cost, word timestamps and commercial-use terms",
+  "status": "implemented",
+  "cost": "free",
+  "tier": "core",
+  "stages": [
+   "plan",
+   "delivery"
+  ],
+  "alias_of": null,
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {},
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "python -m studio tools run voice.providers",
+  "limits": "",
   "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
  }
 ]

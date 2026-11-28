@@ -160,51 +160,93 @@ def preview(project, shot, frame):
     return r
 
 
-@tool("camera.suggest", "Suggest a coverage shot list from narration, speakers and action beats (does not apply "
-      "unless --apply true)", inputs={"project": PROJECT, "apply": {"type": "bool", "default": False}}, cost="free",
-      mutates=False)
+INTERACT = ("give", "pick", "put", "drink", "eat")
+
+
+def _beat_of(prod, lid, i):
+    for b, ids in (prod.get("beats") or {}).items():
+        if lid in (ids if isinstance(ids, list) else [ids]):
+            return b
+    return "hook" if i == 0 else None
+
+
+@tool("camera.suggest", "Suggest an objective-driven shot list: each shot gets an `objective` from the creative "
+      "profile beat (hook/setup/escalation/explanation/payoff) or the interaction it must show; interaction shots "
+      "favour hand+object visibility (side two-shot, never a foreground-head OTS); neighbouring shots never repeat "
+      "the same camera+subject. Does not apply unless --apply true.",
+      inputs={"project": PROJECT, "apply": {"type": "bool", "default": False}}, cost="free", mutates=False)
 def suggest(project, apply):
+    from .creative import load as load_profile
     pr = proj(project)
     prod = pr.production()
     if prod is None:
         raise ValueError("camera.suggest works on production.yaml projects")
+    prof = load_profile(pr.meta.get("creative_profile", "cinematic_narrative")) or {}
+    cam_obj = prof.get("camera", {})
     cast = list((prod.get("cast") or {}).keys())
     acts = prod.get("actions") or []
     shots = []
     lines = [l if isinstance(l, dict) else {"text": l} for l in prod.get("narration") or []]
+
+    def add(sh):
+        prev = shots[-1] if shots else None
+        if prev and prev.get("camera") == sh.get("camera") and prev.get("subject") == sh.get("subject") \
+                and "hand" in sh.get("objective", ""):           # interaction: keep the readable framing, vary angle
+            sh = {**sh, "angle": float(prev.get("angle", 0) or 0) + 25,
+                  "objective": sh["objective"] + " (angle varied from the neighbour)"}
+        elif prev and prev.get("camera") == sh.get("camera") and prev.get("subject") == sh.get("subject"):
+            alt = {"medium": "medium_closeup", "medium_closeup": "medium", "full": "wide", "closeup": "medium",
+                   "over_shoulder": "medium"}.get(sh["camera"], "medium")
+            if "feet" in sh.get("objective", "") and alt not in ("full", "wide"):
+                alt = "wide"
+            sh = {**sh, "camera": alt, "objective": sh.get("objective", "") + " (varied: neighbour had the same framing)"}
+        shots.append(sh)
+
     for i, l in enumerate(lines):
         lid = l.get("id", f"n{i + 1}")
         spk = l.get("speaker")
         beat = next((a for a in acts if str(a.get("from", "")).split(":")[0] == lid
-                     and a.get("do") in ("give", "pick", "put", "drink", "eat", "walk", "sit")), None)
-        if i == 0:
-            shots.append({"start": lid, "camera": "establishing", "subject": spk or (cast[0] if cast else None)})
-            if beat:
-                shots.append({"start": f"{lid}:{l['text'].split()[min(3, len(l['text'].split()) - 1)].strip(',.!?')}",
-                              "camera": "medium", "subject": beat["who"]})
-            continue
+                     and a.get("do") in INTERACT + ("walk", "sit")), None)
+        bname = _beat_of(prod, lid, i)
+        bo = cam_obj.get(bname or "", {})
+        subj = (beat or {}).get("who") or spk or (cast[i % len(cast)] if cast else None)
         if beat and beat["do"] == "give":
-            shots.append({"start": lid, "camera": "medium", "subject": beat["who"], "toward": beat.get("to"), "angle": 15})
+            add({"start": lid, "camera": "medium", "subject": beat["who"], "toward": beat.get("to"), "angle": 30,
+                 "objective": f"show the {beat.get('object', 'object')} pass hand to hand: both hands + object in "
+                              f"frame, receiver not in back view"})
+        elif beat and beat["do"] in INTERACT:
+            add({"start": lid, "camera": "medium", "subject": beat["who"],
+                 "objective": f"{beat['do']} readable: hand, object and surface/mouth in frame"})
         elif beat and beat["do"] == "walk":
-            shots.append({"start": lid, "camera": "full", "subject": beat["who"]})
-        elif beat:
-            shots.append({"start": lid, "camera": "medium", "subject": beat["who"]})
+            add({"start": lid, "camera": "full", "subject": beat["who"], "objective": "travel readable (feet in frame)"})
+        elif i == 0:
+            cam = (bo.get("prefer") or ["establishing"])[0]
+            add({"start": lid, "camera": cam, "subject": subj,
+                 "objective": bo.get("objective", "establish place and character")})
         elif spk:
             other = next((c for c in cast if c != spk), None)
-            shots.append({"start": lid, "camera": "over_shoulder" if other and i % 2 else "medium_closeup",
-                          **({"subject": other, "toward": spk} if other and i % 2 else {"subject": spk})})
+            if other and i % 2:
+                add({"start": lid, "camera": "over_shoulder", "subject": other, "toward": spk,
+                     "objective": f"{spk} speaks; listener reaction framed"})
+            else:
+                add({"start": lid, "camera": "medium_closeup", "subject": spk, "objective": f"{spk} speaks"})
         else:
-            shots.append({"start": lid, "camera": "medium" if len(cast) < 2 else "full", "subject": cast[i % max(1, len(cast))] if cast else None,
-                          **({"toward": cast[(i + 1) % len(cast)]} if len(cast) >= 2 else {})})
+            cam = (bo.get("prefer") or ["medium" if len(cast) < 2 else "full"])[0]
+            sh = {"start": lid, "camera": cam, "subject": subj, "objective": bo.get("objective", "story beat readable")}
+            if len(cast) >= 2 and cam in ("full", "medium"):
+                sh["toward"] = cast[(i + 1) % len(cast)]
+            add(sh)
     if len(lines) > 1:
         last = lines[-1]
         w = last["text"].split()
-        shots.append({"start": f"{last.get('id', f'n{len(lines)}')}:{w[max(0, len(w) // 2)].strip(',.!?')}",
-                      "camera": "ending", "subject": shots[-1].get("subject"), "hold": 0.6})
+        add({"start": f"{last.get('id', f'n{len(lines)}')}:{w[max(0, len(w) // 2)].strip(',.!?')}",
+             "camera": "ending", "subject": shots[-1].get("subject"), "hold": 0.6,
+             "objective": cam_obj.get("payoff", {}).get("objective", "final image")})
     shots = [{k: v for k, v in s.items() if v is not None} for s in shots]
-    res = result("camera.suggest", pr, summary=f"{len(shots)} suggested shots", data={"shots": shots,
-                 "yaml": yaml.safe_dump({"shots": shots}, sort_keys=False)},
-                 warnings=["heuristic suggestion: review word cues (mid-line cuts) and staging before use"])
+    res = result("camera.suggest", pr, summary=f"{len(shots)} suggested shots (objective-driven, profile "
+                 f"{prof.get('id', 'none')})", data={"shots": shots, "yaml": yaml.safe_dump({"shots": shots}, sort_keys=False)},
+                 warnings=["heuristic suggestion: review word cues (mid-line cuts) and staging before use; "
+                           "`objective` is studio metadata (not compiled) used by reviews"])
     if apply:
         with ProductionEdit(pr, "camera_suggest") as doc:
             doc["shots"] = shots
@@ -301,8 +343,12 @@ def compare(project, shot, candidates, pct, samples, apply):
         sheet.save(out)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-    res = result("camera.compare", pr, shot_ids=[shot_label(s0)], summary=f"{len(tiles)} candidate(s) in {dt:.0f}s -> {rel(out)}",
-                 artifacts=[rel(out)], data={"candidates": cands},
+    from ..core import evidence as EV, policy
+    from ._common import build_id
+    ev = EV.archive(pr, out, build_id(pr), "camera_compare")
+    policy.record_experiment(pr, "camera.compare", {"shot": shot, "candidates": cands, "sheet": ev["path"]})
+    res = result("camera.compare", pr, shot_ids=[shot_label(s0)], summary=f"{len(tiles)} candidate(s) in {dt:.0f}s -> {ev['path']}",
+                 artifacts=[ev["path"], rel(out)], data={"candidates": cands},
                  resource_usage={"wall_seconds": round(dt, 1), "location": "local"})
     res.add(Finding("camera_choice", "NOT_TESTED", "INFO", "pick a candidate by looking at the sheet, then apply it with "
                     f"--apply <index>", artifacts=[rel(out)], kind="perceptual"))

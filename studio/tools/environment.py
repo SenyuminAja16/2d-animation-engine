@@ -84,7 +84,10 @@ def asset_inspect(asset):
       artifacts=("assets/catalog/assets.yaml",),
       example="python -m studio tools run asset.register --entry '{\"id\":\"prop.x\",\"category\":\"prop\",...}'")
 def asset_register(entry):
+    from ..core import policy
+    policy.require_development("asset.register (curated shared asset registry)")
     A.register(entry)
+    policy.record_shared("shared_asset", "asset.register", {"asset": entry.get("id")})
     return ToolResult(tool_id="asset.register", summary=f"registered {entry['id']}", artifacts=[rel(A.CATALOG)])
 
 
@@ -97,6 +100,8 @@ def asset_register(entry):
              "project gets a new build id (conservative; frame reuse then needs fingerprint proof).",
       example="python -m studio tools run asset.import --asset_id wooden_table_02")
 def asset_import(asset_id, kind, usage):
+    from ..core import policy
+    policy.require_development("asset.import (shared external asset set; changes every project's asset hash)")
     import importlib.util
     from engine.common import ROOT
     spec = importlib.util.spec_from_file_location("aset_eksternal", ROOT / "scripts" / "aset_eksternal.py")
@@ -111,6 +116,9 @@ def asset_import(asset_id, kind, usage):
     finally:
         sys.argv = argv
     ok = A.external_available(asset_id)
+    from ..core import policy
+    policy.record_shared("shared_asset", "asset.import", {"asset": asset_id, "ok": ok,
+                                                         "note": "approved CC0 import workflow; changes asset_manifest_hash"})
     return ToolResult(tool_id="asset.import", status="OK" if ok else "ERROR", qc_status="NOT_APPLICABLE" if ok else "NOT_TESTED",
                       summary=f"{asset_id}: {'available' if ok else 'download failed'}",
                       artifacts=[f"assets/external/polyhaven/{asset_id}"],
