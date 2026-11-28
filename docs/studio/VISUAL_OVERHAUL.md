@@ -45,3 +45,22 @@ Build with probe bake: about 60 s. 1080x1920 still at 64 samples: about 9 s. Eev
   story); warmer pavers; shop interiors warm and dim by day. `atmosfer`: `warna_matahari` (sun colour).
 * 15 more CC0 Poly Haven assets (`--kit streetlife`, ~71 MB incl. a 46 MB street tree).
 * Demo: `projects/visual_story_cafe` ("Free Coffee Tomorrow", 9.7 s, 4 shots).
+
+## Slim Hybrid proportions (Style 01 default) and balanced composition
+* `engine/rig2d.py` `PROFILES`: the same drawings (head, face, clothes, hands, shoes) re-proportioned. `slim`
+  (default, measured against the Slim Hybrid reference drawing): head 80 % about the neck, torso 86 % wide and 10 %
+  longer, hips 130 canvas px higher (legs ~1.45x, thinner), arms ~1.45x (hands just below the hem), limb outlines 86 %;
+  height fractions head:torso:legs 0.41/0.27/0.31 (chibi 0.52/0.25/0.22, reference 0.45/0.26/0.27). `slender`
+  (optional): head 64 %, torso 25 % longer, hands at the upper thigh (0.33/0.31/0.35). Head and face layers are
+  affine-transformed (identity preserved); limbs and back views are redrawn natively at the new joints. Every rig.json
+  anchor moves with it (neck, shoulders, elbow, wrist, hand, eye, mouth, seat line, pose IK, new `head`, `shoulder_y`).
+  Foot line unchanged (ground contact). The character cache key includes the profile values.
+* `styles/hybrid_cartoon/style.yaml`: `character_proportions: slim` (legacy `chibi`), `camera_composition: balanced`.
+  Legacy `stories/` via make.py are unchanged (engine default = classic, composition = legacy bands).
+* Camera system: aim heights from the profile (`rig2d.subject_heights`); face-shot preset distances scale with head
+  size; balanced bands in `bl_camsolve.FRAME_SPEC_BALANCED`; eye-level establishing in front of the subject;
+  `toward: <prop>` two-shots keep the object in frame; three-quarter preset offset 34 deg.
+* Solver fixes (generic): hidden characters no longer drive framing; walking characters are framed where they are
+  (linear between loc keys, was: where the walk started); `camera_solver`/`camera_composition` now reach the build.
+* Evidence: `output/visual_slim/compare_ABC.png` (chibi / slim same cameras / slim + presets), `rig_check_sheet.png`
+  (hold, give, drink, MCU, seated). Known: `point` always uses the same arm (no direction control).

@@ -28,7 +28,16 @@ setting:
   time: morning
   weather: clear
   seed: 3
-  props: []
+  props:
+  - type: chalkboard
+    name: sign
+    position:
+    - -5.9
+    - 6.5
+    rotation: 90
+    text:
+    - FREE COFFEE
+    - TOMORROW
   options:
     parked_cars: false
     feature:
@@ -37,13 +46,7 @@ setting:
       y: 8.0
       name: CORNER CAFE
       blade: CAFE
-      sign:
-      - FREE COFFEE
-      - TOMORROW
-      sign_at:
-      - -5.9
-      - 6.5
-      sign_rot: 90
+      sign: false
       tables: 3
     lamps_left:
     - 10.5
@@ -69,74 +72,24 @@ cast:
     - 5.7
 shots:
 - start: n1
-  camera: custom
-  camera_position:
-  - - -5.35
-    - 5.45
-    - 0.5
-  - - -5.4
-    - 5.85
-    - 0.52
-  target:
-  - - -4.85
-    - 1.0
-    - 1.75
-  - - -4.9
-    - 1.0
-    - 1.65
-  lens: 22
-  fstop: 4.0
+  camera: establishing
+  subject: sam
+  move: push
   foreground:
     asset: potted_plant_02
     side: right
 - start: n1:free
-  camera: custom
-  camera_position:
-  - - -4.3
-    - 6.95
-    - 0.7
-  - - -4.45
-    - 6.9
-    - 0.74
-  target:
-  - -6.4
-  - 6.4
-  - 0.98
-  lens: 32
-  fstop: 2.4
+  camera: insert
+  subject: sign
 - start: n2
-  camera: custom
-  camera_position:
-  - - -3.45
-    - 5.55
-    - 0.7
-  - - -3.7
-    - 5.6
-    - 0.78
-  target:
-  - - -5.25
-    - 5.95
-    - 1.0
-  - - -5.25
-    - 5.95
-    - 1.02
-  lens: 24
-  fstop: 2.8
+  camera: medium
+  subject: sam
+  toward: sign
 - start: n4
-  camera: custom
-  camera_position:
-  - - -5.0
-    - 9.4
-    - 0.6
-  - - -5.12
-    - 9.38
-    - 0.62
-  target:
-  - -5.75
-  - 6.75
-  - 1.32
-  lens: 20
-  fstop: 3.2
+  camera: full
+  subject: priya
+  toward: sam
+  move: push
 actions:
 - who: priya
   do: hide
@@ -167,7 +120,7 @@ actions:
 - who: sam
   do: point
   from: n3:tomorrow
-  direction: left
+  until: n4
 - who: priya
   do: show
   from: n4

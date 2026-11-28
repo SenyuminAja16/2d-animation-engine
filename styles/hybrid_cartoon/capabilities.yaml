@@ -4,6 +4,9 @@
 # Keep in sync with code: tests/test_studio.py checks every supported action/camera/object/prop/location here
 # exists in the engine tables.
 
+# character proportions: slim (default, Slim Hybrid) | slender (optional) | chibi (legacy) -- style.yaml;
+# camera composition bands: balanced (default) | true (legacy) -- style.yaml camera_composition.
+
 actions:
   idle:      {engine: diam, status: supported, kind: expression}
   smile:     {engine: senyum, status: supported, kind: expression}

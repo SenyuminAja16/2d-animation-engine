@@ -47,3 +47,7 @@ Tools: `camera.suggest`, `camera.compose`, `camera.set_lens`, `camera.set_focus`
 - Check each camera with angles: a prop between camera and subject hides the subject (it happened twice); a walker
   needs `until:` or he walks for the whole episode; a character facing away from the lens shows the back sprite.
 - Use `foreground:` for a near-lens plant/hydrant and keep the sun behind or beside the camera for faces.
+- Prefer presets over `camera: custom`: with `camera_composition: balanced` (Style 01 default) the solver keeps the
+  establishing subject at 20-36 % of frame height, medium/two-shots at 50-70 %, MCU head+chest at 65-85 %, three-quarter
+  angles and eye level. `toward: <prop>` makes a two-shot with the object (slightly oblique, the prop stays in frame).
+  Hidden characters never drive framing. Legacy bands: `camera_composition: true`.

@@ -34,7 +34,8 @@ KEYS = {
     "look": {"skin": "kulit", "hair": "rambut", "hat": "topi", "shirt": "baju", "top_color": "baju", "pants": "celana",
              "vest": "rompi", "jacket": "jaket", "apron": "celemek", "dress": "dress", "shoes": "sepatu",
              "towel": "handuk", "bag": "tas", "mustache": "kumis", "beard": "janggut", "glasses": "kacamata",
-             "hand_pose": "tangan", "tool": "alat", "age": "umur", "top": "atasan", "tie": "dasi", "hijab": "hijab"},
+             "hand_pose": "tangan", "tool": "alat", "age": "umur", "top": "atasan", "tie": "dasi", "hijab": "hijab",
+             "proportions": "proporsi"},
     "shot": {"start": "mulai", "camera": "kamera", "subject": "subjek", "toward": "ke_arah", "move": "gerak",
              "lens": "lensa", "fstop": "fstop", "distance": "jarak", "height": "tinggi", "angle": "sudut",
              "hold": "tahan", "shoulder": "bahu", "offset": "geser", "from_behind": "dari_belakang",
@@ -253,7 +254,14 @@ class Compiler:
         story["narasi"] = [self.line(l, voices, nar, i) for i, l in enumerate(prod.get("narration") or [])]
         if "setting" in prod:
             story["latar"] = self.setting(prod["setting"])
-        story["tokoh"] = self.cast(prod.get("cast"), presets)
+        cast = prod.get("cast") or {}
+        # character proportions: cast look > production `character_proportions` > style default (Style 01: slim);
+        # 'chibi' = the legacy v1.1 look
+        prop = prod.get("character_proportions") or (self.style.manifest.get("character_proportions") if self.style else None)
+        if prop:
+            cast = {n: {**(c or {}), "look": {"proportions": prop, **((c or {}).get("look") or {})}}
+                    for n, c in cast.items()}
+        story["tokoh"] = self.cast(cast, presets)
         story["shot"] = [self.shot(s, i) for i, s in enumerate(prod.get("shots") or [])]
         story["aksi"] = [self.action(a, i) for i, a in enumerate(prod.get("actions") or [])]
         if "music" in prod:
@@ -278,9 +286,11 @@ class Compiler:
         for k_en, k_id in (("camera_solver", "solver_kamera"), ("camera_composition", "komposisi_kamera")):
             if k_en in prod:
                 story[k_id] = prod[k_en]
+            elif self.style and k_en in self.style.manifest:     # style default (Style 01: composition 'balanced')
+                story[k_id] = self.style.manifest[k_en]
         known_top = set(KEYS["top"]) | {"schema", "narrator", "voices", "style", "content_type", "language",
                                         "logline", "notes", "brief", "sources", "target_duration_s",
-                                        "creative_profile", "audience", "hook", "beats"}
+                                        "creative_profile", "audience", "hook", "beats", "character_proportions"}
         self.unknown += [f"(top).{k}" for k in prod if k not in known_top]
         return story
 

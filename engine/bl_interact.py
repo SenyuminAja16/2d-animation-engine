@@ -362,8 +362,11 @@ class Director:
                         # Phase 4.1: pada tampak 3/4 tokoh berbelok ke arah yang dihadapi; lengan yang menjangkau ke
                         # depan (ke penerima) = lengan sprite sisi +1. Benda di tangan lain -> PINDAH TANGAN dulu
                         # (10 frame), dicatat sebagai fase. Jangkauan sebenarnya diperiksa lagi saat bake (diagnosa).
+                        # 2026-11-28: also in FRONT view when the object is in the hand away from the receiver (the
+                        # far arm cannot reach across the body; measured: near hand 0 px residual, far hand 8-38 px)
                         vw, mr = self._view_at(r, f0 + 14)
-                        if vw == "q" and hs * mr == -1 and (r.c["name"], b) in holding:
+                        far = (vw == "q" and hs * mr == -1) or (vw == "front" and hs_new != hs)
+                        if far and (r.c["name"], b) in holding:
                             self._switch_hand(p, r, hs, -hs, f0)
                             hs = a["side"] = -hs
                             a["_pindah"] = True

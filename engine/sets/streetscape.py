@@ -330,7 +330,7 @@ def frontage(kind, env, rnd, sx, fx, zw, y0, y1, name, avoid, feature=None):
                 flower_box((x, yy, zw), 90, rnd, length=0.7)
         sy = feature.get("sign_at", [None, y0 + 0.5])[1]
         sxw = feature.get("sign_at", [sx * (fx - 2.35), None])[0]
-        if feature.get("sign") or rnd.random() < 0.7:
+        if feature.get("sign") or ("sign" not in feature and rnd.random() < 0.7):   # sign: false = placed as a prop
             if feature.get("sign") or clear(sxw, sy):
                 chalkboard((sxw, sy, zw), feature.get("sign_rot", 0 if sx < 0 else 180),
                            feature.get("sign") or rnd.choice([["TODAY", "FLAT WHITE", "$3"], ["FRESH", "CROISSANTS"],

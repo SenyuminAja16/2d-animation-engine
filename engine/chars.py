@@ -915,6 +915,7 @@ def normalize(spec):
                     (style_color(g("rambut"), "cepak", "hitam")[1] if g("janggut") else None)),
         # tokoh tua (kerutan halus): umur: tua, atau otomatis bila rambut abu/putih
         "tua": g("umur") == "tua" or (g("umur") is None and _is_grey(style_color(g("rambut"), "cepak", "hitam")[1])),
+        "proporsi": g("proporsi") if g("proporsi") in ("slim", "slender") else None,   # rig2d.PROFILES; chibi = classic
     }
 
 
@@ -985,7 +986,12 @@ def run(story, only=None, log=print):
     cache_f = out / "cache.json"
     cache = json.loads(cache_f.read_text()) if cache_f.exists() else {}
     for name, cdef in story.data.get("tokoh", {}).items():
-        key = digest([VERSION, cdef])
+        prop = (cdef.get("rupa") or {}).get("proporsi")
+        if prop:                                   # proportion profile values are part of the drawing (classic: key unchanged)
+            from .rig2d import PROFILES
+            key = digest([VERSION, cdef, PROFILES.get(prop)])
+        else:
+            key = digest([VERSION, cdef])
         rig = uses_rig(cdef)
         done = (out / name / "rig.json").exists() if rig else all((out / f"{name}_{v}.png").exists() for v in variant_names(cdef))
         if cache.get(name) == key and done:

@@ -17,6 +17,15 @@ environments: engine/sets/*.py (procedural kits, see capabilities.locations)
 lighting_profiles: lighting/presets.yaml
 camera_preferences: cameras/coverage.yaml
 character_presets: characters/presets.yaml
+# character proportions (engine/rig2d.PROFILES). slim = default since 2026-11-28 (Slim Hybrid reference: head 80 %,
+# torso 86 % wide, legs ~1.45x, hands just below the hem); slender = optional stronger variant (head 64 %, hands at
+# the upper thigh); chibi = legacy v1.1 look (big head, short legs). Override per production
+# (`character_proportions: chibi`) or per cast member (`look: {proportions: slender}`).
+character_proportions: slim
+character_proportion_options: [slim, slender, chibi]
+# camera composition bands (engine/bl_camsolve): balanced = characters, story objects and environment share the frame
+# (establishing 20-36 % of frame height, two-shot 50-70 %), three-quarter preset angles. true = legacy bands.
+camera_composition: balanced
 qc_profile: qc/profile.yaml
 art_direction: ART_DIRECTION.md
 shared_assets: assets/catalog/assets.yaml (entries with styles containing hybrid_cartoon or '*')

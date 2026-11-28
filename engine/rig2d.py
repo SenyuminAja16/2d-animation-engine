@@ -19,6 +19,9 @@ rig.json menjelaskan pivot, sudut pose lengan, dan cara menerjemahkan nama varia
 (talk, smile, point, wave, walkA, back, ...) ke kombinasi lapisan, sehingga plan.json tidak berubah."""
 import json
 import math
+from contextlib import contextmanager
+
+from PIL import ImageDraw
 
 from . import chars as C
 from .chars import EXPR, HX, Canvas
@@ -63,7 +66,7 @@ def _segment(c, a, b, w, fill, cap_a="round", cap_b="round", side=1):
     cap: round = garis tepi melingkar penuh | outer = garis tepi hanya di setengah sisi luar (bahu menempel badan)
     | none = garis tepi berhenti datar di pusat sendi (ruas yang menumpuk di atas ruas lain).
     Isi ujung selalu bulat, jadi sendi tetap mulus ketika ditekuk."""
-    S, OL, INK = C.S, C.OL, C.INK
+    S, OL, INK = C.S, C.OL * ((PROF or {}).get("ol", 1.0)), C.INK
     d = c.d
     pa, pb = (a[0] * S, a[1] * S), (b[0] * S, b[1] * S)
     ro = (w / 2 + OL) * S
@@ -83,8 +86,8 @@ def _segment(c, a, b, w, fill, cap_a="round", cap_b="round", side=1):
 def _upper_arm(c, side, sleeve):
     sx, sy = SHOULDER[side]
     ex, ey = sx + side * ELBOW[0], sy + ELBOW[1]
-    _segment(c, (sx, sy), (ex, ey), 46, sleeve, cap_a="outer", cap_b="round", side=side)
-    C.taper(c, [(sx + side * 4, sy + 92), (ex + side * 16, ey + 2)], 5, 2, C.darker(sleeve, 0.72))     # lipatan siku
+    _segment(c, (sx, sy), (ex, ey), 46 * ARM_W, sleeve, cap_a="outer", cap_b="round", side=side)
+    C.taper(c, [(sx + side * 4, sy + ELBOW[1] - 24), (ex + side * 16, ey + 2)], 5, 2, C.darker(sleeve, 0.72))     # lipatan siku
     C.taper(c, [(sx - side * 10, sy + 30), (sx - side * 14, sy + 80)], 4, 1, C.darker(sleeve, 0.8))   # lipatan lengan dalam
 
 
@@ -94,8 +97,8 @@ def _fore_arm(c, side, sleeve, skin, hand_kind="open"):
     sx, sy = SHOULDER[side]
     ex, ey = sx + side * ELBOW[0], sy + ELBOW[1]
     hx, hy = sx + side * HAND[0], sy + HAND[1]
-    _segment(c, (ex, ey), (hx, hy - 8), 42, sleeve, cap_a="none", cap_b="round", side=side)
-    c.line([(hx - 23, hy - 34), (hx + 23, hy - 34)], 9, C.darker(sleeve, 0.7))                # manset
+    _segment(c, (ex, ey), (hx, hy - 8), 42 * ARM_W, sleeve, cap_a="none", cap_b="round", side=side)
+    c.line([(hx - 23 * ARM_W, hy - 34), (hx + 23 * ARM_W, hy - 34)], 9, C.darker(sleeve, 0.7))                # manset
     if hand_kind == "point":
         c.limb([(hx, hy), (hx + side * 4, hy + 72)], 18, skin)
     C.hand(c, hx, hy, side, skin, grip=hand_kind == "grip")
@@ -106,8 +109,8 @@ def _fore_arm_bare(c, side, sleeve):
     sx, sy = SHOULDER[side]
     ex, ey = sx + side * ELBOW[0], sy + ELBOW[1]
     wx, wy = sx + side * WRIST[0], sy + WRIST[1]
-    _segment(c, (ex, ey), (wx, wy - 6), 42, sleeve, cap_a="none", cap_b="round", side=side)
-    c.line([(wx - 23, wy - 6), (wx + 23, wy - 6)], 9, C.darker(sleeve, 0.7))                # manset
+    _segment(c, (ex, ey), (wx, wy - 6), 42 * ARM_W, sleeve, cap_a="none", cap_b="round", side=side)
+    c.line([(wx - 23 * ARM_W, wy - 6), (wx + 23 * ARM_W, wy - 6)], 9, C.darker(sleeve, 0.7))                # manset
 
 
 def _finger_gaps(c, xs, y0, y1, sh):
@@ -157,7 +160,7 @@ def grip_hand(c, side, skin, style, layer):
 def _arm(c, side, sleeve, skin, finger=False):
     sx, sy = SHOULDER[side]
     hx, hy = sx + side * HAND[0], sy + HAND[1]
-    c.limb([(sx, sy), (sx + side * 18, sy + 120), (hx, hy - 5)], 44, sleeve)
+    c.limb([(sx, sy), (sx + side * 18, sy + ELBOW[1] + 4), (hx, hy - 5)], 44 * ARM_W, sleeve)
     c.line([(sx + side * 4, sy + 110), (sx + side * 30, sy + 126)], 5, C.darker(sleeve, 0.75))   # lipatan siku
     c.line([(hx - 24, hy - 34), (hx + 24, hy - 34)], 9, C.darker(sleeve, 0.7))                  # manset
     if finger:
@@ -168,6 +171,9 @@ def _arm(c, side, sleeve, skin, finger=False):
 def _legs(c, kind, pants, shoes):
     """kaki_<kind>. Duduk (dingklik pendek): kaki_sit = betis + sepatu (di belakang badan),
     lutut_sit = paha memendek + lutut (di depan badan, mengarah ke kamera), lutut_sit_q = kaki tampak 3/4."""
+    if PROF:
+        _legs_slim(c, kind, pants, shoes)
+        return
     if kind not in ("sit", "lutut_sit", "lutut_sit_q"):
         C.legs(c, kind, pants, shoes)
         return
@@ -282,10 +288,13 @@ def draw_layers(sp):
         for r in (70, 115, 160):
             c.arc(560, 620, r + 18 * k, r + 18 * k, -35, 35, 12, (255, 235, 90, 255))
         L[f"fx_peluit_{k}"] = c
-    L["belakang"] = C.draw_human(sp, {"view": "back"})
-    L["belakang_sit"] = C.draw_human(sp, {"view": "back", "legs": "sitback", "floor": SIT_FLOOR})
+    back = _back_slim if PROF else (lambda sp_, lg: C.draw_human(sp_, {"view": "back", "legs": lg, "floor": SIT_FLOOR}))
+    L["belakang"] = back(sp, "stand")
+    L["belakang_sit"] = back(sp, "sitback")
     for l in "ABCD":
-        L[f"belakang_walk{l}"] = C.draw_human(sp, {"view": "back", "legs": "walk" + l})
+        L[f"belakang_walk{l}"] = back(sp, "walk" + l)
+    if PROF:
+        _reshape(L)
     return L
 
 
@@ -333,16 +342,16 @@ def ik(side, target, shoulder=None):
 def pose_table(sp):
     """pose lengan: [sudut_bahu, tekuk_siku]"""
     yo = 30 if sp["hijab"] else 0
-    mouth = (500, 600 + yo)
+    bd, hd = body_pt, head_pt                                   # identity unless a proportion profile is active
     T = {}
     for side in (-1, 1):
         T[side] = {"down": [out(side, 3), 0], "point": [out(side, 95), 0], "angkat": [out(side, 70), 0],
-                   "hip": ik(side, (500 + side * 120, 975)), "wave": ik(side, (500 + side * 250, 470)),
-                   "up": ik(side, (500 + side * 10, 615 + yo)), "mulut": ik(side, (500 + side * 10, 625 + yo)),
-                   "pegang": ik(side, (500 + side * 55, 905)), "dada": ik(side, (500 + side * 20, 830)),
-                   "masak": ik(side, (500 + side * 170, 800)),
+                   "hip": ik(side, bd(500 + side * 120, 975)), "wave": ik(side, hd(500 + side * 250, 470)),
+                   "up": ik(side, hd(500 + side * 10, 615 + yo)), "mulut": ik(side, hd(500 + side * 10, 625 + yo)),
+                   "pegang": ik(side, bd(500 + side * 55, 905)), "dada": ik(side, bd(500 + side * 20, 830)),
+                   "masak": ik(side, bd(500 + side * 170, 800)),
                    # gestur dialog (Phase 4C)
-                   "terbuka": ik(side, (500 + side * 175, 900)), "angkat_kecil": ik(side, (500 + side * 120, 815))}
+                   "terbuka": ik(side, bd(500 + side * 175, 900)), "angkat_kecil": ik(side, bd(500 + side * 120, 815))}
     return {str(k): v for k, v in T.items()}
 
 
@@ -385,6 +394,11 @@ def _silhouette(im, px):
 
 def write(sp, out_dir):
     """Tiap lapisan disimpan resolusi tinggi (RES x kanvas) dan dipotong sesuai isinya; 'crops' = kotak (kanvas px)."""
+    with proportions(sp.get("proporsi")):
+        _write(sp, out_dir)
+
+
+def _write(sp, out_dir):
     out_dir.mkdir(parents=True, exist_ok=True)
     for old in out_dir.glob("*.png"):
         old.unlink()
@@ -392,7 +406,7 @@ def write(sp, out_dir):
     crops = {}
     for n, c in layers.items():
         big = c.im if RES == C.S else c.im.resize((C.W * RES, C.H * RES), C.Image.LANCZOS)
-        sil = SIL.get(n) or next((v for k, v in SIL.items() if n.startswith(k + "_")), 0)
+        sil = (SIL.get(n) or next((v for k, v in SIL.items() if n.startswith(k + "_")), 0)) * (PROF or {}).get("sil", 1.0)
         if sil:
             big = _silhouette(big, sil)
         bb = big.getchannel("A").getbbox() or (0, 0, 2, 2)
@@ -405,6 +419,182 @@ def write(sp, out_dir):
     meta = {"canvas": [C.W, C.H], "res": RES, "crops": crops, "elbow": ELBOW, "arm2": True, "turn_px": TURN_PX,
             "shoulder_q": {str(k): v for k, v in SHOULDER_Q.items()}, "shoulder_s": {str(k): v for k, v in SHOULDER_S.items()}, "shoulder": {str(k): v for k, v in SHOULDER.items()}, "neck": NECK, "hand": HAND,
             "wrist": WRIST, "grip_hand": {k: list(v) for k, v in GRIP_HAND.items()},
-            "look_px": LOOK_PX, "profile_px": C.PROFILE_EYE_X, "profile_mouth_px": C.PROFILE_MOUTH_X, "mouth": [MOUTH[0], MOUTH[1] + (30 if sp["hijab"] else 0)],
-            "eye": [EYE[0], EYE[1] + (30 if sp["hijab"] else 0)], "sit_drop": SIT_DROP, "seat_y": SEAT_Y, "foot_y": FOOT_Y, "poses": pose_table(sp), "variants": decode_variants(sp), "layers": sorted(layers)}
+            "look_px": LOOK_PX, "profile_px": _hk(C.PROFILE_EYE_X), "profile_mouth_px": _hk(C.PROFILE_MOUTH_X),
+            "mouth": list(head_pt(MOUTH[0], MOUTH[1] + (30 if sp["hijab"] else 0))),
+            "eye": list(head_pt(EYE[0], EYE[1] + (30 if sp["hijab"] else 0))), "sit_drop": SIT_DROP,
+            "proportions": (sp.get("proporsi") or "classic") if PROF else "classic",
+            "head": [*head_pt(C.HX, C.HY), C.HR * (PROF["head"] if PROF else 1.0)],
+            "shoulder_y": round(body_pt(500, 760)[1]), "seat_y": SEAT_Y, "foot_y": FOOT_Y, "poses": pose_table(sp), "variants": decode_variants(sp), "layers": sorted(layers)}
     (out_dir / "rig.json").write_text(json.dumps(meta, indent=1))
+
+
+# ------------------------------------------------------------------ proportion profiles (visual transformation)
+# 'slim' (Style 01 default since 2026-11-28, matches the Slim Hybrid reference; 'chibi' = the legacy look): the same
+# drawings (head, face, clothes, hands, shoes) re-proportioned -- head 80 % about the neck, torso 86 % wide and 10 %
+# longer, hips 130 canvas px higher (legs ~1.45x, thinner), arms ~1.45x (hands just below the hem), limb outlines 86 %.
+# Height fractions head:torso:legs 0.41 : 0.27 : 0.31 (chibi 0.52 : 0.25 : 0.22; reference drawing 0.45 : 0.26 : 0.27).
+# 'slender' (optional): a stronger young-adult variant -- head 64 %, torso 25 % longer, hands at the upper thigh
+# (0.33 : 0.31 : 0.35).
+# Foot line, hand size and face drawing are unchanged, so identity, ground contact and grip styles are preserved; every
+# joint/anchor in rig.json (shoulders, elbow, wrist, hand, neck, eye, mouth, seat line, pose IK) is moved with it.
+PROFILES = {"slim": {"head": 0.8, "body_w": 0.86, "torso": 1.1, "lift": 130, "arm": 1.55, "arm_w": 0.84, "leg_w": 0.86,
+                     "leg_t": 0.85, "ol": 0.86, "sil": 0.75},
+            "slender": {"head": 0.64, "body_w": 0.84, "torso": 1.25, "lift": 185, "arm": 2.45, "arm_w": 0.82,
+                        "leg_w": 0.86, "leg_t": 0.85, "ol": 0.86, "sil": 0.75}}
+HIP_Y = 1050                         # classic hip line (torso bottom): the torso is lengthened upward from here
+PROF = None
+ARM_W = 1.0
+_CLASSIC = {"SHOULDER": SHOULDER, "SHOULDER_Q": SHOULDER_Q, "SHOULDER_S": SHOULDER_S, "NECK": NECK, "ELBOW": ELBOW,
+            "WRIST": WRIST, "HAND": HAND, "SEAT_Y": SEAT_Y, "TURN_PX": TURN_PX, "LOOK_PX": LOOK_PX}
+_ARM_BREAK = 185                     # px below the shoulder: above = sleeve (stretched), below = cuff + hand (moved)
+
+
+def body_pt(x, y):
+    """classic canvas point on the torso -> active profile"""
+    if not PROF:
+        return (x, y)
+    return (500 + (x - 500) * PROF["body_w"], HIP_Y - PROF["lift"] + (y - HIP_Y) * PROF["torso"])
+
+
+def head_pt(x, y):
+    """classic canvas point on the head/face -> active profile (scaled about the classic neck, then lifted)"""
+    if not PROF:
+        return (x, y)
+    k = PROF["head"]
+    return (500 + (x - 500) * k, body_pt(500, 720)[1] + (y - 720) * k)
+
+
+def _hk(v):
+    return v if not PROF else round(v * PROF["head"])
+
+
+@contextmanager
+def proportions(name):
+    """activate a proportion profile for drawing + rig metadata (None / 'classic' = unchanged)"""
+    global PROF, ARM_W, SHOULDER, SHOULDER_Q, SHOULDER_S, NECK, ELBOW, WRIST, HAND, SEAT_Y, TURN_PX, LOOK_PX
+    prof = PROFILES.get(name) if name else None
+    try:
+        if prof:
+            PROF, ARM_W = prof, prof["arm_w"]
+            SHOULDER = {k: tuple(round(v) for v in body_pt(*p)) for k, p in _CLASSIC["SHOULDER"].items()}
+            SHOULDER_Q = {k: tuple(round(v) for v in body_pt(*p)) for k, p in _CLASSIC["SHOULDER_Q"].items()}
+            SHOULDER_S = {k: tuple(round(v) for v in body_pt(*p)) for k, p in _CLASSIC["SHOULDER_S"].items()}
+            NECK = tuple(round(v) for v in body_pt(*_CLASSIC["NECK"]))
+            a = prof["arm"]
+            stretch = lambda y: round(y * a if y <= _ARM_BREAK else _ARM_BREAK * a + (y - _ARM_BREAK))  # noqa: E731
+            ELBOW = (round(_CLASSIC["ELBOW"][0] * ARM_W), stretch(_CLASSIC["ELBOW"][1]))
+            WRIST = (_CLASSIC["WRIST"][0], stretch(_CLASSIC["WRIST"][1]))
+            HAND = (_CLASSIC["HAND"][0], stretch(_CLASSIC["HAND"][1]))
+            SEAT_Y = _CLASSIC["SEAT_Y"] - prof["lift"]
+            TURN_PX, LOOK_PX = round(_CLASSIC["TURN_PX"] * prof["head"]), round(_CLASSIC["LOOK_PX"] * prof["head"])
+        yield prof
+    finally:
+        PROF, ARM_W = None, 1.0
+        SHOULDER, SHOULDER_Q, SHOULDER_S = _CLASSIC["SHOULDER"], _CLASSIC["SHOULDER_Q"], _CLASSIC["SHOULDER_S"]
+        NECK, ELBOW, WRIST, HAND = _CLASSIC["NECK"], _CLASSIC["ELBOW"], _CLASSIC["WRIST"], _CLASSIC["HAND"]
+        SEAT_Y, TURN_PX, LOOK_PX = _CLASSIC["SEAT_Y"], _CLASSIC["TURN_PX"], _CLASSIC["LOOK_PX"]
+
+
+def _xf(c, kind):
+    """reshape a drawn layer in place: 'head' = uniform scale about the neck + lift, 'body' = narrower + lift"""
+    S = C.S
+    if kind == "head":
+        k, nx, ny, ty = PROF["head"], 500 * S, 720 * S, body_pt(500, 720)[1] * S
+        co = (1 / k, 0, nx - nx / k, 0, 1 / k, ny - ty / k)
+    else:
+        k, cx, kt = PROF["body_w"], 500 * S, PROF["torso"]
+        hy, hy2 = HIP_Y * S, (HIP_Y - PROF["lift"]) * S
+        co = (1 / k, 0, cx - cx / k, 0, 1 / kt, hy - hy2 / kt)
+    c.im = c.im.convert("RGBa").transform(c.im.size, C.Image.AFFINE, co, resample=C.Image.BICUBIC).convert("RGBA")
+    c.d = ImageDraw.Draw(c.im)
+
+
+def _reshape(L):
+    for n, c in L.items():
+        if n in ("badan", "badan_q", "badan_s"):
+            _xf(c, "body")
+        elif n.startswith(("kepala", "wajah", "mata_", "alis_", "mulut_", "fx_peluit")):
+            _xf(c, "head")
+
+
+def _legs_slim(c, kind, pants, shoes):
+    """legs drawn natively at the profile's hip height (shoes, floor line and walk cycle unchanged)"""
+    kw, lt, ow = PROF["leg_w"], PROF["leg_t"], C.OL * PROF["ol"]
+    Y = lambda y: body_pt(500, y)[1]                                                       # noqa: E731
+    col, ol = (pants if pants else C.INK), bool(pants)
+    X = lambda x: 500 + (x - 500) * kw                                                    # noqa: E731
+    G = SIT_FLOOR
+    if kind in C.LEGS:
+        (xs, lifts) = C.LEGS[kind]
+        for (x0, x1), up in zip(xs, lifts):
+            c.limb([(X(x0), Y(1040)), (X(x1), 1300 - up)], 32 * lt, col, outline=ol, ow=ow)
+            c.ellipse(X(x1) + (12 if x1 >= 500 else -12), 1312 - up, 42, 24, shoes, ow=8)
+    elif kind == "sit":                                                                   # calves: seat line -> floor
+        for s in (-1, 1):
+            c.limb([(X(500 + s * 98), Y(1060)), (X(500 + s * 102), G - 44)], 34 * lt, col, outline=ol, ow=ow)
+            c.ellipse(X(500 + s * 106), G - 24, 40, 25, shoes, ow=8)
+            c.arc(X(500 + s * 106), G - 30, 26, 12, 200, 340, 4, C.darker(shoes, 1.6))
+    elif kind == "lutut_sit":                                                             # thighs toward the camera
+        for s in (-1, 1):
+            knee = (X(500 + s * 96), Y(1040))
+            c.limb([(X(500 + s * 46), Y(1066)), knee], 58 * lt, col, outline=ol, ow=ow)
+            c.ellipse(knee[0], knee[1], 39 * lt, 35, col, outline=ol, ow=ow)
+            C.taper(c, [(knee[0] - s * 22, knee[1] + 14), (knee[0] + s * 8, knee[1] + 26)], 5, 2, C.darker(col, 0.7))
+    elif kind == "lutut_sit_q":                                                           # 3/4: longer thigh and calf
+        c.ellipse(452, Y(1058), 78 * kw, 40, col, outline=ol, ow=ow)
+        th = 148 * 1.4
+        for dx, dy, k in ((16, -12, 0.78), (0, 0, 1.0)):
+            cc = C.darker(col, k) if k < 1 else col
+            hip, knee = (500 + dx, Y(1058) + dy), (500 + th + dx, Y(1046) + dy)
+            ankle = (knee[0] + 6, G - 44 + dy)
+            c.limb([hip, knee], 50 * lt, cc, outline=ol, ow=ow)
+            c.limb([knee, ankle], 34 * lt, cc, outline=ol, ow=ow)
+            c.ellipse(knee[0], knee[1], 30, 29, cc, outline=ol, ow=ow)
+            c.ellipse(ankle[0] + 24, G - 24 + dy, 50, 24, shoes, ow=8)
+        C.taper(c, [(560, Y(1036)), (560 + th - 28, Y(1032))], 5, 2, C.darker(col, 0.7))
+    elif kind == "sitback":                                                               # back view, seated
+        c.rrect(X(362), Y(1024), X(638), Y(1098), 44, col)
+        for sx in (-1, 1):
+            c.ellipse(500 + sx * 112 * kw, G - 22, 30, 21, shoes, ow=8)
+
+
+def _back_slim(sp, legs_kind):
+    """back view composed per part (legs native, torso/head reshaped, arms native) in chars.draw_human's order"""
+    c = Canvas()
+    _legs_slim(c, legs_kind, None if sp["dress"] else sp["celana"], sp["sepatu"])
+    t = Canvas()
+    C.torso(t, sp, "back")
+    if sp["tas"]:
+        t.line([(380, 730), (620, 960)], 14, C.darker(sp["tas"], 0.7))
+        t.rrect(560, 930, 680, 1030, 18, sp["tas"])
+    _xf(t, "body")
+    c.im.alpha_composite(t.im)
+    sleeve = sp["jaket"] or sp["dress"] or sp["baju"]
+    for side in (-1, 1):
+        a = Canvas()
+        _arm(a, side, sleeve, sp["kulit"])
+        c.im.alpha_composite(a.im)
+    c.d = ImageDraw.Draw(c.im)
+    _shade_body(c)
+    h = Canvas()
+    C.hair_and_head(h, sp, "back")
+    h.shade(mask_fn=lambda d: d.ellipse(C.P(HX - C.HR, C.HY - C.HR, HX + C.HR, C.HY + C.HR), fill=255),
+            dx=75, dy=70, k=0.72, blur=18, light=0.15)
+    if sp["rambut"][0] == "sanggul" and not sp["hijab"]:
+        h.ellipse(HX, 225, 85, 70, sp["rambut"][1])
+    C.hat(h, sp)
+    _xf(h, "head")
+    c.im.alpha_composite(h.im)
+    c.d = ImageDraw.Draw(c.im)
+    return c
+
+
+def subject_heights(name):
+    """(head centre, torso mid) height as a fraction of the character's `tinggi` (canvas height) for a profile --
+    plan.py aims cameras at these. Classic values stay those plan.py always used."""
+    if name not in PROFILES:
+        return (0.645, 0.41)
+    with proportions(name):
+        hy = head_pt(C.HX, C.HY)[1]
+        my = body_pt(500, 762)[1]
+    return ((FOOT_Y - hy) / C.H, (FOOT_Y - my) / C.H)

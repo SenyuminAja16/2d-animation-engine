@@ -37,21 +37,37 @@ def _chars(plan):
         meta = json.loads(meta_p.read_text())
         u = c["height"] / meta["canvas"][1]
         sits = [(a["f0"], a.get("f1", 10 ** 9)) for a in c.get("rig_acts", []) if a["type"] == "sit"]
-        out.append({"name": c["name"], "loc": c["loc"], "u": u, "meta": meta, "sits": sits, "facing": c.get("facing") or []})
+        out.append({"name": c["name"], "loc": c["loc"], "u": u, "meta": meta, "sits": sits, "facing": c.get("facing") or [],
+                    "events": c.get("events") or []})
     return out
 
 
+def _visible(ch, f):
+    """hidden ('hide' action / outside 'tampil') -> state 'none': such a character must not drive the framing"""
+    st = [v for fe, v in ch.get("events", []) if fe <= f]
+    return not st or st[-1] != "none"
+
+
 def _pos(ch, f):
-    k = [l for l in ch["loc"] if l[0] <= f] or ch["loc"][:1]
-    _, x, y, z = k[-1]
-    return Vector((x, y, z))
+    """root position at frame f, LINEAR between loc keys exactly like bl_rig keys it (was: last key = a walking
+    character was framed where the walk started)"""
+    loc = sorted(ch["loc"], key=lambda l: l[0])
+    if f <= loc[0][0]:
+        return Vector(loc[0][1:4])
+    for (f0, *a), (f1, *b) in zip(loc, loc[1:]):
+        if f0 <= f <= f1:
+            t = (f - f0) / (f1 - f0) if f1 > f0 else 1.0
+            return Vector(a).lerp(Vector(b), t)
+    return Vector(loc[-1][1:4])
 
 
 def _head(ch, f):
     m, u = ch["meta"], ch["u"]
     drop = m["sit_drop"] if any(a <= f < b for a, b in ch["sits"]) else 0
     p = _pos(ch, f)
-    return Vector((p.x, p.y, p.z + (m["foot_y"] - HY - drop) * u)), HR * u, p, (m["foot_y"] - 760 - drop) * u
+    hy, hr = (m["head"][1], m["head"][2] * HR / 290.0) if m.get("head") else (HY, HR)   # 325/290: hair/helmet margin
+    sh = m.get("shoulder_y", 760)
+    return Vector((p.x, p.y, p.z + (m["foot_y"] - hy - drop) * u)), hr * u, p, (m["foot_y"] - sh - drop) * u
 
 
 def _ray_sphere(o, d, c, r, tmax):
@@ -269,6 +285,17 @@ FRAME_SPEC = {
     "mcu":          {"bawah": "dada", "mata_y": (0.22, 0.45)},
     "closeup":      {"bawah": "dada", "mata_y": (0.18, 0.42)},
 }
+# 'balanced' (Style 01 default with slim characters, 2026-11-28): the environment and the story object share the frame
+# -- establishing/wide 20-36 % of frame height, two-shot/medium 50-70 %, full 45-68 %; eyes on the upper third
+FRAME_SPEC_BALANCED = {
+    "establishing": {"bawah": "kaki", "tinggi": (0.20, 0.36), "pusat_y": (-0.30, 0.0), "kelompok": True},
+    "ending":       {"bawah": "kaki", "tinggi": (0.22, 0.42), "pusat_y": (-0.28, 0.02), "kelompok": True},
+    "wide":         {"bawah": "kaki", "tinggi": (0.20, 0.38), "pusat_y": (-0.30, 0.0), "kelompok": True},
+    "full":         {"bawah": "kaki", "tinggi": (0.45, 0.68), "kepala_y": (0.45, 0.80)},
+    "medium":       {"bawah": "pinggang", "tinggi": (0.50, 0.70), "kepala_y": (0.50, 0.80)},
+    "mcu":          {"bawah": "dada", "tinggi": (0.65, 0.85), "mata_y": (0.25, 0.45)},     # head + chest fill the frame
+    "closeup":      {"bawah": "dada", "tinggi": (0.75, 0.92), "mata_y": (0.20, 0.42)},
+}
 LENS_RANGE = (20.0, 85.0)
 ZOOM_MAX = 1.7                                   # koreksi lensa maksimum (x) agar perspektif shot tetap dikenali
 X_SAFE = 0.86                                    # tepi kepala kelompok harus di dalam |x| <= X_SAFE (NDC)
@@ -297,12 +324,13 @@ def frame_shots(plan, cam, sc, solved_report=None):
     aspect = sc.render.resolution_x / sc.render.resolution_y
     keys = plan["camera"]
     rep = []
+    table = FRAME_SPEC_BALANCED if plan.get("komposisi_kamera") == "balanced" else FRAME_SPEC
     for s in plan.get("shots", []):
         typ = s.get("kamera")
         ov = s.get("komposisi")
-        if ov is False or typ not in FRAME_SPEC:
+        if ov is False or typ not in table:
             continue
-        spec = dict(FRAME_SPEC[typ], **({k: tuple(v) for k, v in ov.items()} if isinstance(ov, dict) else {}))
+        spec = dict(table[typ], **({k: tuple(v) for k, v in ov.items()} if isinstance(ov, dict) else {}))
         subj = byname.get(s.get("subjek"))
         grp = [c for c in chars] if (spec.get("kelompok") or subj is None) else \
             [subj] + ([byname[s["ke_arah"]]] if s.get("ke_arah") in byname else [])
@@ -318,7 +346,12 @@ def frame_shots(plan, cam, sc, solved_report=None):
                 sp_k["tinggi"] = (0.20, spec["tinggi"][1])
             spec_k = sp_k
             P, T = Vector(pos), Vector(tgt)
-            pts = _group_pts(grp, f, spec_k["bawah"])
+            pts = _group_pts([c for c in grp if _visible(c, f)] or grp, f, spec_k["bawah"])
+            if s.get("ke_arah_titik"):                           # the object the shot is about stays in frame
+                ox, oy, oz = s["ke_arah_titik"]
+                lo = {"kaki": 0.0, "pinggang": oz * 0.45, "dada": oz * 0.7}[spec_k["bawah"]]
+                pts.append({"top": Vector((ox, oy, oz + 0.1)), "eye": Vector((ox, oy, oz)),
+                            "low": Vector((ox, oy, lo)), "c": Vector((ox, oy, oz))})
 
             def measure(lens_, T_):
                 cam.data.lens = lens_

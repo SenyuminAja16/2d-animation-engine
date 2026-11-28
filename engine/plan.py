@@ -94,8 +94,15 @@ class Char:
         # arah badan (dunia): [(frame, target)]; target = nama tokoh/properti, [x, y], sudut (derajat), atau 'kamera'
         self.facing = [(1, cdef["hadap"])] if "hadap" in cdef else []
 
+        self.frame_k = 1.0
         hh, mh = (0.33, 0.2) if self.cat else ((0.645, 0.41) if self.rig else (0.69, 0.45))   # rig: kaki menapak tanah
+        prof = (cdef.get("rupa") or {}).get("proporsi")
+        if self.rig and not self.cat and prof in ("slim", "slender"):     # rig2d.PROFILES: the head sits higher
+            from .rig2d import subject_heights, PROFILES
+            hh, mh = subject_heights(prof)
+            self.frame_k = PROFILES[prof]["head"]             # face shots: smaller head -> camera proportionally closer
         self.subject = Subject(name, self.pos, self.height * hh, self.height * mh)
+        self.subject.frame_k = self.frame_k
 
     def pos(self, f):
         cur = self.base
@@ -118,8 +125,9 @@ def vibrate(f0, f1, a, b, step):
 
 
 def build_plan(story, mode="full", seed=7):
-    global LOC
+    global LOC, COMPOSITION
     d = story.data
+    COMPOSITION = d.get("komposisi_kamera", True)
     tl = story.timeline
     latar = d.get("latar", {})
     try:
@@ -321,6 +329,7 @@ def build_plan(story, mode="full", seed=7):
         side = -1 if x > 0 else 1                                  # muka gerobak menghadap jalan
         off = side * 0.4 if p["jenis"] == "gerobak" else 0.0
         subjects[name] = Subject(name, lambda f, x=x + off, y=y: (x, y), hz, hz * 0.6, PROP_SIZE.get(p["jenis"], 1.0))
+        subjects[name].prop = True
         if p["jenis"] == "gerobak_makan":                          # titik wajan untuk shot detail
             rz = math.radians(p.get("arah", 0)) + (0 if side == -1 else math.pi)
             lx, ly = float(p.get("kompor_x", 0.12)), -0.5               # sama dengan kit.gerobak_makan (kompor di sisi penjual)
@@ -378,6 +387,9 @@ def build_plan(story, mode="full", seed=7):
             cam_shakes.append((f0, f1))
         shot_list.append({"n": k + 1, "f0": f0, "f1": f1, "kamera": typ, "subjek": s.get("subjek"), "mulai": s.get("mulai"),
                           "ke_arah": s.get("ke_arah"), **({"warna": s["warna"]} if s.get("warna") else {}),
+                          # an object the shot is about (toward: <prop>) is framed with the subject by bl_camsolve
+                          **({"ke_arah_titik": [*subjects[s["ke_arah"]].xy(f0), subjects[s["ke_arah"]].head_h]}
+                             if getattr(subjects.get(s.get("ke_arah")), "prop", False) else {}),
                           **({"komposisi": s["komposisi"]} if s.get("komposisi") is not None else {}),
                           **({"latar_depan": s["latar_depan"]} if s.get("latar_depan") else {})})
 
@@ -472,7 +484,9 @@ def build_plan(story, mode="full", seed=7):
     return {"fps": FPS, "end": END, "total": tl["total"], "mode": mode, "seed": seed,
             "latar": latar, "characters": out_chars, "camera": cam_keys, "zoom": zoom_keys,
             "cam_shakes": cam_shakes, "shots": shot_list, "dialogue": dialogue, "jadwal": sched_notes,
-            "chars_dir": str(story.build / "chars"), "warnings": sorted(set(warnings))}
+            "chars_dir": str(story.build / "chars"), "warnings": sorted(set(warnings)),
+            # production flags read by blender_build (they were never propagated before 2026-11-28)
+            **{k: story.data[k] for k in ("solver_kamera", "komposisi_kamera") if k in story.data}}
 
 
 def blocks(p, t, pole, r=0.3):
@@ -504,9 +518,11 @@ def clamp_cam(p):
     return (max(-b, min(b, p[0])), max(LOC["y_min"], p[1]), max(0.15, min(LOC["z_max"], p[2])))
 
 
-def facing_dir(subj, f, extra=0.0, base_off=24.0):
+def facing_dir(subj, f, extra=0.0, base_off=None):
     """arah subjek->kamera untuk tokoh yang menghadap sesuatu: di depan wajahnya, digeser base_off derajat ke sisi
     'penonton' (sisi tengah jalan / depan ruangan) sehingga semua shot tetap di satu sisi garis aksi (aturan 180 derajat)"""
+    if base_off is None:                                    # 'balanced' composition: a clearer three-quarter view
+        base_off = 34.0 if COMPOSITION == "balanced" else 24.0
     if subj is None or not getattr(subj, "facing", None):
         return None
     tgt = subj.facing_at(f)
@@ -537,7 +553,9 @@ def two_shot(typ, moves, a, b, f0, f1, s):
         ref = (mx, my - 5.0) if LOC["dalam"] else (0.0, my - 1.0)
         if nx * (ref[0] - mx) + ny * (ref[1] - my) < 0:
             nx, ny = -nx, -ny
-        ang = math.radians(float(s.get("sudut", 40)))              # serong: kedua tokoh bertumpuk kedalaman (9:16)
+        # serong: kedua tokoh bertumpuk kedalaman (9:16); with an object (sign, stall) only slightly oblique, so the
+        # object is not hidden behind the character
+        ang = math.radians(float(s.get("sudut", 12 if getattr(b, "prop", False) else 40)))
         nx, ny = nx * math.cos(ang) - ny * math.sin(ang), nx * math.sin(ang) + ny * math.cos(ang)
         dist = max(dist0, sep * 1.8)
         hz = (a.head(f)[2] + b.head(f)[2]) / 2
@@ -573,6 +591,16 @@ def camera_shot(typ, moves, subj, other, f0, f1, s):
         t0 = subj.head(f0) if subj else (0, 2, 1.2)
         return [[f0, clamp_cam((sx + 0.8, sy - 3.2, 1.35)), t0, 40, 2.8],
                 [f1, clamp_cam((0.0, sy - 9.5, 2.6)), (sx * 0.5, sy, 1.0), 24, 5.6]]
+    if typ == "establishing" and COMPOSITION == "balanced" and subj is not None:
+        # balanced (Style 01): eye level in front of the subject (walkers are met, not followed), the street around them
+        # dominant; a slow push closes in. The legacy crane-down from above the street read as top-down.
+        g, ang, k = subj.ground(f1), float(s.get("sudut", 0)), float(s.get("jarak", 1.0))
+        keys = []
+        for f, dist, z, lens, fs in ((f0, 7.0, 1.5, 26, 5.6), (f1, 5.2, 1.42, 28, 4.0)):
+            (x, y) = subj.xy(f)
+            d = facing_dir(subj, f, ang) or view_dir((x, y), ang)
+            keys.append([f, clamp_cam((x + d[0] * dist * k, y + d[1] * dist * k, g + z)), add(subj.mid(f), (0, 0, 0.3)), lens, fs])
+        return keys
     if typ == "establishing":                                   # dari atas jalan, turun & mendarat menatap subjek
         sx, sy = subj.xy(f1) if subj else (-4.9, 1.2)
         tgt = subj.mid(f1) if subj else (sx * 0.2, sy + 8.8, 1.6)
@@ -626,6 +654,8 @@ def camera_shot(typ, moves, subj, other, f0, f1, s):
                 "dolly": (2.8, hd[2] - 0.1, add(hd, (0, 0, -0.1)), 40, 1.8)}[typ]
 
     angle = float(s.get("sudut", 0)); back = s.get("dari_belakang", False)
+    fk = getattr(subj, "frame_k", 1.0)                          # head-size scale of the subject's proportion profile
+    dist_k = fk if typ in ("closeup", "mcu", "ecu") else ((1 + fk) / 2 if typ in ("medium", "dolly") else 1.0)
     distk = {"push": (1.2, 0.92), "pull": (0.92, 1.2), "static": (1.03, 1.0)}
     dk = next((distk[m] for m in moves if m in distk), (1.0, 1.0))
     lat = (-0.6, 0.6) if "pan_right" in moves else ((0.6, -0.6) if "pan_left" in moves else (0, 0))
@@ -646,7 +676,7 @@ def camera_shot(typ, moves, subj, other, f0, f1, s):
     keys = []
     for i, f in enumerate((f0, f1)):
         dist, cz, tgt, lens, fs = spec(f)
-        dist *= float(s.get("jarak", 1.0)) * (subj.size if typ == "insert" else 1.0)
+        dist *= float(s.get("jarak", 1.0)) * (subj.size if typ == "insert" else 1.0) * dist_k
         x, y = subj.xy(f)
         fd = None if (back or typ == "insert") else facing_dir(subj, f, angle)
         dx, dy = fd or view_dir((x, y), angle, back, 1.6 if typ == "insert" else 0.55)
@@ -660,6 +690,9 @@ def camera_shot(typ, moves, subj, other, f0, f1, s):
         sx, sy = subj.xy(f0)
         keys[0][1], keys[0][2] = (0.0, sy - 15.0, 9.0), (3.0, sy + 58.0, 16.0)
     return keys
+
+
+COMPOSITION = True                     # story 'komposisi_kamera': True (classic bands) | 'balanced' | False
 
 
 def run(story, mode="full", log=print):
