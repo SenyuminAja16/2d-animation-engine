@@ -25,26 +25,50 @@ def _t(s):
         return None
 
 
-def transcript_metrics(path):
-    skills, tools, tokens, user_turns, first = Counter(), Counter(), Counter(), 0, None
-    for r in _jsonl(path):
-        ts = _t(r.get("timestamp", ""))
-        first = first or ts
+TOKEN_KEYS = ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
+
+
+def _is_user_prompt(r):
+    """a prompt typed by the user -- not a tool result, not injected meta text (skill bodies, image notes, reminders)"""
+    if r.get("type") != "user" or r.get("isMeta") or r.get("sourceToolUseID"):
+        return False
+    origin = (r.get("origin") or {}).get("kind")
+    if origin is not None and origin != "human":
+        return False
+    c = (r.get("message") or {}).get("content")
+    if isinstance(c, str):
+        return bool(c.strip())
+    return any(isinstance(x, dict) and x.get("type") == "text" for x in c or [])
+
+
+def metrics_from_records(rows):
+    """Streamed transcripts repeat an assistant message in several records (one per content block, each carrying the
+    message usage): count every tool_use id once and the usage of each message id once (last record wins)."""
+    skills, tools, seen, usage, prompts, first = Counter(), Counter(), set(), {}, 0, None
+    for r in rows:
+        first = first or _t(r.get("timestamp", ""))
         msg = r.get("message") or {}
-        if r.get("type") == "user" and isinstance(msg.get("content"), str):
-            user_turns += 1
-        for c in msg.get("content") or [] if isinstance(msg.get("content"), list) else []:
-            if c.get("type") == "tool_use":
-                tools[c["name"]] += 1
-                if c["name"] == "Skill":
-                    skills[(c.get("input") or {}).get("skill", "?")] += 1
-            if c.get("type") == "text" and r.get("type") == "user":
-                user_turns += 1
-        u = msg.get("usage") or {}
-        for k in ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"):
-            tokens[k] += u.get(k, 0) or 0
-    return {"skills_invoked": dict(skills), "claude_tools": dict(tools), "tokens": dict(tokens),
-            "user_interventions_after_brief": max(0, user_turns - 1), "session_start": str(first)}
+        if _is_user_prompt(r):
+            prompts += 1
+        content = msg.get("content") if isinstance(msg.get("content"), list) else []
+        if r.get("type") == "assistant":
+            mid = msg.get("id") or r.get("uuid")
+            if msg.get("usage"):
+                usage[mid] = msg["usage"]
+            for c in content:
+                if isinstance(c, dict) and c.get("type") == "tool_use" and c.get("id") not in seen:
+                    seen.add(c.get("id"))
+                    tools[c["name"]] += 1
+                    if c["name"] == "Skill":
+                        skills[(c.get("input") or {}).get("skill", "?")] += 1
+    tokens = {k: sum((u.get(k) or 0) for u in usage.values()) for k in TOKEN_KEYS}
+    return {"skills_invoked": dict(skills), "claude_tools": dict(tools), "claude_tool_calls": sum(tools.values()),
+            "assistant_messages": len(usage), "tokens": tokens,
+            "user_interventions_after_brief": max(0, prompts - 1), "session_start": str(first)}
+
+
+def transcript_metrics(path):
+    return metrics_from_records(_jsonl(path))
 
 
 def project_metrics(pid):

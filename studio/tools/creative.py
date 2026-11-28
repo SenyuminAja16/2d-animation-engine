@@ -106,21 +106,29 @@ def evaluate(pr, prof):
                           f"camera move: {[f'shot {n} ({d:.1f}s)' for n, d in long] or 'none'}. Profile: a visual "
                           f"change every {lo}-{hi}s (cut, move, insert).",
                           shot_ids=[f"shot_{n:03d}" for n, _ in long]))
-        cams = {s["n"]: s for s in plan["shots"]}
-        bad = []
+        bad, unresolved, checked = [], [], 0
         for i, a in enumerate(prod.get("actions") or []):
             if a.get("do") not in ("give", "pick", "put", "drink", "eat"):
                 continue
-            f = None
-            for s in plan["shots"]:
-                if s.get("mulai") and str(a.get("at", "")).split(":")[0] == str(s["mulai"]).split(":")[0]:
-                    f = s
-            if f and f["kamera"] in ("establishing", "wide", "ending"):
-                bad.append(f"actions[{i}] {a['do']} in shot {f['n']} ({f['kamera']})")
-        fs.append(Finding("creative:interaction_visibility", "PASS" if not bad else "WARN", "INFO" if not bad else "MAJOR",
-                          "interaction beats are staged in readable framings" if not bad else
-                          "interactions in wide framings (hands/object too small): " + "; ".join(bad) +
-                          ". Profile: both hands and the object in frame, receiver not in back view."))
+            s = _shot_at(plan, _cue_frame(pr, a.get("from")))    # the shot that is on screen when the action starts
+            if s is None:
+                unresolved.append(f"actions[{i}] {a['do']} (from: {a.get('from')!r})")
+                continue
+            checked += 1
+            if s["kamera"] in ("establishing", "wide", "ending"):
+                bad.append(f"actions[{i}] {a['do']} in shot {s['n']} ({s['kamera']})")
+        if bad:
+            fs.append(Finding("creative:interaction_visibility", "WARN", "MAJOR",
+                              "interactions in wide framings (hands/object too small): " + "; ".join(bad) +
+                              ". Profile: both hands and the object in frame, receiver not in back view."))
+        elif unresolved:
+            fs.append(Finding("creative:interaction_visibility", "NOT_TESTED", "MINOR",
+                              "action start not resolvable to a shot (needs the TTS timeline and a valid `from` cue): "
+                              + "; ".join(unresolved)))
+        else:
+            fs.append(Finding("creative:interaction_visibility", "PASS", "INFO",
+                              f"{checked} interaction(s) start in a non-wide framing (shot type only; visibility of hands "
+                              "and object needs the event sheet + a reviewer)", kind="heuristic"))
     else:
         fs.append(Finding("creative:visual_change_cadence", "NOT_TESTED", "INFO", "needs build/plan.json (plan)"))
     if prod.get("content_type") == "factual":
@@ -129,6 +137,27 @@ def evaluate(pr, prof):
                           "INFO" if src.exists() else "BLOCKER",
                           "sources.yaml present" if src.exists() else "factual content without sources.yaml"))
     return fs
+
+
+def _cue_frame(pr, cue):
+    """frame of a production cue ('n3', 'n3:word', 'n3:word+0.2', seconds) from the TTS timeline; None if unknown"""
+    if cue is None:
+        return 1
+    tf = pr.dir / "build" / "audio" / "timeline.json"
+    if not tf.exists():
+        return None
+    from engine.common import Cues, StoryError, frame
+    try:
+        t = Cues(json.loads(tf.read_text()))(cue)
+    except (StoryError, KeyError, ValueError):
+        return None
+    return None if t is None else frame(t)              # same rounding as the engine planner
+
+
+def _shot_at(plan, f):
+    if f is None:
+        return None
+    return next((s for s in plan["shots"] if s["f0"] <= f <= s["f1"]), None)
 
 
 @tool("creative.profiles", "List creative profiles (storytelling/pacing/camera intent; style-independent)", cost="free")
@@ -160,7 +189,8 @@ def creative_check(project):
     res.finish_qc()
     bad = [f for f in res.findings if f.status in ("WARN", "FAIL")]
     res.summary = f"profile {pid}: {len(res.findings) - len(bad)}/{len(res.findings)} ok" + (
-        "; " + "; ".join(f.check.split(':')[1] for f in bad) if bad else "")
+        "; " + "; ".join(f.check.split(':')[1] for f in bad) if bad else "") + \
+        " (advisory heuristic: not artistic acceptance -- judge stills/event sheet with a reviewer)"
     res.artifacts = [f"{prof['dir']}/profile.yaml"]
     res.data = {"profile": pid, "camera_objectives": prof.get("camera", {})}
     return res

@@ -140,6 +140,16 @@ def qc_occlusion(project, step, refresh):
     return r.finish_qc()
 
 
+def _prop_entities(n, plan):
+    """entities of a held-prop instance '<type>_<holder>_<k>' (engine naming): the prop + its holder, so edits of the
+    holder's actions keep attributing to the defect after the interaction moves to another shot"""
+    ents = {f"prop:{n}"}
+    for c in (plan or {}).get("characters", []):
+        if n.endswith(f"_{c['name']}_" + n.rsplit("_", 1)[-1]) and n.rsplit("_", 1)[-1].isdigit():
+            ents.add(f"char:{c['name']}")
+    return sorted(ents)
+
+
 def _interaction_collision(project, tool_id):
     pr = proj(project)
     f = pr.dir / "build" / "interaksi.json"
@@ -151,15 +161,21 @@ def _interaction_collision(project, tool_id):
     for n, p in d.get("props", {}).items():
         coll = p.get("tabrakan_dunia_per_frame") or {}
         bad = sorted(int(k) for k, v in coll.items() if (v[0] if isinstance(v, list) else v) < 0)
+        # defect identity = the physical prop instance, not the shot it happens in: restaging the same interaction
+        # into another shot must not mint a new defect id (and a fresh repair counter)
         res.add(Finding("collision:held_prop_world", "FAIL" if bad else "PASS", "MAJOR" if bad else "INFO",
                         f"{n}: {len(bad)} frame(s) inside world geometry" if bad else f"{n}: no penetration of world proxies",
-                        shot_ids=shots_for_frames(plan, bad), frames=bad[:30]))
+                        shot_ids=shots_for_frames(plan, bad), frames=bad[:30],
+                        data={"defect_scope": f"prop:{n}", "entities": _prop_entities(n, plan)}))
+    seen = {}
     for h in d.get("serah_terima", []):
         st = h.get("status_tabrakan")
+        k = seen[h["benda"]] = seen.get(h["benda"], -1) + 1          # k-th handover of this prop (order, not frame)
         res.add(Finding("collision:handover", {"ok": "PASS", "mepet": "WARN"}.get(st, "FAIL"),
                         {"ok": "INFO", "mepet": "MINOR"}.get(st, "MAJOR"),
                         f"handover {h['benda']} f{h['frame']}: {st} (clearance {h.get('jarak_bebas_lintasan_m')} m)",
-                        shot_ids=shots_for_frames(plan, [h["frame"]]), frames=[h["frame"]]))
+                        shot_ids=shots_for_frames(plan, [h["frame"]]), frames=[h["frame"]],
+                        data={"defect_scope": f"handover:{h['benda']}:{k}", "entities": _prop_entities(h["benda"], plan)}))
     blk = d.get("blocking_tabrakan") or {}
     if blk:
         res.add(Finding("collision:blocking_resolved", "PASS", "INFO",

@@ -1,0 +1,238 @@
+schema: studio.production/1
+title: The Moved Mug
+content_type: fiction
+narrator:
+  voice: en-US-AndrewNeural
+  rate: +17%
+  pause: 0.25
+voices:
+  nora:
+    voice: en-US-EmmaNeural
+    rate: +10%
+  jo:
+    voice: en-US-AvaNeural
+    rate: +12%
+narration:
+- id: n1
+  text: At three a.m., Nora's coffee mug moved across the apartment.
+- id: n2
+  text: She left it by the sofa. Now it's on the kitchen island, empty and still warm.
+- id: n3
+  speaker: nora
+  text: Okay. Who drank my coffee?
+- id: n4
+  text: The door is locked. Then, footsteps in the hallway.
+- id: n5
+  text: You see, her roommate works the night shift.
+- id: n6
+  speaker: jo
+  text: Sorry! Long shift. I needed caffeine.
+- id: n7
+  text: The mug didn't move itself. It just had a busier night than Nora.
+beats:
+  hook:
+  - n1
+  setup:
+  - n2
+  escalation:
+  - n3
+  - n4
+  explanation:
+  - n5
+  - n6
+  payoff:
+  - n7
+setting:
+  location: modern_apartment
+  time: night
+  weather: clear
+  lighting: indoor_warm
+  seed: 7
+  options:
+    layout: living_kitchen
+    wall_color:
+    - 204
+    - 194
+    - 182
+  props:
+  - type: desk_lamp
+    name: island_lamp
+    position:
+    - 0.92
+    - 2.3
+  - type: floor_lamp
+    name: door_lamp
+    position:
+    - 4.0
+    - -3.35
+  sky_light: 0.25
+  fill_light: 0.75
+  character_light:
+    ambien:
+    - 0.64
+    - 0.66
+    - 0.74
+    tint_lampu: 0.45
+cast:
+  nora:
+    preset: young_professional
+    position:
+    - 0.6
+    - 1.82
+    facing: 30
+    look:
+      top_color: mustard
+  jo:
+    preset: healthcare_worker
+    position:
+    - 3.7
+    - -1.6
+    visible:
+    - n4:footsteps
+    - end
+    facing: nora
+shots:
+- start: n1
+  camera: custom
+  camera_position:
+  - - 1.6
+    - 0.5
+    - 1.15
+  - - 1.5
+    - 0.75
+    - 1.13
+  target:
+  - 0.86
+  - 1.95
+  - 1.2
+  lens: 30
+- start: n2
+  camera: medium
+  subject: nora
+  angle: 25
+  distance: 1.1
+- start: n2:island
+  camera: custom
+  camera_position:
+  - - 1.48
+    - 1.38
+    - 1.22
+  - - 1.42
+    - 1.5
+    - 1.2
+  target:
+  - 1.1
+  - 2.03
+  - 0.98
+  lens: 32
+- start: n2:still
+  camera: medium_closeup
+  subject: nora
+  angle: 25
+  height: -0.1
+- start: n4
+  camera: custom
+  camera_position:
+  - - 0.9
+    - -1.0
+    - 1.45
+  - - 1.35
+    - -1.2
+    - 1.42
+  target:
+  - 4.35
+  - -2.65
+  - 1.15
+  lens: 45
+- start: n4:footsteps
+  camera: full
+  subject: jo
+  angle: 15
+- start: n5
+  camera: full
+  subject: jo
+  toward: nora
+  angle: 20
+- start: n6
+  camera: medium_closeup
+  subject: jo
+  angle: 20
+- start: n7
+  camera: closeup
+  subject: nora
+  angle: 25
+  move: push
+- start: n7:busier
+  camera: medium
+  subject: nora
+  toward: jo
+  angle: 30
+  move: pull
+actions:
+- who: nora
+  do: sleepy
+  from: n1
+- who: nora
+  do: surprised
+  from: n1:moved
+- who: nora
+  do: pick
+  from: n2:kitchen
+  object: mug
+  at: island.meja2
+  hand: left
+- who: nora
+  do: talk
+  from: n3
+  mood: surprised
+- who: nora
+  do: look
+  from: n4:footsteps
+  direction: right
+- who: jo
+  do: walk
+  from: n4:footsteps
+  to:
+  - 1.75
+  - 1.6
+  until: n5:shift
+- who: nora
+  do: face
+  from: n5
+  facing:
+  - 1.75
+  - 1.6
+- who: jo
+  do: talk
+  from: n6
+  mood: smile
+  facing: nora
+- who: nora
+  do: smile
+  from: n7:move
+- who: nora
+  do: glance
+  from: n1:mug
+  direction: right
+- who: jo
+  do: smile
+  from: n7:busier
+music:
+  mood: mystery
+  volume: 0.06
+ambience:
+- city
+sfx:
+- type: footsteps
+  at: n4:footsteps
+  duration: 1.5
+  volume: 0.5
+subtitles:
+  position: 0.72
+grade:
+  saturation: 1.0
+  contrast: 1.1
+  brightness: -0.03
+  vignette: 0.45
+  orange_teal: 1.0
+  lift_blacks: 0.02

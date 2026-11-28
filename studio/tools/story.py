@@ -91,6 +91,16 @@ def validate_production(pr, prod, st, res):
             res.add(Finding("cast_preset", "FAIL", "BLOCKER", f"cast {n}: preset '{c['preset']}' unknown"))
         if "position" not in (c or {}):
             res.add(Finding("cast_position", "FAIL", "BLOCKER", f"cast {n}: missing position [x, y]"))
+        if "visible" in (c or {}):                       # engine: tampil = [from_cue, until_cue] (plan.py unpacks 2 cues)
+            vis = c["visible"]
+            if not (isinstance(vis, (list, tuple)) and len(vis) == 2
+                    and all(isinstance(v, (str, int, float)) and not isinstance(v, bool) for v in vis)):
+                res.add(Finding("cast_visible", "FAIL", "BLOCKER",
+                                f"cast {n}: visible must be a cue range [from, until] (e.g. [\"n4:footsteps\", end]); "
+                                f"got {vis!r}. Hide a character until a cue with visible: [<cue>, end]."))
+            else:
+                for k, v in zip(("from", "until"), vis):
+                    _cue_findings(res, v, lines, f"cast.{n}.visible.{k}")
     # shots
     for i, sh in enumerate(prod.get("shots") or []):
         cam = sh.get("camera", "medium")
@@ -133,6 +143,12 @@ def validate_production(pr, prod, st, res):
                             f"Holdable: {', '.join(sorted(objs))}"))
         if do in ("give", "hand_over") and a.get("to") not in cast:
             res.add(Finding("action_ref", "FAIL", "BLOCKER", f"actions[{i}] give: 'to' must be a cast member"))
+        if do == "walk" and a.get("until") is None:       # engine plan.py: walk f1 = until or END
+            res.add(Finding("walk_until", "WARN", "MAJOR",
+                            f"actions[{i}] walk ({who}) has no `until`: the engine stretches the walk to the LAST frame "
+                            f"of the episode, so {who} is still walking (slowly) through every later line, shot and "
+                            "interaction. Add `until: <cue>` where the character should arrive and stop.",
+                            data={"action_index": i}))
         for k in ("from", "until"):
             _cue_findings(res, a.get(k), lines, f"actions[{i}].{k}")
     # sfx cues
