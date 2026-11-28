@@ -157,6 +157,8 @@ def build(cfg, interior=False):
         azim = float(cfg["azim_matahari"])
     if "kuat_matahari" in cfg:
         sun_s = float(cfg["kuat_matahari"])
+    if "warna_matahari" in cfg:                                   # lighting profile: sun colour (linear RGB)
+        sun_c = tuple(float(v) for v in cfg["warna_matahari"])[:3]
     rot = (math.radians(90 - elev), 0, math.radians(azim))
     sun = B.light("SUN", (0, 0, 30), sun_s, sun_c, rot=rot)
     sun.data.angle = math.radians(1.5 if cuaca == "cerah" else 15)

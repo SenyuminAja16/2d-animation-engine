@@ -47,6 +47,21 @@ Dibuat otomatis oleh `scripts/aset_eksternal.py`.
 | `modular_street_seating` | model | Modular Street Seating | Stuart Attenborrow | CC0 1.0 (Poly Haven) | https://polyhaven.com/a/modular_street_seating | bangku jalan | 2026-11-28 |
 | `rollershutter_door` | model | Rollershutter Door | MP | CC0 1.0 (Poly Haven) | https://polyhaven.com/a/rollershutter_door | pintu gulung toko | 2026-11-28 |
 | `security_light` | model | Security Light | Maximilian Schuster | CC0 1.0 (Poly Haven) | https://polyhaven.com/a/security_light | lampu dinding (practical) | 2026-11-28 |
+| `outdoor_table_chair_set_01` | model | Outdoor Table Chair Set 01 | James Ray Cock | CC0 1.0 (Poly Haven) | https://polyhaven.com/a/outdoor_table_chair_set_01 | teras kafe: meja lipat kayu + 2 kursi | 2026-11-28 |
+| `standing_chalkboard_01` | model | Standing Chalkboard 01 | ParzivalCG | CC0 1.0 (Poly Haven) | https://polyhaven.com/a/standing_chalkboard_01 | papan kapur A-frame (teks cerita) | 2026-11-28 |
+| `planter_box_01` | model | Planter Box 01 | James Ray Cock | CC0 1.0 (Poly Haven) | https://polyhaven.com/a/planter_box_01 | pot kayu panjang untuk bunga/semak | 2026-11-28 |
+| `wooden_crate_02` | model | Wooden Crate 02 | James Ray Cock, Jurita Burger | CC0 1.0 (Poly Haven) | https://polyhaven.com/a/wooden_crate_02 | peti buah di depan toko | 2026-11-28 |
+| `food_apple_01` | model | Food Apple 01 | Oliver Harries | CC0 1.0 (Poly Haven) | https://polyhaven.com/a/food_apple_01 | buah: apel (lapak buah) | 2026-11-28 |
+| `food_lime_01` | model | Food Lime 01 | Oliver Harries | CC0 1.0 (Poly Haven) | https://polyhaven.com/a/food_lime_01 | buah: jeruk nipis (lapak buah) | 2026-11-28 |
+| `food_pomegranate_01` | model | Food Pomegranate 01 | Oliver Harries | CC0 1.0 (Poly Haven) | https://polyhaven.com/a/food_pomegranate_01 | buah: delima (lapak buah) | 2026-11-28 |
+| `food_kiwi_01` | model | Food Kiwi 01 | Oliver Harries | CC0 1.0 (Poly Haven) | https://polyhaven.com/a/food_kiwi_01 | buah: kiwi (lapak buah) | 2026-11-28 |
+| `flower_gazania` | model | Flower Gazania | James Ray Cock, Jenelle van Heerden | CC0 1.0 (Poly Haven) | https://polyhaven.com/a/flower_gazania | bunga oranye (toko bunga, pot) | 2026-11-28 |
+| `flower_ursinia` | model | Flower Ursinia | Jenelle van Heerden, Rico Cilliers | CC0 1.0 (Poly Haven) | https://polyhaven.com/a/flower_ursinia | bunga kuning (toko bunga, pot) | 2026-11-28 |
+| `cardboard_box_01` | model | Cardboard Box 01 | Rahul Chaudhary | CC0 1.0 (Poly Haven) | https://polyhaven.com/a/cardboard_box_01 | kardus pengiriman | 2026-11-28 |
+| `trashbag` | model | Trashbag | Benny Weimer | CC0 1.0 (Poly Haven) | https://polyhaven.com/a/trashbag | kantong sampah di trotoar | 2026-11-28 |
+| `hand_truck` | model | Hand Truck | Mutanzom3D | CC0 1.0 (Poly Haven) | https://polyhaven.com/a/hand_truck | troli barang kurir | 2026-11-28 |
+| `plastic_crate_02` | model | Plastic Crate 02 | Fabi_G | CC0 1.0 (Poly Haven) | https://polyhaven.com/a/plastic_crate_02 | krat plastik | 2026-11-28 |
+| `island_tree_02` | model | Island Tree 02 | Rob Tuytel, Rico Cilliers | CC0 1.0 (Poly Haven) | https://polyhaven.com/a/island_tree_02 | pohon jalan (zaitun) di lubang pohon | 2026-11-28 |
 | `canary_wharf` | hdri | Canary Wharf | Andreas Mischok | CC0 1.0 (Poly Haven) | https://polyhaven.com/a/canary_wharf | langit siang kota: pemandangan jendela & cahaya langit | 2026-11-28 |
 | `the_sky_is_on_fire` | hdri | The Sky Is On Fire | Greg Zaal, Rico Cilliers | CC0 1.0 (Poly Haven) | https://polyhaven.com/a/the_sky_is_on_fire | langit senja dramatis (jalan kota sore) | 2026-11-28 |
 | `shanghai_bund` | hdri | Shanghai Bund | Greg Zaal | CC0 1.0 (Poly Haven) | https://polyhaven.com/a/shanghai_bund | kota malam: pemandangan jendela malam & pantulan | 2026-11-28 |

@@ -38,3 +38,12 @@ Tools: `camera.suggest`, `camera.compose`, `camera.set_lens`, `camera.set_focus`
   default 40 (smaller = flatter profiles).
 - 9:16 frames show a lot of floor/ceiling on full/wide shots; prefer medium coverage or a longer lens for sets.
 - `camera.suggest` is line-level and geometry-blind: check its proposals with `camera.preview` before using them.
+
+## Composition rules that made the visual transformation read (verified on rendered stills)
+- Subject big: a character fills 30-65% of frame height (1.3-2.5 m from a 20-24 mm lens, camera 0.45-0.8 m high).
+- One idea per shot: opening (leading dolly, character walks toward a low camera), object insert (the story object
+  sharp and sunlit, 26-32 mm, f/2-2.4, location soft behind), reaction close-up (low three-quarter, the object over the
+  shoulder), conclusion (two or three subjects at different depths, never lined up behind each other).
+- Check each camera with angles: a prop between camera and subject hides the subject (it happened twice); a walker
+  needs `until:` or he walks for the whole episode; a character facing away from the lens shows the back sprite.
+- Use `foreground:` for a near-lens plant/hydrant and keep the sun behind or beside the camera for faces.

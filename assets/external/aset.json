@@ -911,6 +911,340 @@
   "kit": "street"
  },
  {
+  "id": "outdoor_table_chair_set_01",
+  "jenis": "model",
+  "nama": "Outdoor Table Chair Set 01",
+  "penulis": [
+   "James Ray Cock"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/outdoor_table_chair_set_01",
+  "dimensi_mm": [
+   776.0046124458313,
+   1831.0473561286926,
+   858.5816156119108
+  ],
+  "berkas": [
+   "outdoor_table_chair_set_01_1k.gltf"
+  ],
+  "resolusi": "1k",
+  "kegunaan": "teras kafe: meja lipat kayu + 2 kursi",
+  "diunduh": "2026-11-28",
+  "kit": "streetlife"
+ },
+ {
+  "id": "standing_chalkboard_01",
+  "jenis": "model",
+  "nama": "Standing Chalkboard 01",
+  "penulis": [
+   "ParzivalCG"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/standing_chalkboard_01",
+  "dimensi_mm": [
+   919.5267558097839,
+   758.704662322998,
+   1509.0324000189241
+  ],
+  "berkas": [
+   "standing_chalkboard_01_1k.gltf"
+  ],
+  "resolusi": "1k",
+  "kegunaan": "papan kapur A-frame (teks cerita)",
+  "diunduh": "2026-11-28",
+  "kit": "streetlife"
+ },
+ {
+  "id": "planter_box_01",
+  "jenis": "model",
+  "nama": "Planter Box 01",
+  "penulis": [
+   "James Ray Cock"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/planter_box_01",
+  "dimensi_mm": [
+   912.6113951206207,
+   413.6679768562317,
+   424.96823612600565
+  ],
+  "berkas": [
+   "planter_box_01_1k.gltf"
+  ],
+  "resolusi": "1k",
+  "kegunaan": "pot kayu panjang untuk bunga/semak",
+  "diunduh": "2026-11-28",
+  "kit": "streetlife"
+ },
+ {
+  "id": "wooden_crate_02",
+  "jenis": "model",
+  "nama": "Wooden Crate 02",
+  "penulis": [
+   "James Ray Cock",
+   "Jurita Burger"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/wooden_crate_02",
+  "dimensi_mm": [
+   1166.325867176056,
+   529.1010439395905,
+   463.95453810691833
+  ],
+  "berkas": [
+   "wooden_crate_02_1k.gltf"
+  ],
+  "resolusi": "1k",
+  "kegunaan": "peti buah di depan toko",
+  "diunduh": "2026-11-28",
+  "kit": "streetlife"
+ },
+ {
+  "id": "food_apple_01",
+  "jenis": "model",
+  "nama": "Food Apple 01",
+  "penulis": [
+   "Oliver Harries"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/food_apple_01",
+  "dimensi_mm": [
+   97.56118059158325,
+   95.90170904994011,
+   85.38994403897959
+  ],
+  "berkas": [
+   "food_apple_01_1k.gltf"
+  ],
+  "resolusi": "1k",
+  "kegunaan": "buah: apel (lapak buah)",
+  "diunduh": "2026-11-28",
+  "kit": "streetlife"
+ },
+ {
+  "id": "food_lime_01",
+  "jenis": "model",
+  "nama": "Food Lime 01",
+  "penulis": [
+   "Oliver Harries"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/food_lime_01",
+  "dimensi_mm": [
+   60.0700993090868,
+   61.33793853223324,
+   75.4411633242853
+  ],
+  "berkas": [
+   "food_lime_01_1k.gltf"
+  ],
+  "resolusi": "1k",
+  "kegunaan": "buah: jeruk nipis (lapak buah)",
+  "diunduh": "2026-11-28",
+  "kit": "streetlife"
+ },
+ {
+  "id": "food_pomegranate_01",
+  "jenis": "model",
+  "nama": "Food Pomegranate 01",
+  "penulis": [
+   "Oliver Harries"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/food_pomegranate_01",
+  "dimensi_mm": [
+   114.2711341381073,
+   115.35424366593361,
+   114.9565652012825
+  ],
+  "berkas": [
+   "food_pomegranate_01_1k.gltf"
+  ],
+  "resolusi": "1k",
+  "kegunaan": "buah: delima (lapak buah)",
+  "diunduh": "2026-11-28",
+  "kit": "streetlife"
+ },
+ {
+  "id": "food_kiwi_01",
+  "jenis": "model",
+  "nama": "Food Kiwi 01",
+  "penulis": [
+   "Oliver Harries"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/food_kiwi_01",
+  "dimensi_mm": [
+   69.51959803700447,
+   68.62715631723404,
+   90.06310164477327
+  ],
+  "berkas": [
+   "food_kiwi_01_1k.gltf"
+  ],
+  "resolusi": "1k",
+  "kegunaan": "buah: kiwi (lapak buah)",
+  "diunduh": "2026-11-28",
+  "kit": "streetlife"
+ },
+ {
+  "id": "flower_gazania",
+  "jenis": "model",
+  "nama": "Flower Gazania",
+  "penulis": [
+   "James Ray Cock",
+   "Jenelle van Heerden"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/flower_gazania",
+  "dimensi_mm": [
+   1578.87464761734,
+   810.1679384708405,
+   400.5459398031235
+  ],
+  "berkas": [
+   "flower_gazania_1k.gltf"
+  ],
+  "resolusi": "1k",
+  "kegunaan": "bunga oranye (toko bunga, pot)",
+  "diunduh": "2026-11-28",
+  "kit": "streetlife"
+ },
+ {
+  "id": "flower_ursinia",
+  "jenis": "model",
+  "nama": "Flower Ursinia",
+  "penulis": [
+   "Jenelle van Heerden",
+   "Rico Cilliers"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/flower_ursinia",
+  "dimensi_mm": [
+   2193.754494190216,
+   343.3113098144531,
+   171.80400155484676
+  ],
+  "berkas": [
+   "flower_ursinia_1k.gltf"
+  ],
+  "resolusi": "1k",
+  "kegunaan": "bunga kuning (toko bunga, pot)",
+  "diunduh": "2026-11-28",
+  "kit": "streetlife"
+ },
+ {
+  "id": "cardboard_box_01",
+  "jenis": "model",
+  "nama": "Cardboard Box 01",
+  "penulis": [
+   "Rahul Chaudhary"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/cardboard_box_01",
+  "dimensi_mm": [
+   387.02359795570374,
+   515.8704221248627,
+   341.7995423078537
+  ],
+  "berkas": [
+   "cardboard_box_01_1k.gltf"
+  ],
+  "resolusi": "1k",
+  "kegunaan": "kardus pengiriman",
+  "diunduh": "2026-11-28",
+  "kit": "streetlife"
+ },
+ {
+  "id": "trashbag",
+  "jenis": "model",
+  "nama": "Trashbag",
+  "penulis": [
+   "Benny Weimer"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/trashbag",
+  "dimensi_mm": [
+   528.0700623989105,
+   462.893009185791,
+   574.9993845820427
+  ],
+  "berkas": [
+   "trashbag_1k.gltf"
+  ],
+  "resolusi": "1k",
+  "kegunaan": "kantong sampah di trotoar",
+  "diunduh": "2026-11-28",
+  "kit": "streetlife"
+ },
+ {
+  "id": "hand_truck",
+  "jenis": "model",
+  "nama": "Hand Truck",
+  "penulis": [
+   "Mutanzom3D"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/hand_truck",
+  "dimensi_mm": [
+   593.2528674602509,
+   692.5271153450012,
+   1402.51275151968
+  ],
+  "berkas": [
+   "hand_truck_1k.gltf"
+  ],
+  "resolusi": "1k",
+  "kegunaan": "troli barang kurir",
+  "diunduh": "2026-11-28",
+  "kit": "streetlife"
+ },
+ {
+  "id": "plastic_crate_02",
+  "jenis": "model",
+  "nama": "Plastic Crate 02",
+  "penulis": [
+   "Fabi_G"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/plastic_crate_02",
+  "dimensi_mm": [
+   505.501389503479,
+   405.5013954639435,
+   254.08916175365448
+  ],
+  "berkas": [
+   "plastic_crate_02_1k.gltf"
+  ],
+  "resolusi": "1k",
+  "kegunaan": "krat plastik",
+  "diunduh": "2026-11-28",
+  "kit": "streetlife"
+ },
+ {
+  "id": "island_tree_02",
+  "jenis": "model",
+  "nama": "Island Tree 02",
+  "penulis": [
+   "Rob Tuytel",
+   "Rico Cilliers"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/island_tree_02",
+  "dimensi_mm": [
+   8485.51321029663,
+   4078.6155462265015,
+   3408.9039135724306
+  ],
+  "berkas": [
+   "island_tree_02_1k.gltf"
+  ],
+  "resolusi": "1k",
+  "kegunaan": "pohon jalan (zaitun) di lubang pohon",
+  "diunduh": "2026-11-28",
+  "kit": "streetlife"
+ },
+ {
   "id": "canary_wharf",
   "jenis": "hdri",
   "nama": "Canary Wharf",

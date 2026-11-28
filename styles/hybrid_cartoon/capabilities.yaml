@@ -138,6 +138,11 @@ props:     # world props (engine/sets/kit.py build_prop); seat = has seat anchor
   food_cart: {engine: gerobak_makan, table: true, note: "Indonesian nasi goreng cart; has wok anchor"}
   street_cart: {engine: gerobak}
   external_asset: {engine: aset, note: "licensed model from assets/external (id)"}
+  chalkboard: {engine: chalkboard, family: modern, note: "A-frame pavement sign; text: list of chalk lines (story object)"}
+  fruit_stand: {engine: fruit_stand, family: modern, note: "two-tier crates of real fruit; size: [length]"}
+  flower_box: {engine: flower_box, family: modern}
+  delivery_stack: {engine: delivery_stack, family: modern, note: "hand truck + cardboard boxes"}
+  cafe_set: {engine: cafe_set, family: modern, note: "bistro table + 2 chairs + cups; count: cups"}
 
 locations:
   modern_apartment: {family: modern, interior: true, status: supported, regions: international,
@@ -146,7 +151,9 @@ locations:
   city_street:      {family: modern, interior: false, status: supported, regions: international,
                      note: "brick/painted apartment block (CC0 modular facade kit), shopfronts with English signs, fire escapes, AC units,
                             classic lamps, hydrants, bins, benches, HDRI sky + skyline; options: color_palette warm|cool, storeys [min,max],
-                            fire_escapes, parked_cars, bus_stop, dressing, shop_names"}
+                            fire_escapes, parked_cars, bus_stop, dressing, shop_names, street_trees, lamps_left/right,
+                            feature {kind: cafe|grocer|florist, side, y, name, sign: [lines], sign_at, sign_rot, tables};
+                            shops dress their pavement by type (cafe terrace, fruit stand, florist), kerb trees & furniture"}
   jalan_kota:       {family: regional_id, interior: false, status: supported, note: "Indonesian shophouse street (ruko)"}
   gang_kampung:     {family: regional_id, interior: false, status: supported, note: "narrow Indonesian alley"}
   desa_sawah:       {family: regional_id, interior: false, status: supported, note: "rural road, rice fields"}

@@ -1,0 +1,194 @@
+schema: studio.production/1
+title: Free Coffee Tomorrow
+content_type: fiction
+narrator:
+  voice: en-US-AndrewNeural
+  rate: +8%
+  pause: 0.2
+voices:
+  sam:
+    voice: en-US-BrianNeural
+    rate: +8%
+  priya:
+    voice: en-US-EmmaNeural
+    rate: +4%
+narration:
+- id: n1
+  text: 'The sign said: free coffee tomorrow.'
+- id: n2
+  text: So Sam came back the next day.
+- id: n3
+  speaker: sam
+  text: It still says tomorrow!
+- id: n4
+  speaker: priya
+  text: Every day.
+setting:
+  location: city_street
+  time: morning
+  weather: clear
+  seed: 3
+  props: []
+  options:
+    parked_cars: false
+    feature:
+      kind: cafe
+      side: left
+      y: 8.0
+      name: CORNER CAFE
+      blade: CAFE
+      sign:
+      - FREE COFFEE
+      - TOMORROW
+      sign_at:
+      - -5.9
+      - 6.5
+      sign_rot: 90
+      tables: 3
+    lamps_left:
+    - 10.5
+    - 28
+    - 46
+    - 64
+cast:
+  sam:
+    preset: urban_creative
+    position:
+    - -5.0
+    - 2.8
+    facing:
+    - -5.0
+    - 6.0
+  priya:
+    preset: young_professional
+    position:
+    - -6.3
+    - 7.6
+    facing:
+    - -5.0
+    - 5.7
+shots:
+- start: n1
+  camera: custom
+  camera_position:
+  - - -5.35
+    - 5.45
+    - 0.5
+  - - -5.4
+    - 5.85
+    - 0.52
+  target:
+  - - -4.85
+    - 1.0
+    - 1.75
+  - - -4.9
+    - 1.0
+    - 1.65
+  lens: 22
+  fstop: 4.0
+  foreground:
+    asset: potted_plant_02
+    side: right
+- start: n1:free
+  camera: custom
+  camera_position:
+  - - -4.3
+    - 6.95
+    - 0.7
+  - - -4.45
+    - 6.9
+    - 0.74
+  target:
+  - -6.4
+  - 6.4
+  - 0.98
+  lens: 32
+  fstop: 2.4
+- start: n2
+  camera: custom
+  camera_position:
+  - - -3.45
+    - 5.55
+    - 0.7
+  - - -3.7
+    - 5.6
+    - 0.78
+  target:
+  - - -5.25
+    - 5.95
+    - 1.0
+  - - -5.25
+    - 5.95
+    - 1.02
+  lens: 24
+  fstop: 2.8
+- start: n4
+  camera: custom
+  camera_position:
+  - - -5.0
+    - 9.4
+    - 0.6
+  - - -5.12
+    - 9.38
+    - 0.62
+  target:
+  - -5.75
+  - 6.75
+  - 1.32
+  lens: 20
+  fstop: 3.2
+actions:
+- who: priya
+  do: hide
+  from: n1
+- who: sam
+  do: walk
+  from: n1
+  to:
+  - -5.0
+  - 5.7
+  until: n2
+- who: sam
+  do: smile
+  from: n1
+- who: priya
+  do: hold
+  from: n1
+  object: cup
+- who: sam
+  do: smile
+  from: n2
+  facing: camera
+- who: sam
+  do: talk
+  from: n3
+  mood: angry
+  facing: camera
+- who: sam
+  do: point
+  from: n3:tomorrow
+  direction: left
+- who: priya
+  do: show
+  from: n4
+- who: priya
+  do: talk
+  from: n4
+  mood: smile
+  facing: camera
+- who: sam
+  do: angry
+  from: n4
+  facing: priya
+music:
+  mood: cheerful
+  volume: 0.06
+ambience:
+- city
+subtitles:
+  position: 0.72
+grade:
+  saturation: 1.1
+  contrast: 1.08
+  vignette: 0.22
+  orange_teal: 0.35

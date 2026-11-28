@@ -12,7 +12,8 @@ import bl_utils as B
 import pbr
 
 KINDS = ("kitchen_island", "cafe_table", "modern_sofa", "bar_stool", "floor_lamp", "bookshelf", "wall_art",
-         "coffee_machine", "planter", "bus_stop", "hydrant")
+         "coffee_machine", "planter", "bus_stop", "hydrant",
+         "chalkboard", "fruit_stand", "flower_box", "delivery_stack", "cafe_set")      # street life (streetscape.py)
 
 OAK = (176, 134, 92)
 CHARCOAL = (52, 54, 58)
@@ -33,6 +34,10 @@ def _table_anchors(p, x, y, gz, rot, top_z, offsets):
 
 def build(kind, p, M, env, info, root, x, y, gz, rot, c, rnd):
     P = dict(parent=root)
+    import streetscape
+    if kind in streetscape.PROPS:
+        streetscape.prop(kind, p, root, rnd, env)
+        return
     if kind == "kitchen_island":
         # counter 0.92 m: cabinet body + overhanging stone top; long axis = local y
         w, d = p.get("ukuran", [1.8, 0.8])

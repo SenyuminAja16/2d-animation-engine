@@ -2,7 +2,7 @@
 
   .venv/bin/python scripts/aset_eksternal.py               # unduh yang belum ada
   .venv/bin/python scripts/aset_eksternal.py --cek         # hanya tampilkan daftar & status
-  .venv/bin/python scripts/aset_eksternal.py --kit loft    # hanya satu kit (loft | street | look)
+  .venv/bin/python scripts/aset_eksternal.py --kit loft    # hanya satu kit (loft | street | streetlife | look)
 
 Semua aset Poly Haven berlisensi CC0 1.0 (domain publik, tanpa atribusi wajib); penulis tetap dicatat.
 Hasil: assets/external/polyhaven/<id>/..., assets/external/aset.json, assets/external/LISENSI_ASET.md"""
@@ -66,6 +66,21 @@ ASSETS = [
     ("modular_street_seating", "model", "bangku jalan", "1k", "street"),
     ("rollershutter_door", "model", "pintu gulung toko", "1k", "street"),
     ("security_light", "model", "lampu dinding (practical)", "1k", "street"),
+    ("outdoor_table_chair_set_01", "model", "teras kafe: meja lipat kayu + 2 kursi", "1k", "streetlife"),
+    ("standing_chalkboard_01", "model", "papan kapur A-frame (teks cerita)", "1k", "streetlife"),
+    ("planter_box_01", "model", "pot kayu panjang untuk bunga/semak", "1k", "streetlife"),
+    ("wooden_crate_02", "model", "peti buah di depan toko", "1k", "streetlife"),
+    ("food_apple_01", "model", "buah: apel (lapak buah)", "1k", "streetlife"),
+    ("food_lime_01", "model", "buah: jeruk nipis (lapak buah)", "1k", "streetlife"),
+    ("food_pomegranate_01", "model", "buah: delima (lapak buah)", "1k", "streetlife"),
+    ("food_kiwi_01", "model", "buah: kiwi (lapak buah)", "1k", "streetlife"),
+    ("flower_gazania", "model", "bunga oranye (toko bunga, pot)", "1k", "streetlife"),
+    ("flower_ursinia", "model", "bunga kuning (toko bunga, pot)", "1k", "streetlife"),
+    ("cardboard_box_01", "model", "kardus pengiriman", "1k", "streetlife"),
+    ("trashbag", "model", "kantong sampah di trotoar", "1k", "streetlife"),
+    ("hand_truck", "model", "troli barang kurir", "1k", "streetlife"),
+    ("plastic_crate_02", "model", "krat plastik", "1k", "streetlife"),
+    ("island_tree_02", "model", "pohon jalan (zaitun) di lubang pohon", "1k", "streetlife"),
     # ---- kit 'look' (HDRI: langit eksterior + pemandangan jendela + pantulan)
     ("canary_wharf", "hdri", "langit siang kota: pemandangan jendela & cahaya langit", "2k", "look"),
     ("the_sky_is_on_fire", "hdri", "langit senja dramatis (jalan kota sore)", "2k", "look"),
@@ -129,7 +144,7 @@ def fetch(aid, kind, res="1k"):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--cek", action="store_true")
-    ap.add_argument("--kit", default=None, help="hanya aset kit ini (loft | street | look)")
+    ap.add_argument("--kit", default=None, help="hanya aset kit ini (loft | street | streetlife | look)")
     a = ap.parse_args()
     items = [(t + (None, None))[:5] for t in ASSETS]
     if a.kit:

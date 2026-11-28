@@ -19,3 +19,7 @@ assets:
      styles: [hybrid_cartoon], tags: [gltf_instancing, variants, reskin, pbr_materials, anti_tiling, license_tracking]}
   - {id: env.backdrop_skyline, category: environment, source: engine/sets/backdrop.py, license: project-original, version: 1,
      styles: [hybrid_cartoon], tags: [skyline, window_view, aerial_haze]}
+  - {id: font.permanent_marker, category: font, source: assets/fonts/PermanentMarker-Regular.ttf, license: Apache-2.0,
+     version: 1, styles: ["*"], tags: [chalk, signage, handwritten], note: "Google Fonts (Font Diner); chalkboard lettering"}
+  - {id: env.streetscape, category: environment, source: engine/sets/streetscape.py, license: project-original, version: 1,
+     styles: [hybrid_cartoon], tags: [street_life, cafe_terrace, fruit_stand, florist, kerb_trees, chalkboard, awnings]}

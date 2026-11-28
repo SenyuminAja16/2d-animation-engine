@@ -19,3 +19,13 @@ Tools: `environment.list`, `environment.inspect`, `scene.place`, `scene.move`, `
 - New environments are engine code (engine/sets/<name>.py with build(cfg, env, M, avoid) + an entry in
   engine/locations.py + capabilities.yaml). That is engine work: do it deliberately, generic (no story-specific
   geometry), and verify with stills; `environment.create` is deferred as a runtime tool.
+
+## Street life and the story's hero shop (city_street, 2026-11-28)
+- Every shop dresses its pavement by type (from its name): CAFE/BAKERY/TEA HOUSE -> terrace (striped awning, bistro
+  tables with cups, A-frame chalkboard, flower boxes, blade sign, lit interior with counter/espresso/menu);
+  GROCERY/DELI -> fruit stand; FLOWERS -> flower boxes + buckets. The kerb gets trees, bike hoops, news boxes, signs.
+- Put the story's event at a designed place: `options.feature: {kind: cafe, side: left, y: 8, name: "CORNER CAFE",
+  sign: [FREE COFFEE, TOMORROW], sign_at: [x, y], sign_rot: 90}`. Hero objects can also be placed as props:
+  `chalkboard` (text), `fruit_stand`, `flower_box`, `delivery_stack`, `cafe_set`.
+- Move lamps that land behind a hero's head with `lamps_left` / `lamps_right`.
+- Morning light rakes from the north-east: the left (x<0) pavement is sunlit; shoot faces from the north or west side.

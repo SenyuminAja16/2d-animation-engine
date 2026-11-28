@@ -35,3 +35,13 @@ editorial), so they are not used by the downloader. ambientCG (CC0) would also w
 ## Render-time cost (local RTX 3050 Ti laptop)
 Build with probe bake: about 60 s. 1080x1920 still at 64 samples: about 9 s. Eevee vs Cycles on the same loft view
 (540x960): Eevee 7.5-12.6 s, Cycles 128 spp + OIDN 30-146 s with a character-shader substitute. Eevee stays the renderer.
+
+## Visual transformation pass (street life, story staging)
+* `engine/sets/streetscape.py`: frontages by shop type (cafe terrace with interior, fruit stand, florist, delivery
+  clutter), kerb zone (trees in grates, bike hoops, news boxes, parking signs, bins, hydrants), striped awnings, blade
+  signs, A-frame chalkboard with chalk text (Permanent Marker, Apache-2.0), placeable street props.
+* `city_street`: `feature` option puts the story's hero shop where the story happens; new 'sunny storefront' morning
+  profile (warm NE sun 40 deg raking the street, HDRI rotated to match, face ambient lifted, bounce probes around the
+  story); warmer pavers; shop interiors warm and dim by day. `atmosfer`: `warna_matahari` (sun colour).
+* 15 more CC0 Poly Haven assets (`--kit streetlife`, ~71 MB incl. a 46 MB street tree).
+* Demo: `projects/visual_story_cafe` ("Free Coffee Tomorrow", 9.7 s, 4 shots).
