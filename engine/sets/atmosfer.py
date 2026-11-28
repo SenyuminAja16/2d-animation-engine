@@ -92,18 +92,35 @@ def build(cfg, interior=False):
         from palette import to_rgb
         hor = B.srgb(to_rgb(cfg["warna_cakrawala"]))
 
-    # --- langit gradasi (+ bintang malam)
+    # --- langit gradasi (+ bintang malam)   | Studio visual overhaul: atau HDRI berlisensi (latar.hdri)
     world = bpy.data.worlds.new("langit"); B.scene().world = world; world.use_nodes = True
     wn = world.node_tree.nodes; wl = world.node_tree.links.new
     bg = wn["Background"]
     tc = wn.new("ShaderNodeTexCoord")
-    sep = wn.new("ShaderNodeSeparateXYZ"); wl(tc.outputs["Generated"], sep.inputs[0])
-    ramp = wn.new("ShaderNodeValToRGB")
-    ramp.color_ramp.elements[0].position, ramp.color_ramp.elements[0].color = 0.0, (*hor, 1)
-    ramp.color_ramp.elements[1].position, ramp.color_ramp.elements[1].color = 0.45, (*top, 1)
-    wl(sep.outputs["Z"], ramp.inputs["Fac"])
-    out = ramp.outputs["Color"]
-    if waktu == "malam" and cuaca == "cerah" and cfg.get("bintang", True):
+    hdri = _hdri_image(cfg.get("hdri"))
+    hdri_sun = None
+    if hdri is not None:
+        mp = wn.new("ShaderNodeMapping")
+        mp.inputs["Rotation"].default_value = (0, 0, math.radians(float(cfg.get("hdri_putar", 0.0))))
+        wl(tc.outputs["Generated"], mp.inputs["Vector"])
+        et = wn.new("ShaderNodeTexEnvironment"); et.image = hdri
+        wl(mp.outputs["Vector"], et.inputs["Vector"])
+        hs = wn.new("ShaderNodeHueSaturation")                     # langit kartun cerah: saturasi dapat dinaikkan
+        hs.inputs["Saturation"].default_value = float(cfg.get("hdri_saturasi", 1.0))
+        wl(et.outputs["Color"], hs.inputs["Color"])
+        out = hs.outputs["Color"]
+        sky_s = float(cfg.get("hdri_latar", sky_s))                # kuat langit yang terlihat kamera
+        pr["amb"] = float(cfg.get("hdri_kuat", pr["amb"]))          # kuat cahaya langit pada adegan
+        if cfg.get("hdri_matahari", True):
+            hdri_sun = _hdri_sun_dir(hdri, float(cfg.get("hdri_putar", 0.0)))
+    else:
+        sep = wn.new("ShaderNodeSeparateXYZ"); wl(tc.outputs["Generated"], sep.inputs[0])
+        ramp = wn.new("ShaderNodeValToRGB")
+        ramp.color_ramp.elements[0].position, ramp.color_ramp.elements[0].color = 0.0, (*hor, 1)
+        ramp.color_ramp.elements[1].position, ramp.color_ramp.elements[1].color = 0.45, (*top, 1)
+        wl(sep.outputs["Z"], ramp.inputs["Fac"])
+        out = ramp.outputs["Color"]
+    if hdri is None and waktu == "malam" and cuaca == "cerah" and cfg.get("bintang", True):
         vor = wn.new("ShaderNodeTexVoronoi"); vor.inputs["Scale"].default_value = 260
         wl(tc.outputs["Generated"], vor.inputs["Vector"])
         st = wn.new("ShaderNodeMath"); st.operation = "LESS_THAN"; st.inputs[1].default_value = 0.035
@@ -130,31 +147,80 @@ def build(cfg, interior=False):
         size, center = ((12, 22, 3.2), (0, -3.5, 1.6)) if interior else ((160, 240, 50), (0, 50, 24))
         B.box("kabut", center, size, fm)
 
-    # --- matahari / bulan
+    # --- matahari / bulan (HDRI: arah dari piksel paling terang langit -> bayangan searah dengan langit yang tampak)
+    if hdri_sun is not None:
+        elev, azim = hdri_sun
+        elev = max(float(cfg.get("hdri_elev_min", 8.0)), min(70.0, elev))
+    if "elev_matahari" in cfg:
+        elev = float(cfg["elev_matahari"])
+    if "azim_matahari" in cfg:
+        azim = float(cfg["azim_matahari"])
+    if "kuat_matahari" in cfg:
+        sun_s = float(cfg["kuat_matahari"])
     rot = (math.radians(90 - elev), 0, math.radians(azim))
     sun = B.light("SUN", (0, 0, 30), sun_s, sun_c, rot=rot)
     sun.data.angle = math.radians(1.5 if cuaca == "cerah" else 15)
     d = Vector((0, 0, -1)); d.rotate(sun.rotation_euler)            # arah cahaya
-    if cuaca == "cerah" and not interior:
+    if cuaca == "cerah" and not interior and hdri is None:
         if waktu == "malam" and cfg.get("bulan", True):
             B.ball("bulan", (22, 150, 52), 5.5, B.glow("bulan", (1.0, 0.95, 0.8), 8), 3)
         elif waktu in ("pagi", "senja"):
             p = -d * 260 + Vector((0, 0, 8))
             B.ball("matahari", p, 9, B.glow("matahari", sun_c, 25), 3)
-    if waktu != "malam" and not interior and cfg.get("awan", True):
+    if waktu != "malam" and not interior and cfg.get("awan", True) and hdri is None:
         clouds(waktu, cuaca)
     env = {"waktu": waktu, "cuaca": cuaca, "malam": night, "gelap": waktu == "malam", "preset": name,
            "warna_lampu": pr.get("lamp_color", (1.0, 0.7, 0.4)),
            "basah": float(cfg.get("basah", 0.95 if cuaca == "hujan" else 0.85 if cuaca == "habis_hujan" else
                                   {"malam": 0.5, "senja": 0.25, "pagi": 0.1}.get(waktu, 0.0) + (0.25 if cuaca in ("mendung", "kabut") else 0))),
-           "hujan": cuaca == "hujan", "emisi_tokoh": 0.4 if waktu == "malam" else (0.3 if waktu == "senja" else 0.12)}
+           "hujan": cuaca == "hujan", "emisi_tokoh": 0.4 if waktu == "malam" else (0.3 if waktu == "senja" else 0.12),
+           "hdri": cfg.get("hdri") if hdri is not None else None, "matahari": (elev, azim, sun_s)}
     # shader tokoh (bl_utils.char_mat): lantai ambien bertint, kepekaan cahaya, plafon terang
     look = dict(TOKOH_LOOK.get(name, TOKOH_LOOK["siang_cerah"]))
     look.update(cfg.get("tokoh_cahaya", {}) or {})
     look["ambien"] = tuple(look["ambien"])
     env["tokoh_look"] = look
-    B.scene().view_settings.exposure = {"pagi": -0.2, "siang": -0.4, "senja": 0.0, "malam": 0.0}[waktu]
+    B.scene().view_settings.exposure = float(cfg.get("eksposur", {"pagi": -0.2, "siang": -0.4, "senja": 0.0, "malam": 0.0}[waktu]))
     return env
+
+
+# ------------------------------------------------------------------ Studio visual overhaul: HDRI (Poly Haven CC0)
+HDRI_DIR = __import__("pathlib").Path(__file__).resolve().parents[2] / "assets" / "external" / "polyhaven"
+
+
+def _hdri_image(hdri_id):
+    if not hdri_id:
+        return None
+    d = HDRI_DIR / str(hdri_id)
+    f = next(iter(sorted(d.glob("*.hdr"))), None) if d.exists() else None
+    if f is None:
+        print("HDRI_TIDAK_ADA", hdri_id, "-> langit gradasi")
+        return None
+    return bpy.data.images.load(str(f), check_existing=True)
+
+
+def _hdri_sun_dir(img, rot_deg):
+    """(elevasi, azimut) derajat dari piksel paling terang (rerata 0.5% teratas, bobot luminans) di belahan atas HDRI.
+    Azimut dalam konvensi PRESETS (arah datang cahaya, rotasi Z lampu SUN) setelah rotasi latar hdri_putar."""
+    import numpy as np
+    w, h = img.size
+    px = np.empty(w * h * 4, dtype=np.float32)
+    img.pixels.foreach_get(px)
+    a = px.reshape(h, w, 4)[h // 2:, :, :3]                  # baris bawah gambar = bawah; ambil belahan langit
+    lum = a @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
+    thr = np.quantile(lum, 0.995)
+    ys, xs = np.nonzero(lum >= thr)
+    wgt = lum[ys, xs]
+    v = (ys.astype(np.float64) + h // 2 + 0.5) / h                # 0 = bawah, 1 = atas
+    u = (xs.astype(np.float64) + 0.5) / w
+    elev = (v - 0.5) * 180.0
+    phi = (u - 0.5) * 2 * math.pi              # equirect Blender: phi = atan2(d.y, -d.x)  ->  d = (-cos phi, sin phi)
+    dx, dy = np.average(-np.cos(phi), weights=wgt), np.average(np.sin(phi), weights=wgt)
+    # Mapping (rotasi Z = r) memutar arah pandang sebelum lookup: piksel arah p tampak di arah dunia R(-r) p
+    to_sun_az = math.degrees(math.atan2(dy, dx)) - rot_deg
+    el = float(np.average(elev, weights=wgt))
+    # lampu SUN rot=(90-elev, 0, rz): arah ke matahari = azimut rz-90  ->  rz = azimut + 90
+    return el, to_sun_az + 90.0
 
 
 def clouds(waktu, cuaca):

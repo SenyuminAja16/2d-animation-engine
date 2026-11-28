@@ -3,9 +3,9 @@
 # (license: project-original). External files must carry their upstream license.
 assets:
   - {id: env.modern_apartment, category: environment, source: engine/sets/modern_apartment.py, license: project-original,
-     version: 1, styles: [hybrid_cartoon], tags: [interior, modern, apartment, kitchen, living_room, city_view]}
+     version: 2, styles: [hybrid_cartoon], tags: [interior, modern, apartment, kitchen, living_room, city_view]}
   - {id: env.city_street, category: environment, source: engine/sets/city_street.py, license: project-original,
-     version: 1, styles: [hybrid_cartoon], tags: [exterior, modern, street, downtown, shops, crosswalk]}
+     version: 2, styles: [hybrid_cartoon], tags: [exterior, modern, street, downtown, shops, crosswalk]}
   - {id: props.modern, category: prop_family, source: engine/sets/modern_props.py, license: project-original, version: 1,
      styles: [hybrid_cartoon], tags: [kitchen_island, cafe_table, modern_sofa, bar_stool, floor_lamp, bookshelf, wall_art,
                                        coffee_machine, planter, bus_stop, hydrant]}
@@ -13,3 +13,9 @@ assets:
      license: project-original, version: 1, styles: [hybrid_cartoon], tags: [diverse, modern_wardrobe]}
   - {id: font.poppins_bold, category: font, source: assets/fonts/Poppins-Bold.ttf, license: OFL-1.1, version: 1, styles: ["*"],
      tags: [subtitles]}
+  - {id: lookdev.studio_visual, category: engine_module, source: engine/sets/lookdev.py, license: project-original, version: 1,
+     styles: [hybrid_cartoon], tags: [baked_light_probe, soft_shadows, gi, render_quality]}
+  - {id: lib.assetlib_pbr, category: engine_module, source: engine/sets/assetlib.py, license: project-original, version: 1,
+     styles: [hybrid_cartoon], tags: [gltf_instancing, variants, reskin, pbr_materials, anti_tiling, license_tracking]}
+  - {id: env.backdrop_skyline, category: environment, source: engine/sets/backdrop.py, license: project-original, version: 1,
+     styles: [hybrid_cartoon], tags: [skyline, window_view, aerial_haze]}

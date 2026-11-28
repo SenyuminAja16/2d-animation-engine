@@ -78,6 +78,12 @@ loc_name = locations.location_name(latar)
 loc_name = "jalan_kota" if loc_name == "jalan_malam" else loc_name
 meta = locations.get(loc_name)
 set_mod = __import__(loc_name)
+# Studio visual overhaul: per-location look defaults (HDRI sky, sun through the window, exposure) per time of day.
+# Explicit story/production values always win; legacy sets without LOOK are unchanged.
+_look = (getattr(set_mod, "LOOK", {}) or {}).get(latar.get("waktu", "malam"), {})
+if _look and latar.get("look", "auto") != "legacy":
+    latar = {**_look, **latar}
+    plan["latar"] = latar
 env = atmosfer.build(latar, interior=meta["dalam"])
 M = kit.Mats(env)
 for wm in M.win_on:                                           # terang jendela ruko/rumah (latar.terang_jendela)
@@ -90,6 +96,15 @@ for p in latar.get("properti", []):
     kit.build_prop(dict(p), M, env, info, meta["lantai"])
 AUS_REPORT = kit.wear_pass(latar)                               # Phase 4.1-C2: variasi & aus material (sebelum tokoh)
 print("AUS", AUS_REPORT.get("jumlah"))
+LOOKDEV = info.get("lookdev")                                   # Studio visual overhaul: probes dipanggang sebelum tokoh dibuat
+LOOKDEV_REPORT = {}
+if LOOKDEV:
+    import lookdev  # noqa: E402
+    if LOOKDEV.get("probe_bounds") and latar.get("probe", True):
+        LOOKDEV_REPORT["probe"] = lookdev.probes(LOOKDEV["probe_bounds"], {**LOOKDEV, **(latar.get("lookdev") or {})})
+    import assetlib  # noqa: E402
+    LOOKDEV_REPORT["aset"] = assetlib.REPORT
+    print("ASET", json.dumps(assetlib.REPORT))
 
 # ------------------------------------------------------------------ kamera
 cam_d = bpy.data.cameras.new("Cam"); cam = bpy.data.objects.new("Cam", cam_d)
@@ -350,6 +365,19 @@ for key, val in (("Strength", float(bloom["kuat"])), ("Size", float(bloom["ukura
 ct.links.new(rl.outputs["Image"], gl.inputs["Image"])
 ct.links.new(gl.outputs["Image"], comp.inputs["Image"])
 
+# Studio visual overhaul: foreground layering per shot (shot.foreground / latar_depan). A framing object close to the
+# lens on one side of the frame (out of focus with the shot's DOF), visible only during that shot. Generic: the object
+# comes from the location's FOREGROUND list (licensed assets) unless the shot names an asset id.
+FG_REPORT = []
+if any(s_.get("latar_depan") for s_ in plan.get("shots", [])):
+    import foreground  # noqa: E402
+    FG_REPORT = foreground.apply(plan, cam, sc, getattr(set_mod, "FOREGROUND", None), meta["dalam"],
+                                 lambda x, y: meta["lantai"](x) if callable(meta.get("lantai")) else 0.0)
+    print("LATAR_DEPAN", json.dumps(FG_REPORT))
+
+if LOOKDEV:                                                      # kualitas render (setelah semua lampu ada)
+    LOOKDEV_REPORT["quality"] = lookdev.quality(sc, {**LOOKDEV, **(latar.get("lookdev") or {})})
+    Path(blend_out).with_name("lookdev.json").write_text(json.dumps(LOOKDEV_REPORT, indent=1, default=str))
 sc.render.image_settings.file_format = "PNG"
 sc.render.image_settings.color_mode = "RGB"
 bpy.ops.wm.save_as_mainfile(filepath=blend_out)

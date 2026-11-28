@@ -186,8 +186,22 @@ def _finish(o, name, material, parent):
     return o
 
 
+def metric_uv(bm):
+    """Studio visual overhaul: UV metrik (1 unit UV = 1 m) per sisi, diproyeksikan ke sumbu dominan normalnya.
+    Tekstur PBR (engine/sets/pbr.py) memakai UV ini -> skala ubin sama di semua objek & peta normal punya tangen."""
+    uv = bm.loops.layers.uv.verify()
+    for f in bm.faces:
+        n = f.normal
+        ax = max(range(3), key=lambda i: abs(n[i]))
+        for lp in f.loops:
+            c = lp.vert.co
+            lp[uv].uv = (c.y, c.z) if ax == 0 else ((c.x, c.z) if ax == 1 else (c.x, c.y))
+
+
 def _obj(name, bm, loc, rot, smooth=False):
     """buat objek langsung dari bmesh (tanpa bpy.ops: tetap cepat walau adegan berisi ribuan objek)"""
+    bm.normal_update()
+    metric_uv(bm)
     me = bpy.data.meshes.new(name)
     bm.to_mesh(me); bm.free()
     if smooth:

@@ -7,7 +7,9 @@ Palette: muted, contemporary (oak, charcoal, sage, terracotta, cream) -- clean l
 """
 import math
 
+import assetlib as A
 import bl_utils as B
+import pbr
 
 KINDS = ("kitchen_island", "cafe_table", "modern_sofa", "bar_stool", "floor_lamp", "bookshelf", "wall_art",
          "coffee_machine", "planter", "bus_stop", "hydrant")
@@ -35,8 +37,10 @@ def build(kind, p, M, env, info, root, x, y, gz, rot, c, rnd):
         # counter 0.92 m: cabinet body + overhanging stone top; long axis = local y
         w, d = p.get("ukuran", [1.8, 0.8])
         h = float(p.get("tinggi", 0.92))
-        body = B.mat("island_cabinet", c(SAGE), 0.55)
-        top = B.mat("island_quartz", B.srgb(CREAM), 0.25)
+        # visual overhaul: lacquered body + real marble top (PBR, CC0); legacy flat colours when textures are absent
+        body = B.mat("island_cabinet_" + str(p.get("warna", "")), c((48, 62, 58)), 0.42)
+        top = pbr.material("island_marble", "marble_01", tile=1.2, rough=0.18, rough_mul=0.3, normal=0.3, antitile=0.4,
+                           macro=0.04, coat=0.3) or B.mat("island_quartz", B.srgb(CREAM), 0.25)
         B.box("island_body", (0.06, 0, (h - 0.04) / 2), (d - 0.12, w - 0.04, h - 0.04), body, **P)
         B.box("island_top", (0, 0, h - 0.02), (d, w, 0.04), top, **P)
         B.box("island_kick", (0.06, 0, 0.04), (d - 0.18, w - 0.1, 0.08), B.mat("plinth_dark", B.srgb(CHARCOAL), 0.6), **P)
@@ -63,6 +67,14 @@ def build(kind, p, M, env, info, root, x, y, gz, rot, c, rnd):
         _table_anchors(p, x, y, gz, rot, h, [(0.0, 0.0), (0.0, -r * 0.5), (0.0, r * 0.5)])
         return
     if kind == "modern_sofa":
+        # visual overhaul: licensed leather sofa (CC0) + throw pillows when downloaded. Prop front = local -x
+        # (asset front = -y -> asset rot -90 under the prop root). Seat anchors stay in engine/seats.py.
+        if A.available("sofa_02") and p.get("stil", "asset") == "asset":
+            A.place("sofa_02", (0.0, 0.0, 0.0), -90, fit={"width": 2.0}, parent=root, name=p.get("nama", "sofa"))
+            for k, dy in enumerate((-0.62, 0.66)):
+                A.place("throw_pillows_01", (0.12, dy, 0.42), -90 + (8 if k else -10), parts=["throw_pillows_01_pillow0" + str(k + 1)],
+                        scale=0.62, parent=root, tilt=(0, -14, 0))
+            return
         # low, boxy fabric sofa; seat top 0.46 m (seats.py 'modern_sofa'); back at +x
         fab = B.mat("sofa_fabric_" + str(p.get("warna", "grey")), c((132, 136, 140)), 0.95)
         dark = B.mat("sofa_leg", B.srgb((60, 44, 32)), 0.5)
@@ -178,6 +190,8 @@ def build(kind, p, M, env, info, root, x, y, gz, rot, c, rnd):
         t.location = (-0.43, -L / 2 - 0.3, 2.45)
         return
     if kind == "hydrant":
+        if A.place("fire_hydrant", (0, 0, 0), float(p.get("putar", 0)), parts=p.get("varian"), parent=root):
+            return
         red = B.mat("hydrant_red", c((188, 36, 30)), 0.45)
         B.cyl("hydrant_body", (0, 0, 0.3), 0.1, 0.5, red, verts=16, **P)
         B.cyl("hydrant_base", (0, 0, 0.04), 0.14, 0.08, red, verts=16, **P)

@@ -1,125 +1,287 @@
-"""Location 'city_street' (studio Style 01, international): downtown street -- glass storefronts with English
-signage, mid-rise facades, crosswalk, LED street lamps, planters, bus stop, hydrant.
+"""Location 'city_street' (studio Style 01, international) -- VISUAL OVERHAUL kit (2026-11-28).
 
-Coordinates (same convention as jalan_kota): asphalt x=-4..4, sidewalks x=+-4..+-7 (0.15 m kerb),
-storefronts at x=+-7.5, street runs along Y (-25..90). Crosswalk at y=crosswalk_y (default 6).
-Options: shop_names (list), crosswalk_y, bus_stop (bool), lamps_left / lamps_right (y lists), color_palette (warm|cool)."""
+A dense downtown block: modular apartment facades (CC0 kit, re-skinned plaster colours / red brick) with storefronts,
+fire escapes, AC units and wall lights; classic street lamps, hydrants, bins, benches, utility boxes, manholes,
+parked cars at the kerb; a modelled skyline beyond; real sky (HDRI) with a sun aligned to it.
+
+Coordinates unchanged (existing productions keep working): asphalt x=-4..4, sidewalks x=+-4..+-7.5 (0.15 m kerb),
+facades at x=+-7.5, street along Y (-25..90), crosswalk at y=crosswalk_y (default 6), lamp poles at x=+-4.5.
+Options: shop_names (list), crosswalk_y, bus_stop (bool), lamps_left / lamps_right (y lists),
+         color_palette (warm|cool), parked_cars (bool, default true), storeys [min, max] (default [3, 5]),
+         fire_escapes (bool, default true), dressing (0..1)."""
 import math
 import random
 
+import assetlib as A
 import bl_utils as B
 import kit
+import pbr
 
 SHOPS = ["CAFE", "BOOKS", "PHARMACY", "BAKERY", "FLOWERS", "DELI", "BIKES", "RECORDS", "GROCERY", "TAILOR",
          "NOODLE BAR", "OPTICIAN", "GALLERY", "LAUNDROMAT", "TEA HOUSE", "HARDWARE"]
 Y0, Y1 = -25, 90
-FACADES = {"warm": [(196, 110, 82), (232, 214, 186), (150, 92, 70), (214, 190, 150), (120, 110, 100), (236, 228, 214)],
-           "cool": [(120, 136, 150), (208, 212, 214), (86, 96, 110), (176, 186, 190), (60, 66, 74), (226, 228, 228)]}
+FX = 7.5                                    # facade plane |x|
+BAY = 3.0                                   # facade kit bay width (m) == storey height
+FAC = "modular_urban_apartments_facade"
+PAINT = {"warm": [(0.86, 0.8, 0.68), (0.62, 0.68, 0.58), (0.86, 0.66, 0.42), (0.9, 0.88, 0.84), (0.7, 0.44, 0.36)],
+         "cool": [(0.6, 0.66, 0.74), (0.88, 0.88, 0.86), (0.5, 0.58, 0.6), (0.74, 0.78, 0.84), (0.42, 0.44, 0.5)]}
 AWNING = [(40, 74, 62), (150, 46, 48), (36, 52, 86), (196, 150, 60), (60, 60, 64)]
+WINDOWS = ["centered_large", "centered_small", "centered_double"]
+
+FOREGROUND = ["street_lamp_01", "fire_hydrant", "metal_trash_can"]   # shot.foreground: auto
+
+LOOK = {
+    "pagi":  {"hdri": "kloofendal_48d_partly_cloudy_puresky", "hdri_putar": 205, "hdri_kuat": 1.0, "hdri_latar": 1.05,
+              "hdri_saturasi": 1.2, "hdri_matahari": False, "elev_matahari": 38, "azim_matahari": 30,
+              "kuat_matahari": 6.5, "eksposur": 0.35, "efek": []},
+    "siang": {"hdri": "kloofendal_48d_partly_cloudy_puresky", "hdri_putar": 195, "hdri_kuat": 1.0, "hdri_latar": 1.05,
+              "hdri_saturasi": 1.2, "hdri_matahari": False, "elev_matahari": 58, "azim_matahari": 40,
+              "kuat_matahari": 6.5, "eksposur": 0.15, "efek": []},
+    "senja": {"hdri": "the_sky_is_on_fire", "hdri_putar": 24, "hdri_kuat": 0.8, "hdri_latar": 1.25, "hdri_saturasi": 1.25,
+              "hdri_matahari": False, "elev_matahari": 7, "azim_matahari": 182, "kuat_matahari": 6.0, "eksposur": 0.25,
+              "efek": []},            # golden hour straight down the street: backlight, long shadows, glowing far end
+    "malam": {"hdri": "shanghai_bund", "hdri_putar": 0, "hdri_kuat": 0.35, "hdri_latar": 0.6, "hdri_matahari": False,
+              "kuat_matahari": 0.1, "eksposur": 0.3},
+}
 
 
-def _led_lamp(M, env, x, y, side):
-    """slim LED street lamp: tapered pole + flat head; cool-white at night (no large glow sprites)"""
-    pole = M.pole
-    B.cyl("led_pole", (x, y, 3.0), 0.06, 6.0, pole, verts=10)
-    B.box("led_arm", (x - side * 0.7, y, 6.0), (1.4, 0.07, 0.06), pole)
-    head = B.glow("led_head", (0.88, 0.94, 1.0), 18) if env["malam"] else B.mat("led_head_off", (0.8, 0.82, 0.84), 0.3)
-    B.box("led_head", (x - side * 1.35, y, 5.97), (0.6, 0.22, 0.05), head)
-    if env["malam"]:
-        s = B.light("SPOT", (x - side * 1.35, y, 5.9), 900, (0.86, 0.92, 1.0), 0.12, spot=(math.radians(120), 0.8))
-        B.light("POINT", (x - side * 1.35, y, 5.6), 30, (0.86, 0.92, 1.0), 0.3)
-        return s
-    return None
+# ------------------------------------------------------------------ helpers
+def _frame(sx, y_lo, y_hi):
+    """facade placement for a bay spanning y_lo..y_hi on side sx: (origin y, rotation). Kit pieces face -Y with their
+    origin at the right-bottom-front corner; rot 90 faces +x (left side), -90 faces -x (right side)."""
+    return (y_hi, 90.0) if sx < 0 else (y_lo, -90.0)
 
 
-def _storefront(M, env, rnd, sx, y, w, h, wall_m, name, glass, frame, awning_m, sign_m, night):
-    fx, nx = sx * 7.5, -sx
-    B.box("facade", (sx * 10.5, y + w / 2, h / 2), (6, w - 0.12, h), wall_m)
-    gw = w - 0.6
-    # ground-floor shopfront: dark interior box + glass + slim frame + door
-    B.box("shop_interior", (fx + sx * 0.6, y + w / 2, 1.5), (1.0, gw, 2.9),
-          B.glow("shop_glow", (1.0, 0.86, 0.66), 2.2) if night else B.mat("shop_inside", (0.16, 0.14, 0.12), 0.8))
-    B.box("shop_glass", (fx + sx * 0.02, y + w / 2, 1.5), (0.02, gw, 2.9), glass, bevel=0)
-    for k in range(3):
-        B.box("shop_mullion", (fx, y + 0.3 + k * gw / 2, 1.5), (0.06, 0.05, 2.95), frame)
-    B.box("shop_frame_top", (fx, y + w / 2, 2.98), (0.08, gw + 0.05, 0.08), frame)
-    B.box("shop_stallriser", (fx, y + w / 2, 0.2), (0.1, gw, 0.4), frame)
-    # fascia sign with the shop name (English), lit at night
-    B.box("fascia", (fx + nx * 0.04, y + w / 2, 3.35), (0.08, gw, 0.55), sign_m)
-    t = B.text(name, (fx + nx * 0.1, y + w / 2, 3.35), 0.32, B.glow("sign_letters", (1.0, 0.97, 0.9), 6) if night
+def _skins(env, palette):
+    """per-building wall skins: kit plaster (as authored), tinted plasters, red brick (PBR, wall-projected)"""
+    out = [None]
+    if not A.available(FAC):
+        return out
+    A.part_collection(FAC, ["wall_standard_standard_01"], "origin")
+    import bpy
+    base = next((m for m in bpy.data.materials if FAC in m.name and "plaster" in m.name), None)
+    if base is not None:
+        out += [{"_plaster": A.tinted(base, c, repaint=True)} for c in PAINT.get(palette, PAINT["warm"])]
+    brick = pbr.material("street_brick", "red_brick_03", tile=None, coords="wall", rough=0.85, normal=1.0, antitile=0.3,
+                         macro=0.12, ao=0.6, sat=1.1)
+    if brick is not None:
+        out.insert(3, {"_plaster": brick})
+    return out
+
+
+def _interior_mat(night, seed):
+    """what you see behind the window glass: a dark room, some windows lit at night"""
+    import backdrop
+    return backdrop._tower_mat(f"room_behind{seed}", "stone", (0.05, 0.045, 0.04), night, (0.0, 0.0, 0.0), 1e5, 2e5,
+                               lit=0.4, seed=seed)
+
+
+def _building(env, rnd, sx, y0, nb, storeys, skin, shop, name, mats, dens, fire_escape):
+    """one building of nb bays starting at y0 on side sx. -> (y_end, info)"""
+    night = env["gelap"]
+    wtype = rnd.choice(WINDOWS)
+    y1 = y0 + nb * BAY
+    xf = sx * FX
+    top = storeys * BAY
+    # massing behind the facade: interior backing (dark rooms / lit at night), then the building body & roof
+    z0 = BAY if shop else 0.0                                              # shops: open ground floor (see _shopfront)
+    B.box("room_backing", (sx * (FX + 0.7), (y0 + y1) / 2, (z0 + top) / 2), (0.05, nb * BAY, top - z0), mats["rooms"], bevel=0)
+    body = mats["side"] if skin is None else next(iter(skin.values()))
+    B.box("building_body", (sx * (FX + 6.5), (y0 + y1) / 2, (z0 + top) / 2), (11.5, nb * BAY - 0.02, top - z0), body, bevel=0)
+    if shop:
+        B.box("building_body", (sx * (FX + 7.3), (y0 + y1) / 2, BAY / 2), (9.9, nb * BAY - 0.02, BAY), body, bevel=0)
+        for yy in (y0 + 0.1, y1 - 0.1):
+            B.box("shop_side", (sx * (FX + 1.2), yy, BAY / 2), (2.4, 0.2, BAY), mats["shop_back"], bevel=0)
+    B.box("roof", (sx * (FX + 4.0), (y0 + y1) / 2, top + 0.05), (8.0, nb * BAY, 0.1), mats["roof"], bevel=0)
+    for yy in (y0 + 0.02, y1 - 0.02):                                     # close the gap facade -> body at the ends
+        B.box("building_end", (sx * (FX + 0.4), yy, top / 2), (0.75, 0.04, top), body, bevel=0)
+    door_bay = rnd.randrange(nb)
+    for k in range(nb):
+        oy, rot = _frame(sx, y0 + k * BAY, y0 + (k + 1) * BAY)
+        for s in range(storeys):
+            z = s * BAY
+            if s == 0:
+                if shop:
+                    continue
+                if k == door_bay:
+                    A.place(FAC, (xf, oy, z), rot, parts=["wall_door_centered_large_01", "door_centered_large_01"],
+                            anchor="origin", skin=skin)
+                    A.place("security_light", A.local_to_world((xf, oy, 0), rot, (-1.5, 0.05, 3.1)), rot)
+                    if night:
+                        p = A.local_to_world((xf, oy, 0), rot, (-1.5, -0.45, 2.75))
+                        B.light("POINT", p, 40, (1.0, 0.76, 0.48), 0.08)
+                else:
+                    A.place(FAC, (xf, oy, z), rot, parts=["wall_standard_standard_01"], anchor="origin", skin=skin)
+                    r = rnd.random()
+                    if r < 0.35:
+                        A.place("rollershutter_door", A.local_to_world((xf, oy, 0), rot, (-1.5, -0.02, 0)), rot,
+                                parts="graffiti" if rnd.random() < 0.35 else "plain", scale=1.15)
+                    elif r < 0.55:
+                        A.place("utility_box_01", A.local_to_world((xf, oy, 0), rot, (-1.5, -0.3, 0)), rot)
+                A.place(FAC, (xf, oy, 0), rot, parts=["base_standard_01"], anchor="origin", skin=skin)
+                continue
+            suf = "_01" if s == 1 else ("_03" if s == storeys - 1 else "_02")
+            A.place(FAC, (xf, oy, z), rot, parts=[f"wall_window_{wtype}{suf}", f"window_{wtype}{suf}"], anchor="origin",
+                    skin=skin)
+            if 0 < s < storeys - 1 and rnd.random() < 0.18 * dens:        # AC unit under a window
+                A.place("exterior_aircon_unit", A.local_to_world((xf, oy, 0), rot, (-0.75 - rnd.random() * 1.2, -0.3, z + 0.15)),
+                        rot, parts="rusted" if rnd.random() < 0.4 else "clean")
+        # band course between shop level and the flats, cornice + crown on top
+        A.place(FAC, (xf, oy, BAY - 0.25), rot, parts=["dado_standard_standard_01"], anchor="origin", skin=skin)
+        A.place(FAC, (xf, oy, top - 0.2), rot, parts=["cornice_standard_standard_01"], anchor="origin", skin=skin)
+        A.place(FAC, (xf, oy, top), rot, parts=["crown_standard_standard_01"], anchor="origin", skin=skin)
+    if shop:
+        _shopfront(env, rnd, sx, y0, y1, name, mats)
+    if fire_escape and storeys >= 3 and nb >= 2 and A.available("modular_fire_escape"):
+        _fire_escape(sx, y0 + BAY * (1 + rnd.randrange(nb - 1)), storeys, rnd)
+    return y1
+
+
+def _fire_escape(sx, yc, storeys, rnd):
+    rot = 90.0 if sx < 0 else -90.0
+    out = 0.72                                          # asset centre -> wall distance (wall side at local +y 0.77)
+    x = sx * (FX - out)
+    for s in range(1, storeys):
+        deck = s * BAY + 0.02
+        A.place("modular_fire_escape", (x, yc, deck - 0.77), rot, parts=["modular_fire_escape_platform_bottom"])
+        A.place("modular_fire_escape", (x, yc, deck), rot, parts=["modular_fire_escape_railing_bottom"])
+        if s < storeys - 1:
+            A.place("modular_fire_escape", (x, yc + 0.0, deck), rot, parts=["modular_fire_escape_stairs"])
+
+
+def _shopfront(env, rnd, sx, y0, y1, name, mats):
+    """ground-floor shop across the building: glass, mullions, lit interior with shelves, fascia sign, awning"""
+    night = env["gelap"]
+    nx = -sx
+    xf = sx * FX
+    w = y1 - y0
+    yc = (y0 + y1) / 2
+    gw = w - 0.5
+    B.box("shop_pier", (xf + sx * 0.05, y0 + 0.12, 1.5), (0.3, 0.24, 3.0), mats["stone"])
+    B.box("shop_pier", (xf + sx * 0.05, y1 - 0.12, 1.5), (0.3, 0.24, 3.0), mats["stone"])
+    B.box("shop_interior", (xf + sx * 2.2, yc, 1.4), (0.05, gw, 2.8), mats["shop_back"], bevel=0)
+    B.box("shop_floor", (xf + sx * 1.1, yc, 0.01), (2.2, gw, 0.02), mats["shop_floor"], bevel=0)
+    B.box("shop_ceiling", (xf + sx * 1.1, yc, 2.78), (2.2, gw, 0.04),
+          B.glow("shop_ceiling_light", (1.0, 0.92, 0.8), 3.0 if night else 2.5), bevel=0)
+    for k in range(max(1, int(gw / 1.6))):                                # shelves with goods
+        yy = y0 + 0.5 + (k + 0.5) * gw / max(1, int(gw / 1.6))
+        B.box("shop_shelf", (xf + sx * 1.9, yy, 0.9), (0.4, 1.2, 1.8), mats["shelf"])
+        for zz in (0.5, 0.95, 1.4):
+            B.box("goods", (xf + sx * 1.75, yy, zz + 0.12), (0.2, 1.05, 0.22), mats["goods"][(k + int(zz * 10)) % 3], bevel=0)
+    B.box("shop_glass", (xf + nx * 0.02, yc, 1.55), (0.02, gw, 2.5), mats["glass"], bevel=0)
+    n = max(2, int(gw / 1.4))
+    for k in range(n + 1):
+        B.box("shop_mullion", (xf + nx * 0.03, y0 + 0.25 + k * gw / n, 1.55), (0.06, 0.05, 2.55), mats["frame"])
+    B.box("shop_frame_top", (xf + nx * 0.03, yc, 2.84), (0.08, gw + 0.05, 0.08), mats["frame"])
+    B.box("shop_stallriser", (xf + nx * 0.02, yc, 0.15), (0.1, gw, 0.3), mats["frame"])
+    sign = mats["sign"][rnd.randrange(len(mats["sign"]))]
+    B.box("fascia", (xf + nx * 0.06, yc, 3.05), (0.1, gw, 0.42), sign)
+    t = B.text(name, (xf + nx * 0.12, yc, 3.05), 0.27, B.glow("sign_letters", (1.0, 0.97, 0.9), 6) if night
                else B.mat("sign_letters_day", (0.97, 0.96, 0.92), 0.4), nx)
     t.data.body = name
-    if rnd.random() < 0.6:                                                  # fabric awning
-        B.box("awning", (fx + nx * 0.55, y + w / 2, 3.0), (1.1, gw, 0.04), awning_m, rot=(0, math.radians(-14 * sx), 0))
-    # upper floors: window grid
-    for f in range(1, int((h - 3.8) / 2.9) + 1):
-        z = 3.8 + (f - 0.5) * 2.9
-        n = max(2, int(w / 1.6))
-        for k in range(n):
-            wy = y + (k + 0.5) * w / n
-            lit = night and rnd.random() < 0.45
-            B.box("upper_window", (fx + nx * 0.02, wy, z), (0.04, w / n * 0.55, 1.5),
-                  M.win_on[rnd.randrange(len(M.win_on))] if lit else M.win_off, bevel=0)
-            B.box("window_sill", (fx + nx * 0.06, wy, z - 0.8), (0.08, w / n * 0.6, 0.05), frame)
+    if rnd.random() < 0.65:                                               # sloped fabric awning
+        B.box("awning", (xf + nx * 0.62, yc, 2.62), (1.25, gw, 0.04), mats["awning"][rnd.randrange(len(mats["awning"]))],
+              rot=(0, math.radians(-16 * sx), 0))
+    if night:
+        B.light("AREA", (xf + sx * 1.0, yc, 2.6), 120, (1.0, 0.86, 0.66)).data.size = 1.5
+
+
+def _lamp(env, x, y, sx):
+    if not A.place("street_lamp_01", (x, y, 0.15), 90 if sx < 0 else -90):
+        B.cyl("lamp_pole", (x, y, 2.0), 0.06, 4.0, B.mat("lamp_black", (0.02, 0.02, 0.02), 0.4), verts=10)
+    if env["malam"]:
+        B.light("POINT", (x, y, 3.6), 260, (1.0, 0.78, 0.5), 0.12)
 
 
 def build(cfg, env, M, avoid):
     rnd = random.Random(cfg.get("acak", 13))
     info = {"lamps": [], "steam": [], "bulbs": []}
     night = env["malam"]
-    asphalt = kit.ground_mat("city_asphalt", (0.05, 0.05, 0.055) if night else (0.12, 0.12, 0.13), env["basah"], pbr="asphalt_02", tile=2.2)
-    walk = kit.ground_mat("city_sidewalk", (0.38, 0.38, 0.37) if night else (0.6, 0.6, 0.58), env["basah"] * 0.6, var=0.06,
+    dens = float(cfg.get("dressing", 1.0))
+    asphalt = kit.ground_mat("city_asphalt", (0.05, 0.05, 0.055) if night else (0.13, 0.13, 0.14), env["basah"], pbr="asphalt_02", tile=2.2)
+    walk = kit.ground_mat("city_sidewalk", (0.38, 0.38, 0.37) if night else (0.62, 0.6, 0.57), env["basah"] * 0.6, var=0.06,
                           pattern="paving", cracks=False, pbr="concrete_pavers_02", tile=1.4)
     kerb = B.mat("granite_kerb", (0.42, 0.42, 0.42), 0.6)
-    B.box("asphalt", (0, (Y0 + Y1) / 2, -0.05), (8, Y1 - Y0, 0.1), asphalt)
+    B.box("asphalt", (0, (Y0 + Y1) / 2, -0.05), (8, Y1 - Y0 + 260, 0.1), asphalt, bevel=0)
     for sx in (-1, 1):
-        B.box("sidewalk", (sx * 5.5, (Y0 + Y1) / 2, 0.075), (3, Y1 - Y0, 0.15), walk)
+        B.box("sidewalk", (sx * 5.75, (Y0 + Y1) / 2, 0.075), (3.5, Y1 - Y0, 0.15), walk, bevel=0)
         B.box("kerb", (sx * 4.05, (Y0 + Y1) / 2, 0.09), (0.14, Y1 - Y0, 0.18), kerb)
-    paint = B.mat("road_paint", (0.82, 0.82, 0.78), 0.5)
-    for y in range(Y0, Y1, 6):                                              # dashed centre line
+    paint = B.mat("road_paint", (0.8, 0.79, 0.74), 0.55)
+    for y in range(Y0, Y1, 6):
         B.box("lane_dash", (0, y, 0.003), (0.12, 3.0, 0.01), paint, bevel=0)
+    for sx in (-1, 1):                                                      # parking lane edge
+        B.box("lane_edge", (sx * 2.2, (Y0 + Y1) / 2, 0.003), (0.1, Y1 - Y0, 0.01), paint, bevel=0)
     cw = float(cfg.get("crosswalk_y", 6.0))
-    for k in range(9):                                                      # zebra crosswalk
+    for k in range(9):
         B.box("crosswalk", (-3.6 + k * 0.9, cw, 0.004), (0.5, 3.0, 0.01), paint, bevel=0)
     for sx in (-1, 1):
         B.box("stop_line", (sx * 2.0, cw - 2.0 * sx, 0.004), (3.8, 0.3, 0.01), paint, bevel=0)
+    for y in (cw + 9.0, cw - 13.0, cw + 30.0):
+        A.place("water_manhole_cover", (rnd.uniform(-1.6, 1.6), y, 0.0), rnd.uniform(0, 90))
 
-    pal = FACADES.get(cfg.get("color_palette", "warm"), FACADES["warm"])
-    walls = [kit.wall_mat(f"facade{i}", B.srgb(c), grime=0.15, pbr=None, rough=0.85) for i, c in enumerate(pal)]
-    glass = kit.glass_mat("shop_window", (0.86, 0.92, 0.96), 0.03)
-    frame = B.mat("shop_frame", B.srgb((40, 42, 46)), 0.35, metal=0.5)
-    awn = [B.mat(f"awning{i}", B.srgb(c), 0.9) for i, c in enumerate(AWNING)]
-    signs = [B.mat(f"fascia{i}", B.srgb(c), 0.5) for i, c in enumerate([(30, 34, 40), (60, 40, 34), (24, 52, 46), (80, 70, 60)])]
+    mats = {
+        "rooms": _interior_mat(env["gelap"], 3),
+        "side": B.mat("building_side", B.srgb((206, 196, 180)), 0.9),
+        "roof": B.mat("roof_tar", (0.06, 0.06, 0.065), 0.9),
+        "stone": B.mat("shop_stone", B.srgb((70, 66, 62)), 0.6),
+        "frame": B.mat("shop_frame", B.srgb((30, 32, 34)), 0.35, metal=0.6),
+        "glass": kit.glass_mat("shop_window", (0.9, 0.95, 0.98), 0.03),
+        "shop_back": B.mat("shop_back", B.srgb((214, 200, 180)), 0.8, B.srgb((255, 236, 200)), 0.8 if env["gelap"] else 0.5),
+        "shop_floor": B.mat("shop_floor", B.srgb((150, 130, 110)), 0.4),
+        "shelf": B.mat("shop_shelf", B.srgb((190, 160, 120)), 0.6),
+        "goods": [B.mat(f"goods{i}", B.srgb(c), 0.6) for i, c in enumerate([(200, 80, 60), (60, 120, 170), (230, 200, 90)])],
+        "sign": [B.mat(f"fascia{i}", B.srgb(c), 0.5) for i, c in enumerate([(28, 32, 38), (90, 36, 32), (24, 60, 50), (40, 50, 90)])],
+        "awning": [B.mat(f"awning{i}", B.srgb(c), 0.9) for i, c in enumerate(AWNING)],
+    }
+    skins = _skins(env, cfg.get("color_palette", "warm"))
     names = list(cfg.get("shop_names", SHOPS))
     rnd.shuffle(names)
+    smin, smax = cfg.get("storeys", [3, 5])
     i = 0
     for sx in (-1, 1):
-        y = Y0
+        y = Y0 + (0 if sx < 0 else 1.5)
         while y < Y1:
-            w = rnd.uniform(5, 8)
-            h = rnd.uniform(9, 16)
-            _storefront(M, env, rnd, sx, y, w, h, walls[i % len(walls)], names[i % len(names)], glass, frame,
-                        awn[i % len(awn)], signs[i % len(signs)], night)
-            y += w
+            nb = rnd.randint(2, 5)
+            shop = rnd.random() < 0.7
+            y = _building(env, rnd, sx, y, nb, rnd.randint(smin, smax), skins[i % len(skins)], shop, names[i % len(names)],
+                          mats, dens, cfg.get("fire_escapes", True) and rnd.random() < 0.45)
             i += 1
     for sx, ys in ((-1, cfg.get("lamps_left", [4, 22, 40, 58])), (1, cfg.get("lamps_right", [13, 31, 49, 67]))):
         for y in ys:
-            _led_lamp(M, env, sx * 4.5, y, sx)
-    # street furniture on the sidewalks (skipped near characters)
-    furn = [{"jenis": "planter", "posisi": [-6.2, y], "ukuran": 0.7} for y in (-6, 10, 26, 44)] + \
-           [{"jenis": "planter", "posisi": [6.2, y], "ukuran": 0.7} for y in (0, 18, 36, 54)] + \
-           [{"jenis": "hydrant", "posisi": [4.6, 9.0]}, {"jenis": "tong_sampah", "posisi": [-4.6, 15.0]}]
-    if cfg.get("bus_stop", True):
-        furn.append({"jenis": "bus_stop", "posisi": [-5.6, 20.0], "arah": 180, "panjang": 3.0, "nama": "bus_stop"})
-    for p in furn:
-        if any(abs(p["posisi"][0] - a[0]) < 0.9 and abs(p["posisi"][1] - a[1]) < 0.9 for a in avoid):
-            continue
-        kit.build_prop(dict(p), M, env, info)
-    # skyline far end + sky fill
-    for k in range(8):
-        h = rnd.uniform(25, 60)
-        B.box("far_tower", (rnd.uniform(-20, 20), Y1 + 20 + k * 6, h / 2), (rnd.uniform(6, 10), 6, h),
-              B.mat(f"far_tower{k % 3}", [(0.3, 0.34, 0.4), (0.4, 0.42, 0.46), (0.25, 0.28, 0.32)][k % 3], 0.8))
-    if not night:
-        B.light("AREA", (0, 4, 8), 300, (0.95, 0.97, 1.0)).data.size = 12
+            _lamp(env, sx * 4.5, y, sx)
+    # street furniture (skipped near characters' blocking)
+    clear = lambda x, y, r=0.9: not any(abs(x - a[0]) < r and abs(y - a[1]) < r for a in avoid)  # noqa: E731
+    for sx in (-1, 1):
+        for y in range(Y0 + 4, Y1, 7):
+            x = sx * (4.55 + rnd.uniform(0, 0.15))
+            if not clear(x, y) or any(abs(y - ly) < 2.0 for ly in (cfg.get("lamps_left", [4, 22, 40, 58]) + cfg.get("lamps_right", [13, 31, 49, 67]))):
+                continue
+            r = rnd.random()
+            rot = 90 if sx < 0 else -90
+            if r < 0.22:
+                A.place("metal_trash_can", (x, y, 0.15), rnd.uniform(0, 360), parts="rust" if rnd.random() < 0.3 else "clean")
+            elif r < 0.34:
+                A.place("fire_hydrant", (x, y, 0.15), rot + rnd.uniform(-20, 20), parts="aged" if rnd.random() < 0.4 else "clean")
+            elif r < 0.5:
+                A.place("modular_street_seating", (sx * 6.9, y, 0.15), -rot, parts="bench" if rnd.random() < 0.5 else "back")
+            elif r < 0.66:
+                A.place("planter_pot_clay", (sx * 6.95, y, 0.15), 0, scale=1.6)
+                A.place(rnd.choice(["potted_plant_01", "potted_plant_02"]), (sx * 6.95, y, 0.15 + 0.05), rnd.uniform(0, 360), scale=1.5)
+    if cfg.get("parked_cars", True):
+        for sx in (-1, 1):
+            for y in range(Y0 + 8, Y1 - 10, 11):
+                if rnd.random() < 0.35 or not clear(sx * 3.0, y, 2.6) or abs(y - cw) < 6:
+                    continue
+                kit.build_prop({"jenis": "mobil", "posisi": [sx * 3.05, y + rnd.uniform(-1.5, 1.5)], "arah": 90 if sx > 0 else 270,
+                                "warna": rnd.choice(["putih", "merah", "biru", "hitam", "silver"])}, M, env, info)
+    if cfg.get("bus_stop", False):
+        p = {"jenis": "bus_stop", "posisi": [-5.6, 20.0], "arah": 180, "panjang": 3.0, "nama": "bus_stop"}
+        if clear(-5.6, 20.0, 1.8):
+            kit.build_prop(p, M, env, info)
+    import backdrop
+    backdrop.skyline(env, seed=int(cfg.get("acak", 13)) + 5, x_span=(-200.0, 200.0), y_range=(Y1 + 8.0, Y1 + 300.0),
+                     ground_z=-0.12, count=60, keep_clear=(-12.0, 12.0), height_bias=8.0)
+    backdrop.skyline(env, seed=int(cfg.get("acak", 13)) + 9, x_span=(-130.0, 130.0), y_range=(Y0 - 40.0, Y1 + 20.0),
+                     ground_z=-0.12, count=50, keep_clear=(-24.0, 24.0), height_bias=14.0, ground=False)
+    info["lookdev"] = {"samples": 64, "gi_jarak": 6.0}
     return info

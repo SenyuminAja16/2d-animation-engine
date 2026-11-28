@@ -698,7 +698,10 @@ def build_prop(p, M, env, info, lantai=None):
             B.box("kaki_dingklik", (math.cos(a) * 0.12, math.sin(a) * 0.12, (h - 0.04) / 2), (0.04, 0.04, h - 0.04), m, **P)
         return
     if kind == "aset":                                          # model eksternal berlisensi (assets/external)
-        o = ext_model(p["id"], (0, 0, float(p.get("z", 0.0))), 0.0, p.get("lebar"), p.get("tinggi"), parent=root, name=p.get("nama", p["id"]))
+        import assetlib                                         # visual overhaul: varian/bagian, skala tepat, laporan fallback
+        fit = {"width": p["lebar"]} if p.get("lebar") else ({"height": p["tinggi"]} if p.get("tinggi") else None)
+        o = assetlib.place(p["id"], (0, 0, float(p.get("z", 0.0))), float(p.get("putar", 0.0)),
+                           parts=p.get("varian", p.get("bagian")), fit=fit, parent=root, name=p.get("nama", p["id"]))
         if o is None:
             print(f"[aset] '{p['id']}' belum diunduh: jalankan scripts/aset_eksternal.py (dilewati)")
         return

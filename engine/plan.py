@@ -378,7 +378,8 @@ def build_plan(story, mode="full", seed=7):
             cam_shakes.append((f0, f1))
         shot_list.append({"n": k + 1, "f0": f0, "f1": f1, "kamera": typ, "subjek": s.get("subjek"), "mulai": s.get("mulai"),
                           "ke_arah": s.get("ke_arah"), **({"warna": s["warna"]} if s.get("warna") else {}),
-                          **({"komposisi": s["komposisi"]} if s.get("komposisi") is not None else {})})
+                          **({"komposisi": s["komposisi"]} if s.get("komposisi") is not None else {}),
+                          **({"latar_depan": s["latar_depan"]} if s.get("latar_depan") else {})})
 
     # Phase 4B-B6/4C: jadwal aksi sadar-potongan. Makan: siklus bervariasi (ber-seed) yang berakhir tepat sebelum fase
     # 'taruh sendok' (PLACE + RETRACT), dan fase itu seluruhnya terlihat di satu shot (tidak disembunyikan oleh cut).
@@ -564,8 +565,9 @@ def camera_shot(typ, moves, subj, other, f0, f1, s):
     if typ == "establishing" and LOC["dalam"]:
         sx, sy = subj.xy(f1) if subj else (0.0, 2.0)
         t1 = subj.head(f1) if subj else (0, 2, 1.2)
-        return [[f0, clamp_cam((-sx * 0.3, sy - 9.0, 2.6)), (0.0, sy + 3.0, 1.4), 24, 5.6],
-                [f1, clamp_cam((sx * 0.5 + 0.6, sy - 5.0, 1.6)), t1, 28, 4.0]]
+        # visual overhaul: eye-level (not looking down on an empty floor), closer; a slow push toward the subject
+        return [[f0, clamp_cam((-sx * 0.3, sy - 8.0, 1.75)), (0.0, sy + 3.0, 1.35), 24, 5.6],
+                [f1, clamp_cam((sx * 0.5 + 0.6, sy - 4.8, 1.55)), t1, 28, 4.0]]
     if typ == "ending" and LOC["dalam"]:
         sx, sy = subj.xy(f0) if subj else (0.0, 2.0)
         t0 = subj.head(f0) if subj else (0, 2, 1.2)

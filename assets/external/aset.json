@@ -233,5 +233,755 @@
   ],
   "kegunaan": "galon air di warung",
   "diunduh": "2026-11-25"
+ },
+ {
+  "id": "laminate_floor_02",
+  "jenis": "tekstur",
+  "nama": "Laminate Floor 02",
+  "penulis": [
+   "Dario Barresi",
+   "Charlotte Baglioni"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/laminate_floor_02",
+  "dimensi_mm": [
+   1699.9999284744263,
+   1700.0000476837158
+  ],
+  "berkas": [
+   "diff.jpg",
+   "nor.jpg",
+   "rough.jpg",
+   "arm.jpg",
+   "disp.jpg"
+  ],
+  "resolusi": "2k",
+  "kegunaan": "lantai kayu laminasi apartemen",
+  "diunduh": "2026-11-28",
+  "kit": "loft"
+ },
+ {
+  "id": "white_plaster_02",
+  "jenis": "tekstur",
+  "nama": "White Plaster 02",
+  "penulis": [
+   "Rob Tuytel"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/white_plaster_02",
+  "dimensi_mm": [
+   1000,
+   1000
+  ],
+  "berkas": [
+   "diff.jpg",
+   "nor.jpg",
+   "rough.jpg",
+   "arm.jpg",
+   "disp.jpg"
+  ],
+  "resolusi": "1k",
+  "kegunaan": "dinding plester halus apartemen (normal & kekasaran; warna cat dari opsi)",
+  "diunduh": "2026-11-28",
+  "kit": "loft"
+ },
+ {
+  "id": "marble_01",
+  "jenis": "tekstur",
+  "nama": "Marble 01",
+  "penulis": [
+   "Rob Tuytel"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/marble_01",
+  "dimensi_mm": [
+   1500,
+   1500
+  ],
+  "berkas": [
+   "diff.jpg",
+   "nor.jpg",
+   "rough.jpg",
+   "arm.jpg",
+   "disp.jpg"
+  ],
+  "resolusi": "1k",
+  "kegunaan": "meja dapur marmer",
+  "diunduh": "2026-11-28",
+  "kit": "loft"
+ },
+ {
+  "id": "fabric_pattern_07",
+  "jenis": "tekstur",
+  "nama": "Fabric Pattern 07",
+  "penulis": [
+   "Rob Tuytel"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/fabric_pattern_07",
+  "dimensi_mm": [
+   400.0000059604645,
+   400.00003576278687
+  ],
+  "berkas": [
+   "diff.jpg",
+   "nor.jpg",
+   "rough.jpg",
+   "arm.jpg"
+  ],
+  "resolusi": "1k",
+  "kegunaan": "karpet tenun ruang tamu",
+  "diunduh": "2026-11-28",
+  "kit": "loft"
+ },
+ {
+  "id": "sofa_02",
+  "jenis": "model",
+  "nama": "Sofa 02",
+  "penulis": [
+   "Kirill Sannikov"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/sofa_02",
+  "dimensi_mm": [
+   1807.1673512458801,
+   817.7513778209686,
+   709.4888985157013
+  ],
+  "berkas": [
+   "sofa_02_1k.gltf"
+  ],
+  "resolusi": "1k",
+  "kegunaan": "sofa kulit ruang tamu (hero)",
+  "diunduh": "2026-11-28",
+  "kit": "loft"
+ },
+ {
+  "id": "modern_arm_chair_01",
+  "jenis": "model",
+  "nama": "Modern Arm Chair 01",
+  "penulis": [
+   "Vibrant Nordic"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/modern_arm_chair_01",
+  "dimensi_mm": [
+   820.3444182872772,
+   986.5616858005524,
+   1022.8520567470696
+  ],
+  "berkas": [
+   "modern_arm_chair_01_1k.gltf"
+  ],
+  "resolusi": "1k",
+  "kegunaan": "kursi lengan kayu-kulit",
+  "diunduh": "2026-11-28",
+  "kit": "loft"
+ },
+ {
+  "id": "mid_century_lounge_chair",
+  "jenis": "model",
+  "nama": "Mid Century Lounge Chair",
+  "penulis": [
+   "Kuutti Siitonen"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/mid_century_lounge_chair",
+  "dimensi_mm": [
+   1008.6143612861633,
+   1190.310776233673,
+   1169.0847246776136
+  ],
+  "berkas": [
+   "mid_century_lounge_chair_1k.gltf"
+  ],
+  "resolusi": "1k",
+  "kegunaan": "kursi santai mid-century",
+  "diunduh": "2026-11-28",
+  "kit": "loft"
+ },
+ {
+  "id": "modern_coffee_table_01",
+  "jenis": "model",
+  "nama": "Modern Coffee Table 01",
+  "penulis": [
+   "Amin"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/modern_coffee_table_01",
+  "dimensi_mm": [
+   1201.8300294876099,
+   600.0000834465027,
+   389.99998569488525
+  ],
+  "berkas": [
+   "modern_coffee_table_01_1k.gltf"
+  ],
+  "resolusi": "1k",
+  "kegunaan": "meja kopi beton-kayu",
+  "diunduh": "2026-11-28",
+  "kit": "loft"
+ },
+ {
+  "id": "side_table_01",
+  "jenis": "model",
+  "nama": "Side Table 01",
+  "penulis": [
+   "James Ray Cock"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/side_table_01",
+  "dimensi_mm": [
+   550.0000715255737,
+   450.00001788139343,
+   550.6622816901654
+  ],
+  "berkas": [
+   "side_table_01_1k.gltf"
+  ],
+  "resolusi": "1k",
+  "kegunaan": "meja samping kayu",
+  "diunduh": "2026-11-28",
+  "kit": "loft"
+ },
+ {
+  "id": "modern_wooden_cabinet",
+  "jenis": "model",
+  "nama": "Modern Wooden Cabinet",
+  "penulis": [
+   "Patrik Pangerl"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/modern_wooden_cabinet",
+  "dimensi_mm": [
+   2440.0004148483276,
+   520.0000107288361,
+   680.1425069570541
+  ],
+  "berkas": [
+   "modern_wooden_cabinet_1k.gltf"
+  ],
+  "resolusi": "1k",
+  "kegunaan": "bufet / konsol TV",
+  "diunduh": "2026-11-28",
+  "kit": "loft"
+ },
+ {
+  "id": "modern_ceiling_lamp_01",
+  "jenis": "model",
+  "nama": "Modern Ceiling Lamp 01",
+  "penulis": [
+   "James Ray Cock"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/modern_ceiling_lamp_01",
+  "dimensi_mm": [
+   431.6493272781372,
+   431.6607564687729,
+   951.5514969825745
+  ],
+  "berkas": [
+   "modern_ceiling_lamp_01_1k.gltf"
+  ],
+  "resolusi": "1k",
+  "kegunaan": "lampu gantung bola (practical)",
+  "diunduh": "2026-11-28",
+  "kit": "loft"
+ },
+ {
+  "id": "desk_lamp_arm_01",
+  "jenis": "model",
+  "nama": "Desk Lamp Arm 01",
+  "penulis": [
+   "Yann Kervran",
+   "Kuutti Siitonen"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/desk_lamp_arm_01",
+  "dimensi_mm": [
+   617.3093914985657,
+   408.02252292633057,
+   879.0190517902374
+  ],
+  "berkas": [
+   "desk_lamp_arm_01_1k.gltf"
+  ],
+  "resolusi": "1k",
+  "kegunaan": "lampu meja lengan oranye (aksen warna, practical)",
+  "diunduh": "2026-11-28",
+  "kit": "loft"
+ },
+ {
+  "id": "book_encyclopedia_set_01",
+  "jenis": "model",
+  "nama": "Book Encyclopedia Set 01",
+  "penulis": [
+   "John Malcolm"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/book_encyclopedia_set_01",
+  "dimensi_mm": [
+   551.2974057346582,
+   163.06233406066895,
+   237.41818653931634
+  ],
+  "berkas": [
+   "book_encyclopedia_set_01_1k.gltf"
+  ],
+  "resolusi": "1k",
+  "kegunaan": "deretan buku rak",
+  "diunduh": "2026-11-28",
+  "kit": "loft"
+ },
+ {
+  "id": "ceramic_vase_01",
+  "jenis": "model",
+  "nama": "Ceramic Vase 01",
+  "penulis": [
+   "James Ray Cock"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/ceramic_vase_01",
+  "dimensi_mm": [
+   204.87193763256073,
+   206.37669414281845,
+   401.379804010503
+  ],
+  "berkas": [
+   "ceramic_vase_01_1k.gltf"
+  ],
+  "resolusi": "1k",
+  "kegunaan": "vas keramik putih",
+  "diunduh": "2026-11-28",
+  "kit": "loft"
+ },
+ {
+  "id": "ceramic_vase_03",
+  "jenis": "model",
+  "nama": "Ceramic Vase 03",
+  "penulis": [
+   "James Ray Cock"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/ceramic_vase_03",
+  "dimensi_mm": [
+   112.45502531528473,
+   112.45502158999443,
+   414.438920259272
+  ],
+  "berkas": [
+   "ceramic_vase_03_1k.gltf"
+  ],
+  "resolusi": "1k",
+  "kegunaan": "vas keramik tinggi",
+  "diunduh": "2026-11-28",
+  "kit": "loft"
+ },
+ {
+  "id": "throw_pillows_01",
+  "jenis": "model",
+  "nama": "Throw Pillows 01",
+  "penulis": [
+   "Serhii Khromov"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/throw_pillows_01",
+  "dimensi_mm": [
+   1021.5678811073303,
+   627.4925470352173,
+   450.1592831220478
+  ],
+  "berkas": [
+   "throw_pillows_01_1k.gltf"
+  ],
+  "resolusi": "1k",
+  "kegunaan": "bantal sofa motif (aksen warna)",
+  "diunduh": "2026-11-28",
+  "kit": "loft"
+ },
+ {
+  "id": "hanging_picture_frame_02",
+  "jenis": "model",
+  "nama": "Hanging Picture Frame 02",
+  "penulis": [
+   "James Ray Cock"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/hanging_picture_frame_02",
+  "dimensi_mm": [
+   751.8134415149689,
+   33.07514381594956,
+   499.9999701976776
+  ],
+  "berkas": [
+   "hanging_picture_frame_02_1k.gltf"
+  ],
+  "resolusi": "1k",
+  "kegunaan": "bingkai lukisan dinding",
+  "diunduh": "2026-11-28",
+  "kit": "loft"
+ },
+ {
+  "id": "wooden_display_shelves_01",
+  "jenis": "model",
+  "nama": "Wooden Display Shelves 01",
+  "penulis": [
+   "James Ray Cock"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/wooden_display_shelves_01",
+  "dimensi_mm": [
+   1077.760934829712,
+   371.50970101356506,
+   1556.1838150024414
+  ],
+  "berkas": [
+   "wooden_display_shelves_01_1k.gltf"
+  ],
+  "resolusi": "1k",
+  "kegunaan": "rak kubus kayu",
+  "diunduh": "2026-11-28",
+  "kit": "loft"
+ },
+ {
+  "id": "planter_pot_clay",
+  "jenis": "model",
+  "nama": "Planter Pot Clay",
+  "penulis": [
+   "Amal Kumar"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/planter_pot_clay",
+  "dimensi_mm": [
+   265.9967243671417,
+   263.4630501270294,
+   221.87034250237048
+  ],
+  "berkas": [
+   "planter_pot_clay_1k.gltf"
+  ],
+  "resolusi": "1k",
+  "kegunaan": "pot tanah liat",
+  "diunduh": "2026-11-28",
+  "kit": "loft"
+ },
+ {
+  "id": "red_brick_03",
+  "jenis": "tekstur",
+  "nama": "Red Brick 03",
+  "penulis": [
+   "Rob Tuytel"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/red_brick_03",
+  "dimensi_mm": [
+   1000,
+   1000
+  ],
+  "berkas": [
+   "diff.jpg",
+   "nor.jpg",
+   "rough.jpg",
+   "arm.jpg",
+   "disp.jpg"
+  ],
+  "resolusi": "1k",
+  "kegunaan": "fasad bata",
+  "diunduh": "2026-11-28",
+  "kit": "street"
+ },
+ {
+  "id": "modular_urban_apartments_facade",
+  "jenis": "model",
+  "nama": "Modular Urban Apartments Facade",
+  "penulis": [
+   "James Ray Cock"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/modular_urban_apartments_facade",
+  "dimensi_mm": [
+   51529.99687194824,
+   6664.999693632126,
+   17000
+  ],
+  "berkas": [
+   "modular_urban_apartments_facade_1k.gltf"
+  ],
+  "resolusi": "1k",
+  "kegunaan": "fasad apartemen modular (jendela, pintu, panel)",
+  "diunduh": "2026-11-28",
+  "kit": "street"
+ },
+ {
+  "id": "modular_fire_escape",
+  "jenis": "model",
+  "nama": "Modular Fire Escape",
+  "penulis": [
+   "Juniix"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/modular_fire_escape",
+  "dimensi_mm": [
+   6661.200046539307,
+   1420.7648038864136,
+   9756.551027297974
+  ],
+  "berkas": [
+   "modular_fire_escape_1k.gltf"
+  ],
+  "resolusi": "1k",
+  "kegunaan": "tangga darurat besi di fasad",
+  "diunduh": "2026-11-28",
+  "kit": "street"
+ },
+ {
+  "id": "street_lamp_01",
+  "jenis": "model",
+  "nama": "Street Lamp 01",
+  "penulis": [
+   "Josh Dean"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/street_lamp_01",
+  "dimensi_mm": [
+   704.3362259864807,
+   386.49316132068634,
+   3870.5554008483887
+  ],
+  "berkas": [
+   "street_lamp_01_1k.gltf"
+  ],
+  "resolusi": "1k",
+  "kegunaan": "lampu jalan klasik",
+  "diunduh": "2026-11-28",
+  "kit": "street"
+ },
+ {
+  "id": "fire_hydrant",
+  "jenis": "model",
+  "nama": "Fire Hydrant",
+  "penulis": [
+   "Gonçalo Felício"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/fire_hydrant",
+  "dimensi_mm": [
+   874.623566865921,
+   317.74356961250305,
+   799.4560238003032
+  ],
+  "berkas": [
+   "fire_hydrant_1k.gltf"
+  ],
+  "resolusi": "1k",
+  "kegunaan": "hidran trotoar",
+  "diunduh": "2026-11-28",
+  "kit": "street"
+ },
+ {
+  "id": "metal_trash_can",
+  "jenis": "model",
+  "nama": "Metal Trash Can",
+  "penulis": [
+   "GurJas Studios"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/metal_trash_can",
+  "dimensi_mm": [
+   1846.9352722167969,
+   556.2898814678192,
+   906.1697272554738
+  ],
+  "berkas": [
+   "metal_trash_can_1k.gltf"
+  ],
+  "resolusi": "1k",
+  "kegunaan": "tong sampah logam",
+  "diunduh": "2026-11-28",
+  "kit": "street"
+ },
+ {
+  "id": "utility_box_01",
+  "jenis": "model",
+  "nama": "Utility Box 01",
+  "penulis": [
+   "James Ray Cock"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/utility_box_01",
+  "dimensi_mm": [
+   520.0002193450928,
+   431.999996304512,
+   1120.3334331512451
+  ],
+  "berkas": [
+   "utility_box_01_1k.gltf"
+  ],
+  "resolusi": "1k",
+  "kegunaan": "kotak utilitas listrik",
+  "diunduh": "2026-11-28",
+  "kit": "street"
+ },
+ {
+  "id": "water_manhole_cover",
+  "jenis": "model",
+  "nama": "Water Manhole Cover",
+  "penulis": [
+   "Raunox"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/water_manhole_cover",
+  "dimensi_mm": [
+   690.7604932785034,
+   690.7604932785034,
+   67.61780008673668
+  ],
+  "berkas": [
+   "water_manhole_cover_1k.gltf"
+  ],
+  "resolusi": "1k",
+  "kegunaan": "tutup manhole",
+  "diunduh": "2026-11-28",
+  "kit": "street"
+ },
+ {
+  "id": "modular_street_seating",
+  "jenis": "model",
+  "nama": "Modular Street Seating",
+  "penulis": [
+   "Stuart Attenborrow"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/modular_street_seating",
+  "dimensi_mm": [
+   4339.9999141693115,
+   770.3700959682465,
+   950.000050743509
+  ],
+  "berkas": [
+   "modular_street_seating_1k.gltf"
+  ],
+  "resolusi": "1k",
+  "kegunaan": "bangku jalan",
+  "diunduh": "2026-11-28",
+  "kit": "street"
+ },
+ {
+  "id": "rollershutter_door",
+  "jenis": "model",
+  "nama": "Rollershutter Door",
+  "penulis": [
+   "MP"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/rollershutter_door",
+  "dimensi_mm": [
+   3079.9999833106995,
+   300.0857066363096,
+   2399.973489344575
+  ],
+  "berkas": [
+   "rollershutter_door_1k.gltf"
+  ],
+  "resolusi": "1k",
+  "kegunaan": "pintu gulung toko",
+  "diunduh": "2026-11-28",
+  "kit": "street"
+ },
+ {
+  "id": "security_light",
+  "jenis": "model",
+  "nama": "Security Light",
+  "penulis": [
+   "Maximilian Schuster"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/security_light",
+  "dimensi_mm": [
+   323.14473390579224,
+   417.2230511903763,
+   530.9766530990601
+  ],
+  "berkas": [
+   "security_light_1k.gltf"
+  ],
+  "resolusi": "1k",
+  "kegunaan": "lampu dinding (practical)",
+  "diunduh": "2026-11-28",
+  "kit": "street"
+ },
+ {
+  "id": "canary_wharf",
+  "jenis": "hdri",
+  "nama": "Canary Wharf",
+  "penulis": [
+   "Andreas Mischok"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/canary_wharf",
+  "dimensi_mm": null,
+  "berkas": [
+   "canary_wharf_2k.hdr"
+  ],
+  "resolusi": "2k",
+  "kegunaan": "langit siang kota: pemandangan jendela & cahaya langit",
+  "diunduh": "2026-11-28",
+  "kit": "look"
+ },
+ {
+  "id": "the_sky_is_on_fire",
+  "jenis": "hdri",
+  "nama": "The Sky Is On Fire",
+  "penulis": [
+   "Greg Zaal",
+   "Rico Cilliers"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/the_sky_is_on_fire",
+  "dimensi_mm": null,
+  "berkas": [
+   "the_sky_is_on_fire_2k.hdr"
+  ],
+  "resolusi": "2k",
+  "kegunaan": "langit senja dramatis (jalan kota sore)",
+  "diunduh": "2026-11-28",
+  "kit": "look"
+ },
+ {
+  "id": "shanghai_bund",
+  "jenis": "hdri",
+  "nama": "Shanghai Bund",
+  "penulis": [
+   "Greg Zaal"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/shanghai_bund",
+  "dimensi_mm": null,
+  "berkas": [
+   "shanghai_bund_2k.hdr"
+  ],
+  "resolusi": "2k",
+  "kegunaan": "kota malam: pemandangan jendela malam & pantulan",
+  "diunduh": "2026-11-28",
+  "kit": "look"
+ },
+ {
+  "id": "kloofendal_48d_partly_cloudy_puresky",
+  "jenis": "hdri",
+  "nama": "Kloofendal 48d Partly Cloudy (Pure Sky)",
+  "penulis": [
+   "Greg Zaal",
+   "Jarod Guest"
+  ],
+  "lisensi": "CC0 1.0 (Poly Haven)",
+  "sumber": "https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky",
+  "dimensi_mm": null,
+  "berkas": [
+   "kloofendal_48d_partly_cloudy_puresky_2k.hdr"
+  ],
+  "resolusi": "2k",
+  "kegunaan": "langit biru berawan tanpa tanah (pure sky): eksterior pagi/siang",
+  "diunduh": "2026-11-28",
+  "kit": "look"
  }
 ]

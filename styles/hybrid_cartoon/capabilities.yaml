@@ -81,7 +81,8 @@ cameras:
   orbit:           {status: unsupported, fallback: "use angle offsets on consecutive shots, or dolly"}
 
 moves: [push, pull, pan_left, pan_right, rise, static, zoom, shake, crane_up, crane_down]
-shot_options: [angle, distance, height, lens, fstop, hold, shoulder, offset, from_behind, direction, grade, composition]
+shot_options: [angle, distance, height, lens, fstop, hold, shoulder, offset, from_behind, direction, grade, composition,
+               foreground]   # foreground: auto | <asset id> | {asset, side: left|right, distance, edge, scale} (visual overhaul)
 
 objects:   # holdable props (engine HOLDABLE)
   cup: {engine: kopi}
@@ -140,9 +141,12 @@ props:     # world props (engine/sets/kit.py build_prop); seat = has seat anchor
 
 locations:
   modern_apartment: {family: modern, interior: true, status: supported, regions: international,
-                     note: "open-plan living room + kitchen, large window with city view; layout: living_kitchen|living|kitchen|empty"}
+                     note: "dressed loft (CC0 Poly Haven furniture, PBR oak/plaster/marble, HDRI sky + modelled skyline, baked bounce light);
+                            layout: living_kitchen|living|kitchen|empty; options: wall_color, accent_color, rug_color, city_view, dressing 0..1, dining"}
   city_street:      {family: modern, interior: false, status: supported, regions: international,
-                     note: "downtown street: glass storefronts, English signage, crosswalk, LED street lamps, planters"}
+                     note: "brick/painted apartment block (CC0 modular facade kit), shopfronts with English signs, fire escapes, AC units,
+                            classic lamps, hydrants, bins, benches, HDRI sky + skyline; options: color_palette warm|cool, storeys [min,max],
+                            fire_escapes, parked_cars, bus_stop, dressing, shop_names"}
   jalan_kota:       {family: regional_id, interior: false, status: supported, note: "Indonesian shophouse street (ruko)"}
   gang_kampung:     {family: regional_id, interior: false, status: supported, note: "narrow Indonesian alley"}
   desa_sawah:       {family: regional_id, interior: false, status: supported, note: "rural road, rice fields"}

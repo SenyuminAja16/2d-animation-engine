@@ -112,6 +112,7 @@ def contact_shadow(name, root, width):
     m = bpy.data.materials.get("M_bayangan_kontak")
     if m is None:
         m = B.image_mat("M_bayangan_kontak", _shadow_img, 0.0)
+        m.surface_render_method = "BLENDED"          # visual overhaul: smooth gradient (dithered = grainy speckle at feet)
         m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0, 0, 0, 1)
         for l in list(m.node_tree.links):
             if l.to_socket.name in ("Base Color", "Emission Color"):
@@ -141,7 +142,16 @@ def held_prop(kind, parent, loc):
     # Phase 4.1-D: logam alat makan/masak = baja tergosok (kasar 0.5), BUKAN cermin: cermin berkedip putih saat berputar
     # di dekat lampu (temuan qa_render flicker f210-215 klip P4-c0c3601a53)
     steel = B.aus(B.mat("baja_tergosok", (0.62, 0.62, 0.64), 0.5, metal=0.85), variasi=0.04, kotor=0.1, gores=0.4, celah=0.0, skala=4.0)
-    if kind in ("gelas", "teh", "kopi"):
+    if kind == "kopi":                                         # visual overhaul: coffee in a glazed ceramic mug (same grip size)
+        import kit
+        glaze = B.mat("mug_glaze", (0.86, 0.83, 0.78), 0.18)
+        gb = glaze.node_tree.nodes["Principled BSDF"]
+        if "Coat Weight" in gb.inputs:
+            gb.inputs["Coat Weight"].default_value = 0.6
+        B.cyl("mug", (0, 0, 0.0), 0.041, 0.115, glaze, verts=28, **P)
+        B.cyl("mug_coffee", (0, 0, 0.049), 0.036, 0.004, B.mat("coffee_surface", (0.09, 0.04, 0.015), 0.08), verts=24, bevel=0, **P)
+        kit.ring("mug_handle", (0.05, 0, 0.0), 0.024, 0.0065, glaze, root, rot=(math.radians(90), 0, 0), seg=20, tseg=8)
+    elif kind in ("gelas", "teh"):
         B.cyl("gelas", (0, 0, 0.0), 0.04, 0.12, glass, verts=16, **P)
         B.cyl("isi", (0, 0, -0.01), 0.036, 0.09, B.mat("teh_isi", (0.45, 0.12, 0.02) if kind != "kopi" else (0.12, 0.05, 0.02), 0.1), verts=16, **P)
     elif kind in ("piring", "nasi_goreng"):                   # piring + nasi goreng + telur ceplok + timun + kerupuk

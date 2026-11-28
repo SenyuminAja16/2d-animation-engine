@@ -39,7 +39,7 @@ KEYS = {
              "lens": "lensa", "fstop": "fstop", "distance": "jarak", "height": "tinggi", "angle": "sudut",
              "hold": "tahan", "shoulder": "bahu", "offset": "geser", "from_behind": "dari_belakang",
              "camera_position": "posisi_kamera", "target": "target", "direction": "arah", "grade": "warna",
-             "composition": "komposisi", "bloom": "bloom"},
+             "composition": "komposisi", "bloom": "bloom", "foreground": "latar_depan"},
     "action": {"who": "tokoh", "do": "lakukan", "from": "dari", "until": "sampai", "then": "lalu", "mood": "ekspresi",
                "to": "ke", "direction": "arah", "object": "benda", "hand": "tangan", "at": "tempat", "seat": "kursi",
                "seat_color": "warna_kursi", "facing": "hadap", "receiver_hand": "tangan_ke", "sound": "suara"},
