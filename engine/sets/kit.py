@@ -2,6 +2,7 @@
 Semua fungsi menerima env (dari atmosfer.build) supaya lampu/jendela menyala hanya saat malam/senja."""
 import math
 import random
+import zlib
 
 import bpy
 from mathutils import Vector
@@ -673,10 +674,16 @@ def build_prop(p, M, env, info, lantai=None):
     except ImportError:
         pass
     rot = math.radians(p.get("arah", 0))
-    rnd = random.Random(hash((kind, x, y)) & 0xffff)
+    # stable seed (studio): Python's hash() of str is randomized per process (PYTHONHASHSEED), which made prop
+    # decoration differ between two builds of identical inputs -> breaks reproducibility & frame reuse
+    rnd = random.Random(zlib.crc32(f"{kind}|{float(x):.4f}|{float(y):.4f}".encode()) & 0xffff)
     root = B.empty(kind, (x, y, gz), rot)
     P = dict(parent=root)
     c = lambda d: col(p.get("warna"), d)
+    import modern_props                                          # studio Style 01: international modern props
+    if kind in modern_props.KINDS:
+        modern_props.build(kind, p, M, env, info, root, x, y, gz, rot, c, rnd)
+        return
     if kind == "gerobak_makan":
         side = -1 if x > 0 else 1
         root.rotation_euler.z = math.radians(p.get("arah", 0)) + (0 if side == -1 else math.pi)
@@ -1404,7 +1411,10 @@ PROP_KINDS = ["aset", "gerobak", "gerobak_makan", "dingklik", "meja_lipat", "mot
               "pohon", "pohon_kelapa", "tiang_listrik", "jemuran", "meja", "kursi", "sofa", "tv", "lemari", "kasur",
               "kompor", "kulkas", "galon", "rak", "karpet", "lampu_gantung", "lampu_meja", "jam_dinding", "warung",
               "lapak", "payung_pasar", "keranjang", "peti", "karung", "ember", "batu", "pagar", "orang_orangan",
-              "gubuk", "pos_ronda"]
+              "gubuk", "pos_ronda",
+              # modern (engine/sets/modern_props.py)
+              "kitchen_island", "cafe_table", "modern_sofa", "bar_stool", "floor_lamp", "bookshelf", "wall_art",
+              "coffee_machine", "planter", "bus_stop", "hydrant"]
 
 
 def lapak(M, env, x, y, nx, rnd, color=None, root=None):

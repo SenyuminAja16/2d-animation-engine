@@ -1,0 +1,33 @@
+# Style 01 -- the production style. Wraps the existing engine/ implementation (Phase 4.2 source) without forking it.
+id: hybrid_cartoon
+version: 1.0.0
+name: Hybrid cartoon (2D outlined characters in stylized 3D sets)
+status: active
+description: >
+  Flat outlined 2D cartoon characters built as layered rigs (front, 3/4, profile, back views), presented as
+  camera-facing planes inside stylized semi-realistic 3D environments rendered with Blender Eevee.
+  Cinematic camera presets with a composition solver; physically meaningful hand/prop interactions where supported.
+backend: blender_eevee            # Blender 4.5 LTS (studio/backends/legacy.py -> make.py / engine/)
+capabilities_file: capabilities.yaml
+character_renderer: engine/chars.py (procedural PIL drawing, chars.VERSION)
+rig_adapter: engine/rig2d.py (layer split) + engine/bl_rig.py (Blender rig) + engine/bl_interact.py (IK, props)
+animation: engine/plan.py (cue-timed semantic actions) + engine/performance.py (eyes/brows/head channels)
+camera: engine/plan.py presets + engine/bl_camsolve.py (occlusion + composition solver)
+environments: engine/sets/*.py (procedural kits, see capabilities.locations)
+lighting_profiles: lighting/presets.yaml
+camera_preferences: cameras/coverage.yaml
+character_presets: characters/presets.yaml
+qc_profile: qc/profile.yaml
+art_direction: ART_DIRECTION.md
+shared_assets: assets/catalog/assets.yaml (entries with styles containing hybrid_cartoon or '*')
+skills:
+  - studio-production
+  - art-direction
+  - character-design
+  - environment-design
+  - character-animation
+  - physical-interaction
+  - cinematography
+  - quality-control
+  - targeted-repair
+known_limitations: ../../docs/studio/KNOWN_LIMITATIONS.md

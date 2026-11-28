@@ -1,0 +1,53 @@
+# Character archetype presets for hybrid_cartoon (international art direction, ART_DIRECTION.md).
+# Use in production.yaml:  cast: {sam: {preset: urban_creative, position: [0, 1.5]}}
+# A cast entry's own `look` keys override the preset. Presets describe looks only -- never personality, origin or
+# role -- so any name/story can use any preset. Vocabulary: python -m studio styles inspect hybrid_cartoon
+presets:
+  urban_creative:
+    description: "hoodie + denim, curly hair, sneakers"
+    height: 1.72
+    look: {skin: deep, hair: [curly, black], top: hoodie, top_color: mustard, pants: denim, shoes: white}
+  young_professional:
+    description: "knit sweater, ponytail, glasses"
+    height: 1.64
+    look: {skin: light_medium, hair: [ponytail, dark_brown], top: sweater, top_color: sage, pants: charcoal, shoes: brown, glasses: true}
+  office_blazer:
+    description: "blazer over shirt, bob haircut"
+    height: 1.68
+    look: {skin: fair, hair: [bob, auburn], top: blazer, top_color: dark_blue, pants: charcoal, shoes: black}
+  business_casual:
+    description: "shirt and tie, short hair, trimmed beard"
+    height: 1.80
+    look: {skin: olive, hair: [short, dark_brown], top: shirt, top_color: light_blue, tie: burgundy, beard: true, pants: slate, shoes: brown}
+  student:
+    description: "t-shirt + backpack, fringe"
+    height: 1.62
+    look: {skin: tan, hair: [fringe, black], top: tshirt, top_color: coral, pants: khaki, shoes: white, bag: teal}
+  healthcare_worker:
+    description: "scrubs, hair in a bun"
+    height: 1.66
+    look: {skin: medium, hair: [bun, black], top: scrubs, top_color: teal, pants: teal, shoes: white}
+  barista:
+    description: "t-shirt + apron, short hair"
+    height: 1.75
+    look: {skin: brown, hair: [short, black], top: tshirt, top_color: charcoal, apron: rust, pants: black, shoes: black}
+  hijab_casual:
+    description: "hijab + sweater"
+    height: 1.60
+    look: {skin: light_medium, hijab: lavender, top: sweater, top_color: cream, pants: denim, shoes: white}
+  grandparent:
+    description: "older adult, cardigan-style sweater, glasses, grey hair"
+    height: 1.66
+    look: {skin: dark_brown, hair: [short, grey], age: old, top: sweater, top_color: burgundy, pants: khaki, shoes: brown, glasses: true}
+  bearded_dad:
+    description: "shirt, ginger beard"
+    height: 1.82
+    look: {skin: porcelain, hair: [short, ginger], beard: ginger, top: shirt, top_color: forest, pants: denim, shoes: brown}
+  child:
+    description: "kid, t-shirt, curly hair"
+    height: 1.25
+    look: {skin: ebony, hair: [curly, black], top: tshirt, top_color: yellow, pants: denim, shoes: red}
+  teen_ponytail:
+    description: "teen, hoodie, ponytail"
+    height: 1.55
+    look: {skin: fair, hair: [ponytail, blonde], top: hoodie, top_color: lavender, pants: black, shoes: white}

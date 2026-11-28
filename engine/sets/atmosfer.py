@@ -170,12 +170,34 @@ def clouds(waktu, cuaca):
             o.scale = (1.6, 1.0, 0.45)
 
 
+RAIN_NEAR = (1.2, 2.8)          # m dari kamera: tetes < 1.2 m tak terlihat, memudar penuh terlihat di 2.8 m
+
+
+def _rain_mat():
+    """Studio: tetes hujan memudar dekat kamera. Tetes 0.8 m yang lewat < 1 m dari lensa tampil sebagai garis putih
+    raksasa (brief_the_umbrella shot 2/5/6). Jarak dari Camera Data (View Distance) -> alpha; generik untuk semua shot."""
+    m = bpy.data.materials.new("air_hujan"); m.use_nodes = True
+    m.surface_render_method = "BLENDED"
+    N, L = m.node_tree.nodes, m.node_tree.links
+    b = N["Principled BSDF"]
+    b.inputs["Base Color"].default_value = (0.75, 0.82, 0.9, 1)
+    b.inputs["Roughness"].default_value = 0.1
+    b.inputs["Emission Color"].default_value = (0.7, 0.8, 0.95, 1)
+    b.inputs["Emission Strength"].default_value = 0.7
+    cam = N.new("ShaderNodeCameraData")
+    fade = N.new("ShaderNodeMapRange"); fade.interpolation_type = "SMOOTHSTEP"
+    fade.inputs["From Min"].default_value, fade.inputs["From Max"].default_value = RAIN_NEAR
+    L.new(cam.outputs["View Distance"], fade.inputs["Value"])
+    L.new(fade.outputs["Result"], b.inputs["Alpha"])
+    return m
+
+
 def rain(area, end, dens=1.0):
     """hujan: partikel garis tipis jatuh di area (x0, x1, y0, y1)"""
     x0, x1, y0, y1 = area
     bpy.ops.mesh.primitive_cylinder_add(vertices=4, radius=0.006, depth=0.8, location=(0, 0, -100))   # tegak (sumbu Z)
     drop = bpy.context.object; drop.name = "tetes_hujan"
-    drop.data.materials.append(B.mat("air_hujan", (0.75, 0.82, 0.9), 0.1, (0.7, 0.8, 0.95), 0.7))
+    drop.data.materials.append(_rain_mat())
     bpy.ops.mesh.primitive_plane_add(size=1, location=((x0 + x1) / 2, (y0 + y1) / 2, 9))
     em = bpy.context.object; em.name = "awan_hujan"; em.scale = (x1 - x0, y1 - y0, 1)
     bpy.ops.object.transform_apply(scale=True)

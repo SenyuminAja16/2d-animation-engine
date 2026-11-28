@@ -77,7 +77,11 @@ def inputs(story):
 
 
 def build_id_of(inp):
-    key = json.dumps({k: v for k, v in inp.items() if k not in ("source_files", "tools_hash")}, sort_keys=True)
+    # git_commit is RECORDED but not hashed (studio migration): source_hash already covers every source file, and a
+    # commit that only touches docs/studio must not invalidate rendered frames. Hashed as None so IDs of builds made
+    # before the repo had git (all Phase 4.x builds) are unchanged.
+    key = json.dumps({k: (None if k == "git_commit" else v) for k, v in inp.items()
+                      if k not in ("source_files", "tools_hash")}, sort_keys=True)
     return "P4-" + hashlib.sha256(key.encode()).hexdigest()[:10]
 
 

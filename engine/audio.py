@@ -160,6 +160,8 @@ def run(story, plan, log=print):
     default = (["jangkrik"] if waktu in ("malam", "senja") else ["burung"])
     default += {"desa_sawah": ["kodok"] if waktu == "malam" else [], "pasar": ["keramaian"],
                 "dalam_rumah": []}.get(lokasi, ["kota"])
+    if lokasi in ("modern_apartment", "city_street"):           # studio Style 01: no crickets/birds downtown
+        default = ["kota"]
     if cuaca == "hujan":
         default = ["hujan"] + [x for x in default if x not in ("jangkrik", "burung")]
     for a in d.get("suara_latar", default):

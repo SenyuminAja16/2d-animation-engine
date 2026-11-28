@@ -1,0 +1,14 @@
+# Camera preferences for hybrid_cartoon (used by camera.suggest and as guidance for the cinematography skill).
+aspect: "9:16"
+shot_length_s: {min: 1.5, typical: [2.0, 4.0], max: 6.0}
+opening: establishing          # first shot of an episode
+closing: ending                # last shot, hold 0.6-1.0 s
+dialogue: [over_shoulder, medium_closeup, medium]   # alternate speakers; keep one side of the 180-degree line
+interaction: [medium, full]    # pick/put/give/drink must be readable: actor's hands + object in frame
+emotion: [medium_closeup, closeup]
+locomotion: [full, tracking, wide]
+avoid:
+  - "orbit (2D cards reveal flatness) -- unsupported"
+  - "extreme_closeup on a character during an interaction (hands leave frame)"
+  - "closeups of big-headed characters with strong lead room: check the face stays inside the side edges"
+lens_mm: {wide: 24, medium: 35, closeup: 50}

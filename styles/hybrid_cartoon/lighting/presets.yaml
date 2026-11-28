@@ -1,0 +1,14 @@
+# Lighting presets (studio names -> engine atmosfer presets). Values live in engine/sets/atmosfer.py PRESETS;
+# `python -m studio tools run lighting.inspect --name <preset>` prints the resolved parameters.
+presets:
+  morning_clear:  {engine: pagi_cerah,    use: "fresh, optimistic openings; interiors get window sun"}
+  day_clear:      {engine: siang_cerah,   use: "neutral daylight, product-like clarity"}
+  day_overcast:   {engine: siang_mendung, use: "soft, low-contrast, reflective moods"}
+  golden_hour:    {engine: senja_emas,    use: "warm endings, nostalgia; watch highlight clipping"}
+  night_clear:    {engine: malam_cerah,   use: "practical-lit night; keep emissives modest (bloom)"}
+  night_rain:     {engine: malam_hujan,   use: "wet streets, reflections; heavier grade risk (black crush)"}
+  indoor_warm:    {engine: dalam_hangat,  use: "home evenings, tungsten practicals"}
+  indoor_cool:    {engine: dalam_sejuk,   use: "office-like neutral/cool interiors"}
+guidance:
+  bloom: "modern sets use low-strength emitters; do not raise bloom above the preset unless a shot needs glow"
+  checks: [qc.highlights, qc.black_crush, qc.flicker]

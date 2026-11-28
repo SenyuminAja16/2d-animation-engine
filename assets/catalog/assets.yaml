@@ -1,0 +1,15 @@
+# Curated studio asset catalog (merged with assets/external/aset.json and style capabilities by studio/registry/assets.py).
+# Required per entry: id, category, source, license, version, styles. Procedural assets are code in this repo
+# (license: project-original). External files must carry their upstream license.
+assets:
+  - {id: env.modern_apartment, category: environment, source: engine/sets/modern_apartment.py, license: project-original,
+     version: 1, styles: [hybrid_cartoon], tags: [interior, modern, apartment, kitchen, living_room, city_view]}
+  - {id: env.city_street, category: environment, source: engine/sets/city_street.py, license: project-original,
+     version: 1, styles: [hybrid_cartoon], tags: [exterior, modern, street, downtown, shops, crosswalk]}
+  - {id: props.modern, category: prop_family, source: engine/sets/modern_props.py, license: project-original, version: 1,
+     styles: [hybrid_cartoon], tags: [kitchen_island, cafe_table, modern_sofa, bar_stool, floor_lamp, bookshelf, wall_art,
+                                       coffee_machine, planter, bus_stop, hydrant]}
+  - {id: chars.presets.international, category: character_presets, source: styles/hybrid_cartoon/characters/presets.yaml,
+     license: project-original, version: 1, styles: [hybrid_cartoon], tags: [diverse, modern_wardrobe]}
+  - {id: font.poppins_bold, category: font, source: assets/fonts/Poppins-Bold.ttf, license: OFL-1.1, version: 1, styles: ["*"],
+     tags: [subtitles]}

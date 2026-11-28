@@ -1,0 +1,23 @@
+schema: studio.project/1
+style: hybrid_cartoon
+language: en
+locale: en-US
+audience: international
+format:
+  aspect: '9:16'
+  width: 1080
+  height: 1920
+  fps: 30
+duration_target_s:
+- 20
+- 60
+mode: standard
+budget:
+  gpu_remote_minutes: 60    # user approved full Colab render 2026-11-28
+  gpu_local_minutes: 30
+  max_repair_attempts: 2
+  max_full_renders: 1
+  render_video_location: colab
+id: pilot_spare_cup
+title: The Spare Cup
+created: '2026-11-28'

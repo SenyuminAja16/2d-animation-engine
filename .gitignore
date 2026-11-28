@@ -32,3 +32,12 @@ token*.json
 .idea/
 .DS_Store
 *.swp
+
+# --- Studio (python -m studio) ---
+# per-project state: ledger, snapshots, QC reports, pipeline runs, exports (regenerable / machine-local)
+projects/*/studio/
+projects/*/deliveries/
+stories/*/studio/
+cache/
+# scratch QA copies
+projects/_*/

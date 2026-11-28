@@ -1,0 +1,22 @@
+# Style 02 -- RESERVED. Interface only; nothing is implemented. Requests for this style return NOT_SUPPORTED.
+id: stickman
+version: 0.0.0
+name: Expressive stickman characters in 3D environments
+status: reserved
+status_reason: >
+  Style 02 is reserved for a future implementation and is not available yet. Style 01 (hybrid_cartoon) must be
+  production-ready first. No stickman rig, renderer or animation exists in this repository.
+description: >
+  Minimal stickman characters with strong pose silhouettes inside 3D environments, for informative and
+  explainer-style shorts (clear visual storytelling, fast pacing, motivated camera moves).
+backend: blender_eevee
+planned:
+  character_renderer: "3D line/tube rig or 2D vector stroke rig (to be decided at implementation time)"
+  rig_adapter: "new rig adapter implementing the same semantic action interface (walk, point, pick, give, sit, react)"
+  reuse_from_core: [timeline/cues, TTS/audio, subtitles, camera presets + composition solver, environments, render
+                    orchestration, provenance, QC levels 1/4/5]
+  style_specific: [pose library, motion presets, camera preferences (more dynamic), QC profile (pose readability)]
+reference_inspiration: >
+  Short-form explainer pacing and clarity (e.g. public stickman explainer channels). Never copy branding,
+  characters, scripts, voices, assets or specific videos.
+capabilities_file: capabilities.yaml   # (absent -> no capabilities)

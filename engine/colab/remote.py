@@ -34,9 +34,16 @@ def _colab():
     return exe
 
 
+# jupyter_kernel_client (dipakai 'colab exec') menunggu websocket kernel siap hanya REQUEST_TIMEOUT (bawaan 10 dtk),
+# lalu tetap mengirim perintah. Jabat tangan proxy Colab bisa 19-37 dtk (terutama VM baru): 52 dari 60 koneksi
+# lambat di colab.log berakhir macet selamanya. 60 dtk = klien menunggu socket benar-benar terbuka.
+_CLI_ENV = {**os.environ, "REQUEST_TIMEOUT": os.environ.get("REQUEST_TIMEOUT", "60")}
+
+
 def _cli(*args, stdin=None, timeout=None):
     try:
-        r = subprocess.run([_colab(), *args], input=stdin, capture_output=True, text=True, timeout=timeout, cwd="/tmp")
+        r = subprocess.run([_colab(), *args], input=stdin, capture_output=True, text=True, timeout=timeout, cwd="/tmp",
+                           env=_CLI_ENV)
     except subprocess.TimeoutExpired as e:                 # jangan crash: pemanggil memutuskan (ensure -> stop sesi)
         r = subprocess.CompletedProcess(e.cmd, 124, (e.stdout or b"").decode(errors="replace") if isinstance(e.stdout, bytes) else (e.stdout or ""),
                                         f"timeout {timeout} dtk")
@@ -66,12 +73,26 @@ def _py_bg(code, timeout, what="perintah", poll=20):
     """jalankan kode panjang sebagai proses LATAR di VM lalu pantau dengan exec singkat.
     ('colab exec' bisa tidak pernah kembali bila eksekusinya lama tanpa keluaran, walau VM sudah selesai.)"""
     import base64
+    import hashlib
     b64 = base64.b64encode(code.encode()).decode()
+    key = hashlib.sha256(code.encode()).hexdigest()[:16]
+    # idempoten: bila 'mulai' sebelumnya sampai ke VM tapi balasannya hilang (exec macet), percobaan ulang tidak
+    # menyalakan job yang SAMA dua kali selama job itu masih berjalan. Job yang sudah selesai boleh diulang.
     _py(f"import base64, subprocess, os\n"
-        f"for p in ('{REMOTE}/bg.done', '{REMOTE}/bg.log'):\n    os.path.exists(p) and os.remove(p)\n"
-        f"open('{REMOTE}/bg.py', 'w').write(base64.b64decode('{b64}').decode())\n"
-        f"subprocess.Popen(['bash', '-c', 'python3 {REMOTE}/bg.py > {REMOTE}/bg.log 2>&1; touch {REMOTE}/bg.done'], start_new_session=True)\n"
-        f"print('@@OK@@')", 180, what + " (mulai)")
+        f"R = '{REMOTE}'\n"
+        f"def hidup(pid):\n    try:\n        os.kill(pid, 0); return True\n    except Exception:\n        return False\n"
+        f"kunci = open(R + '/bg.key').read() if os.path.exists(R + '/bg.key') else ''\n"
+        f"pid = int(open(R + '/bg.pid').read() or 0) if os.path.exists(R + '/bg.pid') else 0\n"
+        f"if kunci == '{key}' and not os.path.exists(R + '/bg.done') and pid and hidup(pid):\n"
+        f"    print('@@OK@@ job sudah berjalan')\n"
+        f"else:\n"
+        f"    for p in (R + '/bg.done', R + '/bg.log'):\n        os.path.exists(p) and os.remove(p)\n"
+        f"    open(R + '/bg.py', 'w').write(base64.b64decode('{b64}').decode())\n"
+        f"    open(R + '/bg.key', 'w').write('{key}')\n"
+        f"    j = subprocess.Popen(['bash', '-c', 'python3 ' + R + '/bg.py > ' + R + '/bg.log 2>&1; touch ' + R + '/bg.done'],\n"
+        f"                         start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)\n"
+        f"    open(R + '/bg.pid', 'w').write(str(j.pid))\n"
+        f"    print('@@OK@@')", 60, what + " (mulai)", retries=2)   # cuma menulis berkas + Popen: macet -> cepat diulang
     t0 = time.time()
     while time.time() - t0 < timeout:
         time.sleep(poll)

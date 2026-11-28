@@ -34,13 +34,13 @@ W, H, S = 1000, 1400, 3
 INK = (38, 30, 32, 255)
 OL = 14
 HX, HY, HR = 500, 430, 290
-VERSION = 20  # v20 (Phase 4.2-B): blush dipotong mask kulit per tampak; v19: topi & rambut panjang profil; v18: ekspresi ngantuk-bicara; v17: bahu profil; v16 (Phase 4.1): mata 'bawah' fokus (terbuka) vs 'ngantuk'/'sedih', alis 'fokus', tampak profil (_s); v15: garis tepi jari depan lebih tipis; v14 (Phase 4C): mata 'bawah'; v13 (Phase 4B): lengan bawah tanpa tangan + tangan genggam berlapis. naikkan bila gaya gambar diubah, supaya PNG dibuat ulang
+VERSION = 21  # v21 (studio): rambut bob belah samping; v20 (Phase 4.2-B): blush dipotong mask kulit per tampak; v19: topi & rambut panjang profil; v18: ekspresi ngantuk-bicara; v17: bahu profil; v16 (Phase 4.1): mata 'bawah' fokus (terbuka) vs 'ngantuk'/'sedih', alis 'fokus', tampak profil (_s); v15: garis tepi jari depan lebih tipis; v14 (Phase 4C): mata 'bawah'; v13 (Phase 4B): lengan bawah tanpa tangan + tangan genggam berlapis. naikkan bila gaya gambar diubah, supaya PNG dibuat ulang
 
 LIP = (120, 40, 45, 255)
 
 
-def rgba(v, default=None):
-    c = to_rgb(v, default)
+def rgba(v, default=None, kind=None):
+    c = to_rgb(v, default, kind)
     return None if c is None else c + (255,)
 
 
@@ -464,12 +464,17 @@ def torso(c, sp, view):
         return
     c.rrect(370, 1000, 630, 1080, 30, sp["celana"])
     top = sp["jaket"] or sp["baju"]
+    st = sp.get("atasan")
+    if st == "hoodie" and view == "front":                         # tudung terlipat di belakang leher (di bawah dagu)
+        c.rrect(388, 684, 612, 752, 32, darker(top, 0.84))
     c.rrect(345, 700, 655, 1050, 70, top)
     fold = darker(top, 0.8)
     for sx in (-1, 1):                                            # jahitan bahu + lipatan pinggang
         c.line([(500 + sx * 120, 712), (500 + sx * 150, 760)], 5, fold)
         taper(c, curve((500 + sx * 130, 1000), (500 + sx * 100, 985), (500 + sx * 70, 1000)), 6, 2, fold)
-    if sp["jaket"] and view == "front":
+    if st:
+        _modern_top(c, sp, view, st, top)
+    elif sp["jaket"] and view == "front":
         j = sp["jaket"]
         c.rrect(420, 684, 580, 728, 18, darker(j, 0.88))                              # kerah berdiri
         c.line([(500, 700), (500, 1040)], 10, darker(j, 0.55))                         # ritsleting
@@ -488,6 +493,8 @@ def torso(c, sp, view):
         for y in (800, 860, 920, 980):
             c.ellipse(500, y, 7, 7, darker(b, 0.7), outline=False)
         c.rrect(538, 800, 608, 860, 8, b); c.line([(540, 812), (606, 812)], 4, darker(b, 0.75))
+    if sp.get("dasi") and view == "front" and st not in ("blazer", "hoodie") and not sp["jaket"]:
+        _tie(c, sp["dasi"], 742, 985)
     if sp["rompi"]:
         if view == "front":
             c.poly([(352, 720), (450, 720), (500, 830), (550, 720), (648, 720), (652, 1040), (348, 1040)], sp["rompi"])
@@ -516,6 +523,140 @@ def torso(c, sp, view):
             c.line([(500 + sx * 108, 905), (500 + sx * 150, 912)], 11, darker(a, 0.8))
 
 
+def _tie(c, col, y0, y1):
+    """dasi: simpul + bilah meruncing (y0 = bawah simpul)"""
+    c.poly([(484, y0 - 30), (516, y0 - 30), (511, y0), (489, y0)], col)
+    c.poly([(489, y0), (511, y0), (524, y1 - 34), (500, y1), (476, y1 - 34)], col)
+    c.line([(492, y0 + 40), (508, y0 + 25)], 4, darker(col, 0.72))
+
+
+def _modern_top(c, sp, view, st, top):
+    """Studio: gaya atasan internasional -- kaos | sweater | hoodie | blazer | scrubs (tampak depan & belakang).
+    Tampak 3/4 & profil rig memakai badan depan yang dipipihkan (rig2d), jadi detail ikut terlihat."""
+    rib = darker(top, 0.8)
+    if view == "back":
+        if st == "hoodie":                                                       # tudung di punggung atas
+            c.rrect(384, 690, 616, 872, 92, darker(top, 0.86))
+            c.arc(500, 760, 70, 60, 20, 160, 6, darker(top, 0.62))
+        elif st == "blazer":
+            c.line([(500, 955), (500, 1048)], 5, darker(top, 0.6))                # belahan belakang jas
+        if st in ("sweater", "hoodie", "kaos"):
+            c.rrect(350, 1012, 650, 1050, 16, darker(top, 0.86))
+        return
+    if view != "front":
+        return
+    if st == "kaos":                                                             # kaos: leher bulat bergaris rib
+        taper(c, curve((432, 704), (500, 752), (568, 704)), 13, 13, rib)
+        c.line([(352, 1036), (648, 1036)], 5, darker(top, 0.84))
+    elif st == "sweater":                                                        # sweater: rib leher tebal + rib bawah + rajut
+        taper(c, curve((428, 702), (500, 758), (572, 702)), 22, 22, rib)
+        c.rrect(350, 1006, 650, 1050, 16, darker(top, 0.86))
+        for x in range(372, 640, 26):
+            c.line([(x, 1012), (x, 1044)], 3, darker(top, 0.7))
+        for x in (440, 500, 560):                                               # pola rajut kabel halus
+            for y in range(800, 990, 46):
+                c.arc(x, y, 14, 18, 200, 340, 4, darker(top, 0.86))
+    elif st == "hoodie":
+        for sx in (-1, 1):                                                       # tali tudung + ujung
+            c.line([(500 + sx * 32, 742), (500 + sx * 38, 850)], 7, (238, 236, 230, 255))
+            c.rrect(500 + sx * 38 - 7, 846, 500 + sx * 38 + 7, 872, 4, (190, 190, 186, 255))
+        c.poly([(392, 905), (608, 905), (630, 1004), (370, 1004)], darker(top, 0.92))   # saku kanguru
+        for sx in (-1, 1):
+            c.line([(500 + sx * 108, 908), (500 + sx * 128, 1000)], 6, darker(top, 0.62))
+        c.rrect(350, 1012, 650, 1050, 16, darker(top, 0.86))
+    elif st == "blazer":
+        shirt = sp["baju"]
+        c.poly([(436, 702), (564, 702), (500, 892)], shirt)                     # kemeja di belahan V
+        if sp.get("dasi"):
+            _tie(c, sp["dasi"], 742, 880)
+        else:
+            for y in (790, 845):
+                c.ellipse(500, y, 6, 6, darker(shirt, 0.7), outline=False)
+        lap = darker(top, 0.86)
+        for sx in (-1, 1):                                                       # kerah jas (lapel) berlekuk
+            c.poly([(500 + sx * 64, 700), (500 + sx * 100, 712), (500 + sx * 84, 772), (500 + sx * 96, 790),
+                    (500 + sx * 10, 892)], lap)
+        for y in (928, 984):                                                     # kancing
+            c.ellipse(500, y, 10, 10, darker(top, 0.55), outline=False)
+        for sx in (-1, 1):
+            c.line([(500 + sx * 66, 965), (500 + sx * 138, 960)], 6, darker(top, 0.6))   # saku bawah
+        c.line([(560, 830), (612, 826)], 5, darker(top, 0.6))                    # saku dada
+    elif st == "scrubs":                                                         # seragam medis: leher V + saku dada
+        c.poly([(446, 702), (554, 702), (500, 794)], sp["kulit"])
+        c.line([(446, 704), (500, 794), (554, 704)], 9, rib)
+        c.rrect(390, 802, 452, 866, 6, darker(top, 0.94))
+        c.line([(392, 816), (450, 816)], 4, rib)
+
+
+def _blob_cloud(c, pts, col, ink=True):
+    """gabungan lingkaran (x, y, r) dengan satu garis tepi luar (lapis tinta lalu isi)"""
+    if ink:
+        for x, y, r in pts:
+            c.ellipse(x, y, r + OL * 0.55, r + OL * 0.55, INK, outline=False)
+    for x, y, r in pts:
+        c.ellipse(x, y, r, r, col, outline=False)
+
+
+def _curl_pts(view):
+    """lingkaran-lingkaran awan rambut keriting di sekeliling kepala per tampak"""
+    cx, a0, a1, R, r = {"front": (HX, 155, 385, 252, 88), "q": (HX - 34, 150, 350, 250, 88),
+                        "s": (HX - 70, 115, 330, 248, 90), "back": (HX, 140, 400, 250, 92)}[view]
+    pts = []
+    n = int((a1 - a0) / 17) + 1
+    for k in range(n):
+        a = math.radians(a0 + (a1 - a0) * k / (n - 1))
+        rr = r * (0.92 + 0.16 * ((k * 7) % 3) / 2)
+        pts.append((cx + math.cos(a) * R, HY - 30 + math.sin(a) * R, rr))
+    return pts
+
+
+def _ponytail(c, view, hc):
+    """kuncir kuda: (akar, kontrol, ujung, lebar) per tampak; ikat rambut di akar"""
+    spec = {"front": ((HX + 236, HY - 70), (HX + 330, HY + 60), (HX + 296, HY + 230), 74),
+            "q": ((HX - 236, HY - 110), (HX - 380, HY + 30), (HX - 300, HY + 250), 96),
+            "s": ((HX - 262, HY - 120), (HX - 430, HY + 20), (HX - 330, HY + 270), 104),
+            "back": ((HX, HY - 30), (HX + 64, HY + 170), (HX + 18, HY + 340), 118)}[view]
+    (x0, y0), (cx, cy), (x1, y1), w = spec
+    sp = curve((x0, y0), (cx, cy), (x1, y1), n=14)
+    left, right = [], []
+    for i, (x, y) in enumerate(sp):
+        ax, ay = sp[max(0, i - 1)]; bx, by = sp[min(len(sp) - 1, i + 1)]
+        dx, dy = bx - ax, by - ay; L = math.hypot(dx, dy) or 1
+        t = i / (len(sp) - 1)
+        hw = w / 2 * (0.55 + 0.75 * math.sin(math.pi * min(1.0, t * 1.15)) ** 0.8) * (1 - 0.65 * t ** 3)
+        left.append((x - dy / L * hw, y + dx / L * hw)); right.append((x + dy / L * hw, y - dx / L * hw))
+    c.poly(left + right[::-1], hc)
+    tex = darker(hc, 0.72)[:3] + (150,)
+    for k in (-0.25, 0.25):
+        taper(c, curve((x0 + k * 20, y0 + 24), (cx + k * w * 0.4, cy), (x1 + k * 10, y1 - 30)), 5, 2, tex)
+    c.ellipse(x0, y0, 30, 22, (120, 40, 90, 255) if sum(hc[:3]) > 300 else (190, 60, 80, 255))
+
+
+def _beard(c, col, view):
+    """janggut pendek di rahang (lapisan kepala, di bawah mulut lapisan wajah), dipotong kepala"""
+    if view == "back":
+        return
+    tx = {"front": 0, "q": 60, "s": 0}[view]
+    if view == "s":                                                     # profil: rahang dari bawah telinga ke dagu,
+        def shape(d):                                                   # terbuka di depan mulut
+            d.ellipse(P(HX - 70, HY + 40, HX + 330, HY + 340), fill=col)
+        hole = lambda d: d.ellipse(P(HX + 105, HY + 118, HX + 360, HY + 228), fill=0)
+    else:
+        top = HY - 40 if view == "front" else HY + 30
+        def shape(d):
+            d.ellipse(P(HX - 310 + tx, top, HX + 310 + tx, HY + 330), fill=col)
+        hole = lambda d: d.ellipse(P(HX - 212 + tx, HY - 150, HX + 212 + tx * 2, HY + 236), fill=0)
+    def mask(d):
+        head_mask(d)
+        hole(d)
+    c.clipped(shape, mask)
+    tex = darker(col, 0.74)[:3] + (140,)
+    for k in range(-3, 4):
+        x = (HX + 190 if view == "s" else HX + tx + k * 52)
+        y = (HY + 250 + k * 12 if view == "s" else HY + 262 - abs(k) * 18)
+        taper(c, [(x, y), (x + 4, y + 22)], 4, 2, tex)
+
+
 def hair_and_head(c, sp, view):
     skin = sp["kulit"]
     style, hc = sp["rambut"]
@@ -541,6 +682,15 @@ def hair_and_head(c, sp, view):
             c.rrect(HX - 320, HY - 150, HX + 320, HY + 330 if view == "front" else HY + 420, 120, hc)
     if style == "sanggul":
         c.ellipse(HX, HY - 300, 95, 80, hc)
+    if style == "keriting":                                                        # awan rambut keriting (siluet)
+        _blob_cloud(c, _curl_pts(view), hc)
+    if style == "kuncir" and view != "back":                                       # kuncir kuda di belakang kepala
+        _ponytail(c, view, hc)
+    if style == "bob":                                                             # bob sebatas dagu
+        if view == "s":
+            c.rrect(HX - 320, HY - 150, HX + 40, HY + 200, 110, hc)
+        else:
+            c.rrect(HX - 318, HY - 150, HX + 318, HY + 190, 110, hc)
     if view == "s":                                                                # profil: telinga di tengah-belakang kepala
         pass                                                                       # digambar SETELAH kepala (di atas kulit)
     elif view == "q":                                                              # 3/4: hanya telinga dekat (kiri layar)
@@ -570,7 +720,7 @@ def hair_and_head(c, sp, view):
     c.ellipse(HX, HY, HR, HR, skin)
     if style != "botak":
         if view == "back":
-            low = HY + 230 if style in ("panjang", "sanggul") else HY + 175   # rambut pendek: tengkuk (kulit) terlihat
+            low = {"panjang": HY + 230, "sanggul": HY + 230, "bob": HY + 200, "keriting": HY + 205}.get(style, HY + 175)
             if sum(hc[:3]) / 3 < 70:                                           # rambut hitam dari belakang: cokelat-arang agar terbaca di malam hari
                 hc = tuple(int(v * 0.4 + w * 0.6) for v, w in zip(hc[:3], (96, 82, 78))) + (255,)
             def shape(d):
@@ -593,7 +743,19 @@ def hair_and_head(c, sp, view):
                 for sx in ((-1,) if q else (-1, 1)):
                     d.polygon([(x * S, y * S) for x, y in [(HX + sx * 300, HY - 90), (HX + sx * 256, HY - 105),
                                                            (HX + sx * 266, HY - 25), (HX + sx * 300, HY - 25)]], fill=hc)
-        elif style == "poni":
+        elif style == "keriting":
+            q = {"q": 40, "s": 110}.get(view, 0)
+            def shape(d):                                                          # topi rambut bertepi bergelombang
+                d.ellipse(P(HX - 340, HY - 430, HX + 340, HY - 105), fill=hc)
+                for k in range(-4, 5):
+                    x = HX + q + k * 62
+                    d.ellipse(P(x - 44, HY - 160, x + 44, HY - 72 + (k % 2) * 14), fill=hc)
+                for sx in ((-1,) if q else (-1, 1)):                               # sisi (di atas telinga)
+                    d.ellipse(P(HX + sx * 300 - 60, HY - 220, HX + sx * 300 + 60, HY + 40), fill=hc)
+                if view == "s":
+                    d.polygon([(x * S, y * S) for x, y in [(HX - 320, HY - 300), (HX + 30, HY - 300), (HX + 10, HY - 40),
+                                                           (HX - 80, HY + 60), (HX - 320, HY + 200)]], fill=hc)
+        elif style == "poni":                                                      # bob: belah samping (poni penuh + bob = helm)
             def shape(d):
                 d.ellipse(P(HX - 330, HY - 430, HX + 330, HY - 40), fill=hc)
                 d.polygon([(x * S, y * S) for x, y in [(240, 330), (330, 300), (300, 380), (420, 320), (400, 400), (520, 320), (540, 390),
@@ -631,6 +793,14 @@ def hair_and_head(c, sp, view):
         if style in ("cepak", "poni") and view in ("front", "q", "s"):             # rambut menyatu dgn jumput: hapus garis kepala di ubun-ubun
             qa = {"q": 10, "s": 20}.get(view, 0)                                   # sama dengan geser sudut jumput (q * 0.25)
             c.arc(HX, HY, HR, HR, 226 + qa, 314 + qa, OL + 3, hc)
+    if style == "keriting":                                                        # tekstur ikal (busur kecil)
+        tex = (tuple(min(255, int(v * 1.5 + 40)) for v in hc[:3]) if sum(hc[:3]) / 3 < 90 else darker(hc, 0.7)[:3]) + (150,)
+        for k, (x, y, r) in enumerate(_curl_pts(view)):
+            c.arc(x, y, r * 0.45, r * 0.38, 200 + (k % 3) * 25, 330 + (k % 3) * 25, 5, tex)
+    if style == "kuncir" and view == "back":
+        _ponytail(c, view, hc)
+    if sp.get("janggut") is not None:
+        _beard(c, sp["janggut"], view)
     if view == "s":                                                                # telinga profil (di atas rambut/kulit)
         c.ellipse(HX - 40, 470, 44, 54, skin)
         c.ellipse(HX - 36, 473, 20, 28, darker(skin, 0.82), outline=False)
@@ -728,7 +898,7 @@ def normalize(spec):
     g = lambda k, d=None: spec.get(k, d)
     tangan = {"pinggang": "hip", "turun": "down", None: "down"}.get(g("tangan"), "down")
     return {
-        "kulit": rgba(g("kulit"), "langsat"),
+        "kulit": rgba(g("kulit"), "langsat", "skin"),
         "rambut": style_color(g("rambut"), "cepak", "hitam"),
         "hijab": rgba(g("hijab")),
         "topi": style_color(g("topi"), None, "biru") if g("topi") else (None, None),
@@ -739,9 +909,24 @@ def normalize(spec):
         "handuk": rgba(g("handuk")), "tas": rgba(g("tas")),
         "kumis": bool(g("kumis")), "kacamata": bool(g("kacamata")),
         "tangan": tangan, "alat": g("alat"),
+        # studio (international presets): atasan = gaya baju atas, dasi = warna dasi, janggut = warna/true
+        "atasan": _top_style(g("atasan")), "dasi": rgba(g("dasi")),
+        "janggut": (rgba(g("janggut")) if isinstance(g("janggut"), (str, list, tuple)) else
+                    (style_color(g("rambut"), "cepak", "hitam")[1] if g("janggut") else None)),
         # tokoh tua (kerutan halus): umur: tua, atau otomatis bila rambut abu/putih
         "tua": g("umur") == "tua" or (g("umur") is None and _is_grey(style_color(g("rambut"), "cepak", "hitam")[1])),
     }
+
+
+TOPS = ("kemeja", "kaos", "hoodie", "blazer", "sweater", "scrubs")
+
+
+def _top_style(v):
+    if v in (None, "kemeja"):
+        return None                                   # None = legacy default (shirt with collar, or jacket)
+    if v not in TOPS:
+        raise ValueError(f"atasan/top '{v}' tidak dikenal. Pilihan: {', '.join(TOPS)}")
+    return v
 
 
 def _is_grey(c):

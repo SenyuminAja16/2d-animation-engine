@@ -1,0 +1,39 @@
+# Known limitations (hybrid_cartoon on the Phase 4.2 engine)
+
+Recognise these instead of chasing them with repairs. Each lists the QC signal and the practical mitigation.
+
+## Engine / style (carried from Phase 4.2)
+
+| Limitation | Signal | Mitigation |
+|---|---|---|
+| Characters are 2D cards. Large camera orbits or strongly oblique angles reveal flatness. | Perceptual | `camera.orbit` is unsupported. Cut between angles. |
+| Held props can shift at camera cuts (camera-dependent sprite presentation). | `qc.continuity` prop_jump_at_cut | Accept small jumps or cut to an insert shot. |
+| Close handovers can overlap sprites; handover path clearance can be tight ("mepet"). | `qc.collision` handover | Characters 0.9–1.3 m apart; two-shot coverage. |
+| Lip-sync is mouth open/close on TTS word timestamps (no phoneme visemes). | `qc.lip_sync` timing; perceptual NOT_TESTED | Keep dialogue shots medium or wider for long lines. |
+| Arm IK reaches anchors only; no free reach, custom grips or physics release. | `story.validate` | Use anchors and supported actions. |
+| No walk-then-sit; sitting starts on the seat. | `story.validate` | Cut, or start seated. |
+| Walk is a straight line with a 4-frame cycle; no run. | `qc.foot_sliding` | `run` falls back to walk + tracking. |
+| One body silhouette: no weight or body-shape control; outfits are procedural shapes. | — | Vary silhouettes through hair, tops, height and age. |
+| Lip-sync, aesthetics and character appeal cannot be verified automatically. | NOT_TESTED | `qc.review` by a person or AI, with evidence. |
+
+## Found while building the studio pilot (2026-11-28)
+
+| Limitation | Evidence | Mitigation |
+|---|---|---|
+| **Camera-dependent sprite keys interpolate across cuts.** Editing one shot's camera also changed arm presentation in the last ~75 frames of the previous shot. | Fingerprint experiment: shot 3 camera edit changed 221 frames, 146 in shot 3 and 75 in shot 2. Arm world matrices moved by 2–3 cm. | Real render change: frame reuse correctly re-renders those frames. Engine fix (deferred): key presentation with CONSTANT interpolation at cuts. |
+| **Composition corrects vertical bands only.** Lead room on big-headed MCU/closeups can push a face past the side edge. | Pilot shots 6–7 at distance 1.0. No automatic check exists: an attempt to derive one from kamera.json gave false positives, so it was removed. | Look at the contact sheet. `repair.camera --distance +0.25` fixed it. |
+| **Reverse OTS defaults to the right shoulder** (`shoulder` = 1). A reverse after an OTS from the other side flips screen direction. | `qc.continuity` 180_line, pilot shots 4→5 | Set `shoulder: left` on the reverse shot. |
+| ~~Rim-light blotches on thin limbs~~ **Fixed.** Uninked joint ends of arm layers were treated as silhouette edges and lit as patches. | A/B stills: only disabling rim removed them; shadows and samples had no effect | `bl_utils._rim_nodes` now lights a rim only where an inked edge lies between fill and transparency (sample at half the offset must be ink). |
+| ~~Rain streaks huge near the camera~~ **Fixed.** 0.8 m drops passing within 1 m of the lens. | brief_the_umbrella shots 2/5/6 | Rain material fades with camera distance (`atmosfer.RAIN_NEAR` 1.2–2.8 m). |
+| Street sets: a camera placed in the road shows a large empty foreground on full/medium shots. | qc.framing composition bands, brief_the_umbrella shots 2 and 6 | Use a higher camera (`height`) or wide/establishing coverage; not resolved in the brief (repair budget used). |
+| Regular `table` (meja) registers no pick/put anchors. | — | Use coordinates, or modern `kitchen_island` / `cafe_table` (anchors `<name>.meja[k]`). |
+| `kit.PROP_KINDS` (error-message list) omits bufet / tas_sekolah / sandal, which are built. | tests/test_studio.py | Cosmetic. Tests check the real dispatch. |
+
+## Studio layer
+
+- TTS: edge-tts commercial-use terms are not granted (VOICE.md).
+- `camera.compare` rebuilds the full scene per candidate, about 1–3 min each locally. Use it on hard shots only.
+- QC validators reuse their output for the same build id. `qc.report` overwrites the report for that build, and
+  running fewer levels replaces the full report.
+- Repair attempt counting is keyed per tool + target + check. Two different repair tools on the same defect count
+  separately, so the operator must still apply the "max 2 per defect" rule (the pilot did).

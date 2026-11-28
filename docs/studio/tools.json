@@ -1,0 +1,4135 @@
+[
+ {
+  "id": "asset.generate",
+  "purpose": "Generate a 3D asset with AI",
+  "status": "unsupported",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {},
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "no generative 3D in the pipeline; license provenance required",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "asset.import",
+  "purpose": "Download a CC0 asset from Poly Haven (glTF/texture data only, no scripts) into assets/external and record source + license",
+  "status": "implemented",
+  "cost": "network",
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "asset_id": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "Poly Haven id"
+   },
+   "kind": {
+    "type": "str",
+    "required": false,
+    "default": "model",
+    "help": "",
+    "choices": [
+     "model",
+     "tekstur"
+    ]
+   },
+   "usage": {
+    "type": "str",
+    "required": false,
+    "default": "",
+    "help": ""
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [
+   "assets/external/polyhaven/<id>/",
+   "assets/external/aset.json"
+  ],
+  "example": "python -m studio tools run asset.import --asset_id wooden_table_02",
+  "limits": "Poly Haven only (CC0). Changing aset.json changes the asset_manifest_hash -> next scene build of every project gets a new build id (conservative; frame reuse then needs fingerprint proof).",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "asset.inspect",
+  "purpose": "Full metadata of one asset",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "asset": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": ""
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "python -m studio tools run asset.inspect --asset prop.kitchen_island",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "asset.normalize",
+  "purpose": "Normalize scale/pivot/materials of an imported asset",
+  "status": "deferred",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {},
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "asset.import (Poly Haven) normalizes size on import; arbitrary files not supported",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "asset.register",
+  "purpose": "Register/replace a curated asset entry (requires id, category, source, license, version, styles)",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "entry": {
+    "type": "dict",
+    "required": true,
+    "default": null,
+    "help": "JSON object"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [
+   "assets/catalog/assets.yaml"
+  ],
+  "example": "python -m studio tools run asset.register --entry '{\"id\":\"prop.x\",\"category\":\"prop\",...}'",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "asset.search",
+  "purpose": "Search the asset registry (curated + external + style capabilities)",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "query": {
+    "type": "str",
+    "required": false,
+    "default": null,
+    "help": "words that must all appear"
+   },
+   "category": {
+    "type": "str",
+    "required": false,
+    "default": null,
+    "help": "environment | prop | holdable | model | texture | character_preset"
+   },
+   "style": {
+    "type": "str",
+    "required": false,
+    "default": null,
+    "help": ""
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "python -m studio tools run asset.search --query \"table anchor\"",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "audio.generate",
+  "purpose": "Generate narration/dialogue TTS + word timestamps (edge-tts; cached per line)",
+  "status": "implemented",
+  "cost": "network",
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [
+   "build/audio/<line>.mp3",
+   "build/audio/timeline.json"
+  ],
+  "example": "",
+  "limits": "edge-tts uses Microsoft Edge's online read-aloud service (unofficial client): needs internet, sends narration text to Microsoft, and commercial-use terms are NOT granted -- see docs/studio/VOICE.md",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "audio.inspect",
+  "purpose": "Durations of narration timeline vs mix vs plan; integrated loudness of the mix",
+  "status": "implemented",
+  "cost": "cpu_light",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "audio.mix",
+  "purpose": "Mix narration + synthesized music + ambience + sfx -> build/audio/mix.wav",
+  "status": "implemented",
+  "cost": "cpu_light",
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [
+   "build/audio/mix.wav"
+  ],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "audio.music_generate",
+  "purpose": "Generate music",
+  "status": "unsupported",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {},
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "music is synthesized procedurally from chord/melody tables (engine/audio.py, project-original); no free-form or AI music generation",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "cache.fingerprint",
+  "purpose": "Compute per-frame scene fingerprints of the current build (enables safe frame reuse after later edits)",
+  "status": "implemented",
+  "cost": "cpu_light",
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [
+   "build/fingerprints/<build>.json"
+  ],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "cache.reuse_frames",
+  "purpose": "Carry rendered frames of earlier builds over to the current build where the scene fingerprint proves they are identical; report the frames that still need rendering",
+  "status": "implemented",
+  "cost": "cpu_light",
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "dry_run": {
+    "type": "bool",
+    "required": false,
+    "default": false,
+    "help": ""
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "camera.check_continuity",
+  "purpose": "180-degree rule / screen direction across cuts (wraps qc.continuity)",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "camera.check_occlusion",
+  "purpose": "Face/subject occlusion per shot (wraps qc.occlusion)",
+  "status": "implemented",
+  "cost": "cpu_heavy",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "camera.compare",
+  "purpose": "Compare camera candidates for ONE shot without re-rendering the episode: each candidate is planned + built in a temp workspace (exact: solver, composition, sprite views) and its mid frame rendered",
+  "status": "implemented",
+  "cost": "gpu_local",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "shot": {
+    "type": "int",
+    "required": true,
+    "default": null,
+    "help": "shot number (1-based, as in plan.json / contact sheet)"
+   },
+   "candidates": {
+    "type": "str",
+    "required": false,
+    "default": null,
+    "help": "JSON list of shot overrides (production vocabulary); default: current, angle +/-25, alt framing"
+   },
+   "pct": {
+    "type": "int",
+    "required": false,
+    "default": 40,
+    "help": ""
+   },
+   "samples": {
+    "type": "int",
+    "required": false,
+    "default": 12,
+    "help": ""
+   },
+   "apply": {
+    "type": "int",
+    "required": false,
+    "default": null,
+    "help": "candidate index to write into production.yaml (after viewing)"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [
+   "output/camera_compare_shotNNN.png"
+  ],
+  "example": "python -m studio tools run camera.compare --project ep1 --shot 5",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "camera.compose",
+  "purpose": "Edit a shot's framing: camera type, subject, toward (two-shot/OTS), angle, distance, height, lens, move",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "shot": {
+    "type": "int",
+    "required": true,
+    "default": null,
+    "help": "shot number (1-based, as in plan.json / contact sheet)"
+   },
+   "camera": {
+    "type": "str",
+    "required": false,
+    "default": null,
+    "help": ""
+   },
+   "subject": {
+    "type": "str",
+    "required": false,
+    "default": null,
+    "help": ""
+   },
+   "toward": {
+    "type": "str",
+    "required": false,
+    "default": null,
+    "help": ""
+   },
+   "angle": {
+    "type": "float",
+    "required": false,
+    "default": null,
+    "help": ""
+   },
+   "distance": {
+    "type": "float",
+    "required": false,
+    "default": null,
+    "help": ""
+   },
+   "height": {
+    "type": "float",
+    "required": false,
+    "default": null,
+    "help": ""
+   },
+   "lens": {
+    "type": "float",
+    "required": false,
+    "default": null,
+    "help": ""
+   },
+   "move": {
+    "type": "list",
+    "required": false,
+    "default": null,
+    "help": ""
+   },
+   "shoulder": {
+    "type": "str",
+    "required": false,
+    "default": null,
+    "help": "over_shoulder side",
+    "choices": [
+     "left",
+     "right"
+    ]
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "python -m studio tools run camera.compose --project ep1 --shot 4 --camera medium_closeup --angle 20",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "camera.crane",
+  "purpose": "Crane up or down over the shot",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "shot": {
+    "type": "int",
+    "required": true,
+    "default": null,
+    "help": "shot number (1-based, as in plan.json / contact sheet)"
+   },
+   "direction": {
+    "type": "str",
+    "required": false,
+    "default": "up",
+    "help": "",
+    "choices": [
+     "up",
+     "down"
+    ]
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "camera.dolly",
+  "purpose": "Lateral dolly while aiming at the subject",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "shot": {
+    "type": "int",
+    "required": true,
+    "default": null,
+    "help": "shot number (1-based, as in plan.json / contact sheet)"
+   },
+   "direction": {
+    "type": "str",
+    "required": false,
+    "default": "right",
+    "help": "",
+    "choices": [
+     "left",
+     "right"
+    ]
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "camera.handheld_custom",
+  "purpose": "Custom handheld noise profile",
+  "status": "deferred",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {},
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "only the built-in 'shake' move",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "camera.inspect",
+  "purpose": "Shot list with frames, camera type, subjects, and the Blender solver/composition report",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "shot": {
+    "type": "int",
+    "required": false,
+    "default": null,
+    "help": "shot number (1-based, as in plan.json / contact sheet)"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "camera.orbit",
+  "purpose": "Orbit around the subject",
+  "status": "unsupported",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {},
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "sprite characters are 2D cards: a large orbit reveals their flatness; use dolly/pan or cut between angles",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "camera.pan_tilt",
+  "purpose": "Pan left/right, rise, push/pull or static move for the shot",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "shot": {
+    "type": "int",
+    "required": true,
+    "default": null,
+    "help": "shot number (1-based, as in plan.json / contact sheet)"
+   },
+   "move": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "",
+    "choices": [
+     "pan_left",
+     "pan_right",
+     "rise",
+     "push",
+     "pull",
+     "static",
+     "zoom",
+     "shake"
+    ]
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "camera.preview",
+  "purpose": "Render the mid frame (or given frame) of one shot as a graded still (local)",
+  "status": "implemented",
+  "cost": "gpu_local",
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "shot": {
+    "type": "int",
+    "required": true,
+    "default": null,
+    "help": "shot number (1-based, as in plan.json / contact sheet)"
+   },
+   "frame": {
+    "type": "int",
+    "required": false,
+    "default": null,
+    "help": ""
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "camera.reframe",
+  "purpose": "Override composition bands for a shot (subject height fraction, centre/head/eye screen y)",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "shot": {
+    "type": "int",
+    "required": true,
+    "default": null,
+    "help": "shot number (1-based, as in plan.json / contact sheet)"
+   },
+   "subject_height": {
+    "type": "list",
+    "required": false,
+    "default": null,
+    "help": ""
+   },
+   "center_y": {
+    "type": "list",
+    "required": false,
+    "default": null,
+    "help": ""
+   },
+   "head_y": {
+    "type": "list",
+    "required": false,
+    "default": null,
+    "help": ""
+   },
+   "eye_y": {
+    "type": "list",
+    "required": false,
+    "default": null,
+    "help": ""
+   },
+   "off": {
+    "type": "bool",
+    "required": false,
+    "default": false,
+    "help": ""
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "camera.set_focus",
+  "purpose": "Set aperture (f-stop) for depth of field (focus distance follows the subject automatically)",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "shot": {
+    "type": "int",
+    "required": true,
+    "default": null,
+    "help": "shot number (1-based, as in plan.json / contact sheet)"
+   },
+   "fstop": {
+    "type": "float",
+    "required": true,
+    "default": null,
+    "help": ""
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "camera.set_lens",
+  "purpose": "Set focal length (mm) of a shot, or a start->end zoom",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "shot": {
+    "type": "int",
+    "required": true,
+    "default": null,
+    "help": "shot number (1-based, as in plan.json / contact sheet)"
+   },
+   "lens": {
+    "type": "float",
+    "required": true,
+    "default": null,
+    "help": ""
+   },
+   "lens_end": {
+    "type": "float",
+    "required": false,
+    "default": null,
+    "help": ""
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "camera.split_screen",
+  "purpose": "Split-screen / picture-in-picture",
+  "status": "unsupported",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {},
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "single camera per frame",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "camera.suggest",
+  "purpose": "Suggest a coverage shot list from narration, speakers and action beats (does not apply unless --apply true)",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "apply": {
+    "type": "bool",
+    "required": false,
+    "default": false,
+    "help": ""
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "camera.track",
+  "purpose": "Side tracking shot following a walking subject",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "shot": {
+    "type": "int",
+    "required": true,
+    "default": null,
+    "help": "shot number (1-based, as in plan.json / contact sheet)"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "character.create",
+  "purpose": "Generate character art + layered rigs for the project's cast (engine chars stage; cached per look spec)",
+  "status": "implemented",
+  "cost": "cpu_light",
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [
+   "build/chars/<name>/"
+  ],
+  "example": "python -m studio tools run character.create --project ep1",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "character.create_from_image",
+  "purpose": "Build a character from a reference image",
+  "status": "unsupported",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {},
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "characters are procedural (engine/chars.py); no image-to-rig pipeline",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "character.face_target",
+  "purpose": "Turn a character's body toward a cast member, prop, [x,y] or 'camera' from a cue",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "who": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": ""
+   },
+   "start": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "cue"
+   },
+   "until": {
+    "type": "str",
+    "required": false,
+    "default": null,
+    "help": "cue"
+   },
+   "target": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": ""
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "character.inspect",
+  "purpose": "Normalized look spec, available presets and generated variants for a cast member",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "name": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": ""
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "character.look_at",
+  "purpose": "Aim head/eyes at an arbitrary world point",
+  "status": "deferred",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {},
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "gaze targets are characters/props (character.face_target); arbitrary points not exposed",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "character.presets",
+  "purpose": "List style character presets (international appearance archetypes)",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "style": {
+    "type": "str",
+    "required": false,
+    "default": "hybrid_cartoon",
+    "help": ""
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "character.preview",
+  "purpose": "Contact sheet of each cast member (expressions + back view) without Blender",
+  "status": "implemented",
+  "cost": "cpu_light",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "expressions": {
+    "type": "list",
+    "required": false,
+    "default": "neutral,smile,talk,surprised,sad,back",
+    "help": ""
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [
+   "output/character_preview.png"
+  ],
+  "example": "python -m studio tools run character.preview --project ep1",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "character.set_expression",
+  "purpose": "Add an expression/gesture beat (smile, sad, angry, surprised, sleepy, look, point, wave, idle)",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "who": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": ""
+   },
+   "start": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "cue"
+   },
+   "until": {
+    "type": "str",
+    "required": false,
+    "default": null,
+    "help": "cue"
+   },
+   "expression": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "",
+    "choices": [
+     "idle",
+     "smile",
+     "sad",
+     "angry",
+     "surprised",
+     "sleepy",
+     "look",
+     "point",
+     "wave"
+    ]
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "character.set_pose",
+  "purpose": "Free-form pose a character (arbitrary joint angles)",
+  "status": "unsupported",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {},
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "2D sprite rig: poses are a fixed library (variants); use motion.apply with a supported action",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "crowd.populate",
+  "purpose": "Background crowd",
+  "status": "unsupported",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {},
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "no crowd system; cast is explicit (<= 4 recommended)",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "environment.create",
+  "purpose": "Create a new environment from a description",
+  "status": "deferred",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {},
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "new sets are Python modules in engine/sets (see environment-design skill); not generated at runtime",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "environment.decorate",
+  "purpose": "Auto-dress a set with props",
+  "status": "deferred",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {},
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "props are placed explicitly with scene.place",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "environment.inspect",
+  "purpose": "Environment details: coordinate frame, camera bounds, options, recommended staging",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "environment": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": ""
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "python -m studio tools run environment.inspect --environment modern_apartment",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "environment.layout",
+  "purpose": "Rearrange a set's furniture layout",
+  "status": "deferred",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {},
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "modern_apartment exposes named layouts via setting.options.layout; free layout editing not built",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "environment.list",
+  "purpose": "List environments (locations) for a style with family, interior flag and status",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "style": {
+    "type": "str",
+    "required": false,
+    "default": "hybrid_cartoon",
+    "help": ""
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "python -m studio tools run environment.list",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "grade.apply",
+  "purpose": "Set grade values globally or for one shot (saturation, contrast, brightness, vignette, orange_teal, lift_blacks, sharpen, grain)",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "values": {
+    "type": "dict",
+    "required": true,
+    "default": null,
+    "help": ""
+   },
+   "shot": {
+    "type": "int",
+    "required": false,
+    "default": null,
+    "help": "shot number (1-based, as in plan.json / contact sheet)"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "grade.inspect",
+  "purpose": "Show the final ffmpeg grading chain for a shot (base grade + per-shot auto/override)",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "shot": {
+    "type": "int",
+    "required": false,
+    "default": null,
+    "help": "shot number (1-based, as in plan.json / contact sheet)"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "interaction.grip",
+  "purpose": "Custom grip pose per object",
+  "status": "deferred",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {},
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "grip points are per object type in engine/plan.py HOLDABLE",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "interaction.handover",
+  "purpose": "Add a handover: <who> gives <object> to <to> at cue (requires the giver holds/picks it)",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "who": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": ""
+   },
+   "start": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "cue"
+   },
+   "until": {
+    "type": "str",
+    "required": false,
+    "default": null,
+    "help": "cue"
+   },
+   "object": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": ""
+   },
+   "to": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": ""
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "interaction.inspect",
+  "purpose": "Hand/prop interaction report from the last scene build (grips, residuals, handovers, seats, collisions) -- build/interaksi.json",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "interaction.reach",
+  "purpose": "IK reach to an arbitrary point",
+  "status": "unsupported",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {},
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "hands follow prop anchors only (pick/put/give)",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "interaction.release",
+  "purpose": "Drop/throw an object with physics",
+  "status": "unsupported",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {},
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "no rigid-body simulation; use put",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "lighting.add_light",
+  "purpose": "Add a practical light",
+  "status": "deferred",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {},
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "practicals come with props (floor_lamp, pendant) and sets",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "lighting.apply_preset",
+  "purpose": "Force a lighting preset for the project",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "preset": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "",
+    "choices": [
+     "morning_clear",
+     "day_clear",
+     "day_overcast",
+     "golden_hour",
+     "night_clear",
+     "night_rain",
+     "indoor_warm",
+     "indoor_cool"
+    ]
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "lighting.compare",
+  "purpose": "Render the same shot under several lighting presets",
+  "status": "deferred",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {},
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "same mechanism as camera.compare; not wired yet (use lighting.apply_preset + camera.preview per preset)",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "lighting.inspect",
+  "purpose": "Resolved lighting for a project (preset, time, weather, interior)",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "lighting.list",
+  "purpose": "Lighting presets (style names -> engine presets) and the automatic choice per time/weather",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {},
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "python -m studio tools run lighting.list",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "lighting.set_time",
+  "purpose": "Set time of day",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "time": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "",
+    "choices": [
+     "morning",
+     "day",
+     "noon",
+     "afternoon",
+     "golden_hour",
+     "sunset",
+     "dusk",
+     "evening",
+     "night"
+    ]
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "lighting.set_weather",
+  "purpose": "Set weather",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "weather": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "",
+    "choices": [
+     "clear",
+     "sunny",
+     "overcast",
+     "cloudy",
+     "rain",
+     "rainy",
+     "after_rain",
+     "wet",
+     "fog",
+     "foggy"
+    ]
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "material.assign",
+  "purpose": "Assign a material to an object",
+  "status": "deferred",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {},
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "props take 'color'; full material assignment not exposed",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "material.create",
+  "purpose": "Create a material",
+  "status": "deferred",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {},
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "materials are code (engine/bl_utils.mat); no material tool",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "material.inspect",
+  "purpose": "Inspect materials of the scene",
+  "status": "deferred",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {},
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "use Blender on build/scene.blend",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "motion.apply",
+  "purpose": "Add any supported action (validated against the style capability catalog)",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "action": {
+    "type": "dict",
+    "required": true,
+    "default": null,
+    "help": "production action, e.g. {\"who\":\"sam\",\"do\":\"walk\",\"from\":\"n2\",\"to\":[0,2]}"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "motion.blend",
+  "purpose": "Blend/crossfade two actions",
+  "status": "unsupported",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {},
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "sprite variants switch on frames; no pose interpolation",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "motion.inspect",
+  "purpose": "Resolved per-character timeline from build/plan.json (rig actions, walks, expression events)",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "name": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": ""
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "motion.lip_sync_phonemes",
+  "purpose": "Phoneme-accurate mouth shapes",
+  "status": "unsupported",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {},
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "mouths open/close on TTS word timestamps; no phoneme visemes (perceptual lip-sync is NOT_TESTED)",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "motion.retime",
+  "purpose": "Retime an action curve (ease, hold, speed)",
+  "status": "deferred",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {},
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "actions are timed by cues (from/to); per-action easing curves are not exposed",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "pipeline.resume",
+  "purpose": "Continue from the first missing artifact (uses caches; renders only missing frames)",
+  "status": "implemented",
+  "cost": "cpu_heavy",
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "until": {
+    "type": "str",
+    "required": false,
+    "default": "contact",
+    "help": "",
+    "choices": [
+     "validate",
+     "voice",
+     "characters",
+     "plan",
+     "scene",
+     "contact",
+     "audio",
+     "subtitles",
+     "render",
+     "video",
+     "qc"
+    ]
+   },
+   "colab": {
+    "type": "bool",
+    "required": false,
+    "default": true,
+    "help": ""
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "python -m studio resume ep1 --until video",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "pipeline.run",
+  "purpose": "Run production stages in order (validate, voice, characters, plan, scene, contact, audio, subtitles, render, video, qc). Stops at the first error, BLOCKER finding or budget block.",
+  "status": "implemented",
+  "cost": "cpu_heavy",
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "stages": {
+    "type": "list",
+    "required": false,
+    "default": null,
+    "help": "comma list or preset: plan | preview | render"
+   },
+   "colab": {
+    "type": "bool",
+    "required": false,
+    "default": true,
+    "help": "render stage on Colab (project policy)"
+   },
+   "fingerprint": {
+    "type": "bool",
+    "required": false,
+    "default": true,
+    "help": "compute per-frame fingerprints after scene build"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "python -m studio preview ep1",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "project.archive",
+  "purpose": "Archive a finished project (build caches pruned, deliveries kept)",
+  "status": "deferred",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {},
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "manual for now: delete projects/<id>/build after export; deliveries/ is the archive",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "project.create",
+  "purpose": "Create an independent episode workspace (project.yaml + production.yaml template)",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "new project id (lowercase, digits, _ -)"
+   },
+   "style": {
+    "type": "str",
+    "required": false,
+    "default": "hybrid_cartoon",
+    "help": "style pack id"
+   },
+   "title": {
+    "type": "str",
+    "required": false,
+    "default": null,
+    "help": "working title"
+   },
+   "locale": {
+    "type": "str",
+    "required": false,
+    "default": "en-US",
+    "help": "language locale"
+   },
+   "mode": {
+    "type": "str",
+    "required": false,
+    "default": "standard",
+    "help": "",
+    "choices": [
+     "draft",
+     "preview",
+     "standard",
+     "high_quality"
+    ]
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [
+   "projects/<id>/project.yaml",
+   "projects/<id>/production.yaml"
+  ],
+  "example": "python -m studio project create episode_0001 --style hybrid_cartoon",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "project.inspect",
+  "purpose": "Show project metadata, style, budget and file layout",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "python -m studio tools run project.inspect --project episode_0001",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "project.list",
+  "purpose": "List studio projects",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {},
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "python -m studio tools run project.list",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "project.publish",
+  "purpose": "Upload a delivery to a platform",
+  "status": "unsupported",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {},
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "publishing to external platforms needs explicit authorization per upload; the studio never publishes",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "project.status",
+  "purpose": "Pipeline progress (which artifacts exist), build id, budget usage",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "python -m studio project status episode_0001",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "qc.aesthetic_score",
+  "purpose": "Automatic aesthetic scoring",
+  "status": "unsupported",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {},
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "no validated metric; use qc.review with a human/AI look",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "qc.alpha_outline",
+  "purpose": "Heuristic speckle/dither artifacts on ink outlines; missing-texture magenta",
+  "status": "implemented",
+  "cost": "cpu_light",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "frames": {
+    "type": "str",
+    "required": false,
+    "default": null,
+    "help": "frame range a-b of build/frames_penuh (default all)"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "qc.assets",
+  "purpose": "Assets used by the project exist and carry source + license records",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "qc.audio",
+  "purpose": "Video vs audio vs plan duration (+ mix loudness via audio.inspect)",
+  "status": "implemented",
+  "cost": "cpu_light",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "frames": {
+    "type": "str",
+    "required": false,
+    "default": null,
+    "help": "frame range a-b of build/frames_penuh (default all)"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "qc.black_crush",
+  "purpose": "Shadow detail lost by grading (raw vs graded)",
+  "status": "implemented",
+  "cost": "cpu_light",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "frames": {
+    "type": "str",
+    "required": false,
+    "default": null,
+    "help": "frame range a-b of build/frames_penuh (default all)"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "qc.blink",
+  "purpose": "Plan-level performance: mouth events per dialogue line, blinks during long open-eye emotions",
+  "status": "implemented",
+  "cost": "cpu_heavy",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "step": {
+    "type": "int",
+    "required": false,
+    "default": 1,
+    "help": "frame step (1 = all frames; temporal checks need 1)"
+   },
+   "refresh": {
+    "type": "bool",
+    "required": false,
+    "default": false,
+    "help": ""
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [
+   "build/studio_validasi.json"
+  ],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "qc.body_intersection",
+  "purpose": "3D objects penetrating a character's sprite silhouette (candidate clipping)",
+  "status": "implemented",
+  "cost": "cpu_heavy",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "step": {
+    "type": "int",
+    "required": false,
+    "default": 1,
+    "help": "frame step (1 = all frames; temporal checks need 1)"
+   },
+   "refresh": {
+    "type": "bool",
+    "required": false,
+    "default": false,
+    "help": ""
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [
+   "build/studio_validasi.json"
+  ],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "qc.camera_clipping",
+  "purpose": "Camera inside geometry / geometry closer than the near clip at sampled frames of every shot",
+  "status": "implemented",
+  "cost": "cpu_heavy",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [
+   "build/studio_camera_clip.json"
+  ],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "qc.collision",
+  "purpose": "Held props vs world collision proxies + handover path clearance (from the scene build report)",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "qc.config",
+  "purpose": "Level-1 QC: configuration validity (alias of story.validate)",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "qc.contact",
+  "purpose": "Contacts: cup/spoon to mouth, gaze at target while eating/cooking, surface contact on pick/put",
+  "status": "implemented",
+  "cost": "cpu_heavy",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "step": {
+    "type": "int",
+    "required": false,
+    "default": 1,
+    "help": "frame step (1 = all frames; temporal checks need 1)"
+   },
+   "refresh": {
+    "type": "bool",
+    "required": false,
+    "default": false,
+    "help": ""
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [
+   "build/studio_validasi.json"
+  ],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "qc.continuity",
+  "purpose": "Cut continuity: 180-degree line between the two subjects across consecutive shots, and held-prop jumps at camera cuts (presentation shift)",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "qc.flicker",
+  "purpose": "Temporal light flicker inside shots (2nd derivative of luma, global + tiles), from rendered frames or the final video",
+  "status": "implemented",
+  "cost": "cpu_light",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "source": {
+    "type": "str",
+    "required": false,
+    "default": "auto",
+    "help": "",
+    "choices": [
+     "auto",
+     "frames",
+     "video"
+    ]
+   },
+   "start": {
+    "type": "int",
+    "required": false,
+    "default": null,
+    "help": ""
+   },
+   "end": {
+    "type": "int",
+    "required": false,
+    "default": null,
+    "help": ""
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [
+   "build/studio_flicker.json"
+  ],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "qc.foot_sliding",
+  "purpose": "Characters translating while not in a walk cycle (sliding) or walking in place -- from plan.json",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "threshold_m": {
+    "type": "float",
+    "required": false,
+    "default": 0.05,
+    "help": ""
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "qc.frames",
+  "purpose": "Rendered frame completeness/readability/size + duplicated consecutive frames",
+  "status": "implemented",
+  "cost": "cpu_light",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "frames": {
+    "type": "str",
+    "required": false,
+    "default": null,
+    "help": "frame range a-b of build/frames_penuh (default all)"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "qc.framing",
+  "purpose": "Composition bands per shot type (occupancy, headroom, eye line) + action visibility in framing shots",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [
+   "build/validasi_kamera.json"
+  ],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "qc.grip",
+  "purpose": "Held-object grip checks: floating, grip point in hand, hidden arm, orientation, handovers, utensil in wok",
+  "status": "implemented",
+  "cost": "cpu_heavy",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "step": {
+    "type": "int",
+    "required": false,
+    "default": 1,
+    "help": "frame step (1 = all frames; temporal checks need 1)"
+   },
+   "refresh": {
+    "type": "bool",
+    "required": false,
+    "default": false,
+    "help": ""
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [
+   "build/studio_validasi.json"
+  ],
+  "example": "python -m studio tools run qc.grip --project ep1",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "qc.highlights",
+  "purpose": "Highlight clipping fraction",
+  "status": "implemented",
+  "cost": "cpu_light",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "frames": {
+    "type": "str",
+    "required": false,
+    "default": null,
+    "help": "frame range a-b of build/frames_penuh (default all)"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "qc.lip_sync",
+  "purpose": "Dialogue timing: animation word events vs TTS timestamps and audio onsets. Perceptual lip-sync stays NOT_TESTED (needs a human/visual review)",
+  "status": "implemented",
+  "cost": "cpu_light",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "frames": {
+    "type": "str",
+    "required": false,
+    "default": null,
+    "help": "frame range a-b of build/frames_penuh (default all)"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "qc.lip_sync_perceptual",
+  "purpose": "Perceptual lip-sync scoring",
+  "status": "unsupported",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {},
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "needs a visual model/human; the studio reports NOT_TESTED, never PASS",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "qc.occlusion",
+  "purpose": "Subject faces hidden by objects/characters/effects (ray cast + sprite alpha) and face-away checks",
+  "status": "implemented",
+  "cost": "cpu_heavy",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "step": {
+    "type": "int",
+    "required": false,
+    "default": 1,
+    "help": "frame step (1 = all frames; temporal checks need 1)"
+   },
+   "refresh": {
+    "type": "bool",
+    "required": false,
+    "default": false,
+    "help": ""
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [
+   "build/studio_validasi.json"
+  ],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "qc.provenance",
+  "purpose": "Frame provenance: every frame from the current build, chunk metadata + checksums intact",
+  "status": "implemented",
+  "cost": "cpu_light",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "qc.report",
+  "purpose": "Run the QC levels whose inputs exist and write an aggregated report (JSON + Markdown) with findings per shot",
+  "status": "implemented",
+  "cost": "cpu_heavy",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "levels": {
+    "type": "list",
+    "required": false,
+    "default": "1,2,4,5",
+    "help": ""
+   },
+   "step": {
+    "type": "int",
+    "required": false,
+    "default": 2,
+    "help": "frame step for Blender validators"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [
+   "studio/qc/report_<build>.json",
+   "studio/qc/report_<build>.md"
+  ],
+  "example": "python -m studio qc ep1",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "qc.review",
+  "purpose": "Record a perceptual review verdict (from looking at stills/clips) so it enters qc.report",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "scope": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "e.g. contact_sheet, shot_004, clip_100_220"
+   },
+   "status": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "",
+    "choices": [
+     "PASS",
+     "WARN",
+     "FAIL"
+    ]
+   },
+   "severity": {
+    "type": "str",
+    "required": false,
+    "default": "INFO",
+    "help": "",
+    "choices": [
+     "BLOCKER",
+     "MAJOR",
+     "MINOR",
+     "INFO"
+    ]
+   },
+   "note": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": ""
+   },
+   "shots": {
+    "type": "list",
+    "required": false,
+    "default": "",
+    "help": ""
+   },
+   "evidence": {
+    "type": "str",
+    "required": false,
+    "default": null,
+    "help": "artifact path that was inspected"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "qc.seating",
+  "purpose": "Seated characters: hips on the world seat surface (screen-measured), stool not cutting the sprite",
+  "status": "implemented",
+  "cost": "cpu_heavy",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "step": {
+    "type": "int",
+    "required": false,
+    "default": 1,
+    "help": "frame step (1 = all frames; temporal checks need 1)"
+   },
+   "refresh": {
+    "type": "bool",
+    "required": false,
+    "default": false,
+    "help": ""
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [
+   "build/studio_validasi.json"
+  ],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "qc.z_fighting",
+  "purpose": "Coplanar overlapping faces of different visible meshes (z-fighting candidates) -- Blender scan",
+  "status": "implemented",
+  "cost": "cpu_heavy",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "min_area": {
+    "type": "float",
+    "required": false,
+    "default": 0.004,
+    "help": "m^2 reported as MAJOR above this"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [
+   "build/sebidang.json"
+  ],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "render.animatic",
+  "purpose": "Low-res whole-episode preview video (540x960, 12 samples) for motion & timing",
+  "status": "implemented",
+  "cost": "gpu_remote",
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "colab": {
+    "type": "bool",
+    "required": false,
+    "default": true,
+    "help": ""
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [
+   "output/<id>_pratinjau.mp4"
+  ],
+  "example": "",
+  "limits": "renders every frame at 50% -- still a full-length render job; prefer render.clip on the risky span",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "render.cancel",
+  "purpose": "Stop the Colab VM(s) used for rendering (prevents idle compute-unit burn)",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "session": {
+    "type": "str",
+    "required": false,
+    "default": null,
+    "help": "COLAB_SESSION name (default: main session)"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "python -m studio tools run render.cancel",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "render.clip",
+  "purpose": "Render a frame range and assemble a graded clip with audio+subtitles (motion/timing check)",
+  "status": "implemented",
+  "cost": "gpu_remote",
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "start": {
+    "type": "int",
+    "required": true,
+    "default": null,
+    "help": ""
+   },
+   "end": {
+    "type": "int",
+    "required": true,
+    "default": null,
+    "help": ""
+   },
+   "colab": {
+    "type": "bool",
+    "required": false,
+    "default": false,
+    "help": ""
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [
+   "output/<id>_klip_A_B.mp4"
+  ],
+  "example": "python -m studio tools run render.clip --project ep1 --start 100 --end 220 --colab true",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "render.contact_sheet",
+  "purpose": "One graded still per shot (mid frame) + labelled sheet; cheapest visual preview",
+  "status": "implemented",
+  "cost": "gpu_local",
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "pct": {
+    "type": "int",
+    "required": false,
+    "default": null,
+    "help": ""
+   },
+   "samples": {
+    "type": "int",
+    "required": false,
+    "default": null,
+    "help": ""
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [
+   "output/<id>_cek.png",
+   "build/cek/graded_NN.png"
+  ],
+  "example": "python -m studio tools run render.contact_sheet --project ep1",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "render.cycles",
+  "purpose": "Render with Cycles",
+  "status": "unsupported",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {},
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "the studio backend is Eevee only (style manifest)",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "render.distributed",
+  "purpose": "Render across several machines",
+  "status": "deferred",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {},
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "the engine can split a range between 2 Colab sessions (scripts/colab); not exposed as a tool",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "render.estimate",
+  "purpose": "Estimate render time/cost for frames or the whole episode from measured throughput",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "frames": {
+    "type": "int",
+    "required": false,
+    "default": null,
+    "help": "frame count (default: whole plan)"
+   },
+   "location": {
+    "type": "str",
+    "required": false,
+    "default": "colab_G4",
+    "help": "colab_G4|colab_A100|colab_L4|colab_T4|local"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "python -m studio tools run render.estimate --project ep1",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "render.final",
+  "purpose": "Render all missing/stale frames of the episode (resumable; cached frames of the same build are kept). Counts against max_full_renders.",
+  "status": "implemented",
+  "cost": "gpu_remote",
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "colab": {
+    "type": "bool",
+    "required": false,
+    "default": true,
+    "help": ""
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [
+   "build/frames_penuh/"
+  ],
+  "example": "python -m studio render ep1 --colab",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "render.resume",
+  "purpose": "Resume an interrupted render: renders only frames missing for the current build id",
+  "status": "implemented",
+  "cost": "gpu_remote",
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "colab": {
+    "type": "bool",
+    "required": false,
+    "default": true,
+    "help": ""
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "render.shot",
+  "purpose": "Render (or force re-render) all frames of one or more shots",
+  "status": "implemented",
+  "cost": "gpu_remote",
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "shots": {
+    "type": "list",
+    "required": true,
+    "default": null,
+    "help": ""
+   },
+   "colab": {
+    "type": "bool",
+    "required": false,
+    "default": false,
+    "help": ""
+   },
+   "force": {
+    "type": "bool",
+    "required": false,
+    "default": true,
+    "help": ""
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [
+   "build/frames_penuh/f_XXXX.png"
+  ],
+  "example": "python -m studio tools run render.shot --project ep1 --shots 4 --colab true",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "render.still",
+  "purpose": "Render graded full-res stills of specific frames locally (Eevee) -> output/still/",
+  "status": "implemented",
+  "cost": "gpu_local",
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "frames": {
+    "type": "list",
+    "required": true,
+    "default": null,
+    "help": "comma list"
+   },
+   "pct": {
+    "type": "int",
+    "required": false,
+    "default": null,
+    "help": "resolution percent (default from mode)"
+   },
+   "samples": {
+    "type": "int",
+    "required": false,
+    "default": null,
+    "help": "Eevee samples (default from mode)"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [
+   "output/still/f_XXXX.png"
+  ],
+  "example": "python -m studio tools run render.still --project ep1 --frames 120,300",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "repair.blocking",
+  "purpose": "Move a cast member's start position by a delta (counts as a repair attempt)",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "name": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": ""
+   },
+   "dx": {
+    "type": "float",
+    "required": false,
+    "default": 0.0,
+    "help": ""
+   },
+   "dy": {
+    "type": "float",
+    "required": false,
+    "default": 0.0,
+    "help": ""
+   },
+   "check": {
+    "type": "str",
+    "required": false,
+    "default": "blocking",
+    "help": ""
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "repair.camera",
+  "purpose": "Nudge one shot's camera (angle/distance/height/lens deltas) -- counts as a repair attempt",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "shot": {
+    "type": "int",
+    "required": true,
+    "default": null,
+    "help": "shot number (1-based, as in plan.json / contact sheet)"
+   },
+   "check": {
+    "type": "str",
+    "required": false,
+    "default": "camera",
+    "help": ""
+   },
+   "angle": {
+    "type": "float",
+    "required": false,
+    "default": 0.0,
+    "help": ""
+   },
+   "distance": {
+    "type": "float",
+    "required": false,
+    "default": 0.0,
+    "help": ""
+   },
+   "height": {
+    "type": "float",
+    "required": false,
+    "default": 0.0,
+    "help": ""
+   },
+   "lens": {
+    "type": "float",
+    "required": false,
+    "default": null,
+    "help": ""
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "repair.interaction",
+  "purpose": "Change the hand used by an action or its target anchor (counts as a repair attempt)",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "action": {
+    "type": "int",
+    "required": true,
+    "default": null,
+    "help": "index in actions (0-based)"
+   },
+   "hand": {
+    "type": "str",
+    "required": false,
+    "default": null,
+    "help": "",
+    "choices": [
+     "left",
+     "right"
+    ]
+   },
+   "at": {
+    "type": "str",
+    "required": false,
+    "default": null,
+    "help": ""
+   },
+   "check": {
+    "type": "str",
+    "required": false,
+    "default": "grip",
+    "help": ""
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "repair.lighting",
+  "purpose": "Switch the lighting preset or scale the camera fill light (counts as a repair attempt)",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "preset": {
+    "type": "str",
+    "required": false,
+    "default": null,
+    "help": ""
+   },
+   "fill_light": {
+    "type": "float",
+    "required": false,
+    "default": null,
+    "help": ""
+   },
+   "check": {
+    "type": "str",
+    "required": false,
+    "default": "lighting",
+    "help": ""
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "repair.preview",
+  "purpose": "Rebuild plan+scene after a repair and render a still of each affected shot (local)",
+  "status": "implemented",
+  "cost": "gpu_local",
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "shots": {
+    "type": "list",
+    "required": true,
+    "default": null,
+    "help": ""
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "repair.rerender_affected",
+  "purpose": "Rebuild the scene, reuse every cached frame whose per-frame scene fingerprint is unchanged, and render only the frames that changed",
+  "status": "implemented",
+  "cost": "gpu_remote",
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "colab": {
+    "type": "bool",
+    "required": false,
+    "default": false,
+    "help": ""
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "repair.rollback",
+  "purpose": "Restore production/story/project files from a snapshot (default: the latest)",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "snapshot": {
+    "type": "str",
+    "required": false,
+    "default": null,
+    "help": "snapshot folder name"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "repair.suggest",
+  "purpose": "Suggest scoped repairs for the latest QC report (does not change anything)",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "python -m studio tools run repair.suggest --project ep1",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "research.collect",
+  "purpose": "Collect sources for factual content",
+  "status": "deferred",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {},
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "use the research-and-script skill: sources are recorded by hand in sources.yaml and checked by story.validate",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "scene.check_collision",
+  "purpose": "World-collision audit from the last scene build (props vs world proxies, handovers) -- reads build/interaksi.json written by the Blender build",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "python -m studio tools run scene.check_collision --project ep1",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "scene.move",
+  "purpose": "Move a named prop or cast member to [x, y]",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "name": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": ""
+   },
+   "x": {
+    "type": "float",
+    "required": true,
+    "default": null,
+    "help": ""
+   },
+   "y": {
+    "type": "float",
+    "required": true,
+    "default": null,
+    "help": ""
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "python -m studio tools run scene.move --project ep1 --name counter --x 0.5 --y 2.8",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "scene.place",
+  "purpose": "Add a named prop to the project's setting",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "type": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": ""
+   },
+   "name": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": ""
+   },
+   "x": {
+    "type": "float",
+    "required": true,
+    "default": null,
+    "help": ""
+   },
+   "y": {
+    "type": "float",
+    "required": true,
+    "default": null,
+    "help": ""
+   },
+   "rotation": {
+    "type": "float",
+    "required": false,
+    "default": 0.0,
+    "help": ""
+   },
+   "color": {
+    "type": "str",
+    "required": false,
+    "default": null,
+    "help": ""
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "python -m studio tools run scene.place --project ep1 --type chair --name chair2 --x 1 --y 2",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "scene.remove",
+  "purpose": "Remove a named prop",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "name": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": ""
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "scene.rotate",
+  "purpose": "Rotate a named prop (degrees)",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "name": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": ""
+   },
+   "rotation": {
+    "type": "float",
+    "required": true,
+    "default": null,
+    "help": ""
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "story.compile",
+  "purpose": "Compile production.yaml (English, studio.production/1) into the engine story.yaml",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [
+   "projects/<id>/story.yaml"
+  ],
+  "example": "python -m studio tools run story.compile --project episode_0001",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "story.validate",
+  "purpose": "Level-1 configuration QC: schema, style capabilities, references, cues, sources, voice, duration; plus an engine dry-run plan when the narration timeline exists",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "python -m studio tools run story.validate --project episode_0001",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "style.inspect",
+  "purpose": "Show a style's manifest and capability catalog (actions, cameras, props, locations, ...)",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "style": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "style id"
+   },
+   "section": {
+    "type": "str",
+    "required": false,
+    "default": null,
+    "help": "only this capabilities section (actions, cameras, objects, props, locations, character, compositions, lighting, audio)"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "python -m studio styles inspect hybrid_cartoon --section actions",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "style.list",
+  "purpose": "List style packs and their availability",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {},
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "python -m studio styles list",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "subtitle.generate",
+  "purpose": "Word-highlight subtitles (ASS) from the narration timeline",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [
+   "build/captions.ass"
+  ],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "timeline.inspect",
+  "purpose": "Narration timeline: line/word timestamps (ms) and frames",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "python -m studio tools run timeline.inspect --project episode_0001",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "timeline.resolve_cue",
+  "purpose": "Resolve a cue (n2, n2:word, n2:word.end+0.2, end) to seconds and frame",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "cue": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "cue expression"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "python -m studio tools run timeline.resolve_cue --project episode_0001 --cue n2:coffee",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "vfx.particles",
+  "purpose": "Rain/snow/dust particles",
+  "status": "deferred",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {},
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "rain exists via weather: rain; snow/custom particles not built",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "video.assemble",
+  "purpose": "Assemble graded frames + audio + subtitles into the final MP4 (provenance-checked)",
+  "status": "implemented",
+  "cost": "cpu_heavy",
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [
+   "output/<id>.mp4"
+  ],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "video.export",
+  "purpose": "Copy the delivered MP4 + checksum + provenance summary into projects/<id>/deliveries/",
+  "status": "implemented",
+  "cost": "free",
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [
+   "deliveries/<id>_<build>.mp4"
+  ],
+  "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "video.localize",
+  "purpose": "Re-voice/caption for another locale",
+  "status": "deferred",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {},
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "change locale/voices in project.yaml/production.yaml and re-run voice/audio/subtitles (frames reusable only if timing is unchanged)",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "video.thumbnail",
+  "purpose": "Make a thumbnail",
+  "status": "deferred",
+  "cost": "free",
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {},
+  "outputs": "ToolResult",
+  "artifacts": [],
+  "example": "",
+  "limits": "use render.still on a chosen frame",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ }
+]

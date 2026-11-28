@@ -1,0 +1,182 @@
+# hybrid_cartoon capability catalog -- what the engine REALLY supports today (verified against engine/plan.py,
+# engine/chars.py, engine/sets/*). status: supported | partial | unsupported.  English names are the production
+# vocabulary (production.yaml); `engine` is the legacy story.yaml value it compiles to.
+# Keep in sync with code: tests/test_studio.py checks every supported action/camera/object/prop/location here
+# exists in the engine tables.
+
+actions:
+  idle:      {engine: diam, status: supported, kind: expression}
+  smile:     {engine: senyum, status: supported, kind: expression}
+  sad:       {engine: sedih, status: supported, kind: expression}
+  angry:     {engine: marah, status: supported, kind: expression}
+  surprised: {engine: kaget, status: supported, kind: expression}
+  sleepy:    {engine: ngantuk, status: supported, kind: expression}
+  look:      {engine: menoleh, status: supported, kind: expression, note: "head turn / looking pose"}
+  point:     {engine: menunjuk, status: supported, kind: gesture}
+  wave:      {engine: melambai, status: supported, kind: gesture}
+  whistle:   {engine: meniup, status: supported, kind: gesture, note: "needs look.tool: whistle (legacy alat: peluit)"}
+  talk:      {engine: bicara, status: supported, kind: dialogue,
+              note: "mouth opens/closes on TTS word timestamps (not phoneme visemes); mood: normal|smile|sad|angry|surprised|sleepy|point|wave"}
+  walk:      {engine: jalan, status: supported, kind: locomotion, requires: [to],
+              note: "straight-line walk to [x,y]; 4-frame cycle; direction front|back picks front/back sprite set"}
+  hide:      {engine: sembunyi, status: supported, kind: visibility}
+  show:      {engine: muncul, status: supported, kind: visibility}
+  face:      {engine: hadap, status: supported, kind: body, requires: [facing], note: "turn body toward character/prop/[x,y]/angle/camera"}
+  sit:       {engine: duduk, status: partial, kind: body,
+              note: "seat: '<prop>.duduk[k]' anchors on bench/chair/sofa/stool/motorbike; or auto stool. Walking then sitting on an anchor is NOT supported (start the character on the seat)."}
+  hold:      {engine: pegang, status: supported, kind: interaction, requires: [object]}
+  eat:       {engine: makan, status: partial, kind: interaction, requires: [object],
+              note: "spoon-to-mouth cycles; plate/bowl held in other hand. Cycles scheduled to be visible in framing shots."}
+  drink:     {engine: minum, status: partial, kind: interaction, note: "cup/glass to mouth; default object glass"}
+  cook:      {engine: masak, status: partial, kind: interaction,
+              note: "stir in the wok of a food_cart prop; character must stand within ~0.5 m of the wok"}
+  glance:    {engine: melirik, status: supported, kind: expression, note: "eyes only; direction left|right"}
+  pick:      {engine: ambil, status: partial, kind: interaction, requires: [object, at],
+              note: "from a table anchor '<prop>.meja' or [x,y,z]; must be within arm reach (warning otherwise)"}
+  put:       {engine: taruh, status: partial, kind: interaction, requires: [object, at]}
+  give:      {engine: serahkan, status: partial, kind: interaction, requires: [object, to],
+              note: "handover between two characters; close handovers can overlap sprites (known limitation)"}
+  release:   {engine: lepas, status: partial, kind: interaction, requires: [object], note: "object drops"}
+
+# Requests that are NOT primitives. planning maps them to a recipe (composition of supported actions / coverage)
+# or reports them as unsupported with a suggested fallback.  status: composed | fallback | unsupported
+compositions:
+  phone_call:   {status: composed, recipe: "hold(object: phone) + talk"}
+  laugh:        {status: composed, recipe: "talk(mood: smile) or smile"}
+  cry:          {status: composed, recipe: "sad (+ sad talk); no tears effect"}
+  nod:          {status: composed, recipe: "talk/smile -- head nods are generated automatically by the performance layer during dialogue"}
+  read_phone:   {status: composed, recipe: "hold(object: phone) + glance"}
+  toast:        {status: composed, recipe: "hold(object: glass) on both characters + smile; no clink contact"}
+  serve_drink:  {status: composed, recipe: "pick(object: cup, at: <table>.meja) + walk + give(to: <character>)"}
+  enter_room:   {status: composed, recipe: "show + walk(to: [x,y])"}
+  leave:        {status: composed, recipe: "walk(direction: back, to: [x,y]) + hide"}
+  run:          {status: fallback, fallback: "walk with a shorter duration + camera tracking; no run cycle exists"}
+  hug:          {status: unsupported, fallback: "two-shot with both characters smiling side by side, or cut to a reaction close-up"}
+  dance:        {status: unsupported, fallback: "wave/point alternation is not a dance -- rewrite the beat"}
+  fight:        {status: unsupported, fallback: "angry talk + reaction shots; no contact choreography"}
+  jump:         {status: unsupported, fallback: "surprised reaction close-up"}
+  drive:        {status: unsupported, fallback: "sit on a motorbike seat anchor (static) or show the vehicle in a wide shot"}
+  type_laptop:  {status: unsupported, fallback: "no laptop prop or typing pose; use hold(object: phone) + glance"}
+  open_door:    {status: unsupported, fallback: "cut: show the character already inside (show + walk)"}
+  lie_down:     {status: unsupported, fallback: "sit on sofa anchor + sleepy expression"}
+  umbrella:     {status: unsupported, fallback: "no umbrella prop/grip; stage the scene under an awning or indoors"}
+
+cameras:
+  establishing:    {engine: pembuka, status: supported, note: "short establishing descent onto subject (crane down)"}
+  ending:          {engine: penutup, status: supported, note: "hold subject then pull back & rise (hold: 0..1)"}
+  wide:            {engine: lebar, status: supported}
+  full:            {engine: penuh, status: supported, note: "with toward: two-shot"}
+  medium:          {engine: sedang, status: supported, note: "with toward: two-shot"}
+  medium_closeup:  {engine: sedang_dekat, status: supported}
+  closeup:         {engine: dekat, status: supported}
+  extreme_closeup: {engine: sangat_dekat, status: supported}
+  over_shoulder:   {engine: lewat_bahu, status: supported, requires: [subject, toward], note: "shoulder owner shown from behind"}
+  insert:          {engine: detail, status: supported, note: "prop close-up; subject = prop name or '<prop>.wajan'/'.jam'"}
+  low_angle:       {engine: bawah, status: supported}
+  high_angle:      {engine: atas, status: supported}
+  tracking:        {engine: ikuti, status: supported, note: "side tracking of a walking character"}
+  dolly:           {engine: dolly, status: supported, note: "lateral dolly while aiming at subject (direction: left|right)"}
+  custom:          {engine: bebas, status: supported, note: "camera_position/target pairs [start, end]"}
+  two_shot:        {engine: "sedang + ke_arah", status: supported, note: "use camera medium|full|wide with toward: <other>"}
+  orbit:           {status: unsupported, fallback: "use angle offsets on consecutive shots, or dolly"}
+
+moves: [push, pull, pan_left, pan_right, rise, static, zoom, shake, crane_up, crane_down]
+shot_options: [angle, distance, height, lens, fstop, hold, shoulder, offset, from_behind, direction, grade, composition]
+
+objects:   # holdable props (engine HOLDABLE)
+  cup: {engine: kopi}
+  coffee: {engine: kopi}
+  mug: {engine: kopi}
+  tea: {engine: teh}
+  glass: {engine: gelas}
+  plate: {engine: piring}
+  bowl: {engine: mangkok}
+  spoon: {engine: sendok}
+  spatula: {engine: sutil}
+  phone: {engine: hp}
+  bag: {engine: kantong}
+  helmet: {engine: helm}
+  parcel: {engine: bungkus}
+  fried_rice: {engine: nasi_goreng}
+
+props:     # world props (engine/sets/kit.py build_prop); seat = has seat anchors, table = has '<name>.meja' anchors
+  table: {engine: meja, table: false, note: "dining/coffee table (size, height)"}
+  folding_table: {engine: meja_lipat, table: true}
+  kitchen_island: {engine: kitchen_island, table: true, family: modern}
+  cafe_table: {engine: cafe_table, table: true, family: modern}
+  chair: {engine: kursi, seat: true}
+  sofa: {engine: sofa, seat: true, note: "legacy carved-wood sofa"}
+  modern_sofa: {engine: modern_sofa, seat: true, family: modern}
+  bench: {engine: bangku, seat: true}
+  stool: {engine: dingklik, seat: true}
+  bar_stool: {engine: bar_stool, seat: false, family: modern, note: "decor only (no high-seat pose)"}
+  floor_lamp: {engine: floor_lamp, family: modern}
+  bookshelf: {engine: bookshelf, family: modern}
+  wall_art: {engine: wall_art, family: modern}
+  coffee_machine: {engine: coffee_machine, family: modern}
+  planter: {engine: planter, family: modern, note: "square planter with tree"}
+  bus_stop: {engine: bus_stop, family: modern}
+  hydrant: {engine: hydrant, family: modern}
+  tv: {engine: tv}
+  wardrobe: {engine: lemari}
+  bed: {engine: kasur}
+  rug: {engine: karpet}
+  stove: {engine: kompor}
+  fridge: {engine: kulkas}
+  shelf: {engine: rak}
+  pendant_lamp: {engine: lampu_gantung}
+  desk_lamp: {engine: lampu_meja}
+  wall_clock: {engine: jam_dinding}
+  plant: {engine: pot_tanaman}
+  car: {engine: mobil}
+  motorbike: {engine: motor, seat: true}
+  bicycle: {engine: sepeda}
+  tree: {engine: pohon}
+  trash_bin: {engine: tong_sampah}
+  display_cabinet: {engine: bufet}
+  food_cart: {engine: gerobak_makan, table: true, note: "Indonesian nasi goreng cart; has wok anchor"}
+  street_cart: {engine: gerobak}
+  external_asset: {engine: aset, note: "licensed model from assets/external (id)"}
+
+locations:
+  modern_apartment: {family: modern, interior: true, status: supported, regions: international,
+                     note: "open-plan living room + kitchen, large window with city view; layout: living_kitchen|living|kitchen|empty"}
+  city_street:      {family: modern, interior: false, status: supported, regions: international,
+                     note: "downtown street: glass storefronts, English signage, crosswalk, LED street lamps, planters"}
+  jalan_kota:       {family: regional_id, interior: false, status: supported, note: "Indonesian shophouse street (ruko)"}
+  gang_kampung:     {family: regional_id, interior: false, status: supported, note: "narrow Indonesian alley"}
+  desa_sawah:       {family: regional_id, interior: false, status: supported, note: "rural road, rice fields"}
+  pasar:            {family: regional_id, interior: true, status: supported, note: "covered traditional market"}
+  dalam_rumah:      {family: regional_id, interior: true, status: supported, note: "Indonesian house interior"}
+  office:           {status: unsupported, fallback: "modern_apartment (layout: living) with desk-like table"}
+  cafe_interior:    {status: unsupported, fallback: "city_street storefront exterior with cafe_table"}
+  train_station:    {status: unsupported, fallback: "city_street with bus_stop (no train)"}
+  hospital:         {status: unsupported}
+  school:           {status: unsupported}
+  supermarket:      {status: unsupported}
+
+character:
+  skin: [porcelain, fair, light, light_medium, medium, olive, tan, brown, dark_brown, deep, ebony,
+         terang, langsat, sawo, gelap]
+  hair_styles: [short, fringe, long, bun, bald, curly, ponytail, bob]
+  hair_colors: [black, dark_brown, brown, chestnut, auburn, ginger, blonde, platinum, grey, white]
+  tops: [shirt, tshirt, hoodie, blazer, sweater, scrubs]
+  layers: [jacket, vest, apron, dress, hijab, bag, towel]
+  accessories: [glasses, tie, mustache, beard, hat]
+  hats: [cap, peci, helmet, conical, beanie]
+  ages: ["default adult", old]
+  height: "meters (child ~1.2-1.4, adult 1.55-1.9)"
+  views: [front, three_quarter, profile, back]
+  species: [human, cat]
+  limits: "single body silhouette (no body-width/weight control); hair/clothing shapes are procedural PIL drawings"
+
+lighting:
+  presets: [morning_clear, day_clear, day_overcast, golden_hour, night_clear, night_rain, indoor_warm, indoor_cool]
+  times: [morning, day, golden_hour, night]
+  weather: [clear, overcast, rain, after_rain, fog]
+
+audio:
+  tts_providers: {edge: implemented}
+  music_moods: [warm, happy, tense, mystery, none]
+  ambience: [crickets, city, rain, birds, frogs, crowd]
+  sfx: [whistle, beep, meow, horn, footsteps, knock, motorbike, whoosh_up, whoosh_down]

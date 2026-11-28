@@ -1,0 +1,15 @@
+# QC profile for hybrid_cartoon: which checks run at each level and how the style treats their results.
+levels:
+  1_config:   [story.validate]
+  2_scene:    [qc.collision, qc.grip, qc.seating, qc.body_intersection, qc.contact, qc.occlusion, qc.framing,
+               qc.camera_clipping, qc.z_fighting, qc.continuity, qc.foot_sliding, qc.blink]
+  3_preview:  [render.contact_sheet, qc.review]          # perceptual: reviewer verdicts only
+  4_temporal: [qc.frames, qc.flicker, qc.black_crush, qc.highlights, qc.alpha_outline]
+  5_delivery: [qc.provenance, qc.audio, qc.lip_sync, qc.assets]
+delivery_gate:
+  block_on: [BLOCKER]
+  fix_before_delivery: [MAJOR]          # or document as accepted with the user's consent
+  accept: [MINOR, INFO]
+never_automatic: [lip_sync_perceptual, aesthetic_quality, character_appeal]
+max_repair_attempts_per_defect: 2
+known_limitations: ../../../docs/studio/KNOWN_LIMITATIONS.md

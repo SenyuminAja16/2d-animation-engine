@@ -436,6 +436,18 @@ def _rim_nodes(N, Ln, math, vmath, tex, image, base, rims, crop, look):
         t2 = N.new("ShaderNodeTexImage"); t2.image = image; t2.interpolation = "Linear"; t2.extension = "CLIP"
         Ln.new(uv2, t2.inputs["Vector"])
         band = math("MULTIPLY", math("MULTIPLY", tex.outputs["Alpha"], math("SUBTRACT", 1.0, t2.outputs["Alpha"])), notink.outputs[0])
+        # Studio: hanya tepi siluet BERTINTA. Ujung potongan sendi (lengan) sengaja tanpa tinta dan tertutup lapisan
+        # lain; tanpa syarat ini rim menyala di situ dan tampak seperti bercak. Syarat: titik tengah offset = tinta.
+        half = N.new("ShaderNodeVectorMath"); half.operation = "SCALE"; half.inputs["Scale"].default_value = 0.5
+        Ln.new(off.outputs[0], half.inputs[0])
+        t3 = N.new("ShaderNodeTexImage"); t3.image = image; t3.interpolation = "Linear"; t3.extension = "CLIP"
+        Ln.new(vmath("ADD", uvn.outputs["UV"], half.outputs[0]), t3.inputs["Vector"])
+        bw3 = N.new("ShaderNodeRGBToBW"); Ln.new(t3.outputs["Color"], bw3.inputs[0])
+        ink3 = N.new("ShaderNodeMapRange"); ink3.interpolation_type = "SMOOTHSTEP"
+        Ln.new(bw3.outputs[0], ink3.inputs["Value"]); ink3.inputs["From Min"].default_value = 0.10
+        ink3.inputs["From Max"].default_value = 0.22
+        ink3.inputs["To Min"].default_value = 1.0; ink3.inputs["To Max"].default_value = 0.0
+        band = math("MULTIPLY", band, math("MULTIPLY", t3.outputs["Alpha"], ink3.outputs[0]))
         k = math("MULTIPLY", band, vals["k"])
         sc = N.new("ShaderNodeVectorMath"); sc.operation = "SCALE"; sc.inputs[0].default_value = tuple(r["warna"])
         Ln.new(k, sc.inputs["Scale"])
