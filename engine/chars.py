@@ -34,9 +34,20 @@ W, H, S = 1000, 1400, 3
 INK = (38, 30, 32, 255)
 OL = 14
 HX, HY, HR = 500, 430, 290
-VERSION = 21  # v21 (studio): rambut bob belah samping; v20 (Phase 4.2-B): blush dipotong mask kulit per tampak; v19: topi & rambut panjang profil; v18: ekspresi ngantuk-bicara; v17: bahu profil; v16 (Phase 4.1): mata 'bawah' fokus (terbuka) vs 'ngantuk'/'sedih', alis 'fokus', tampak profil (_s); v15: garis tepi jari depan lebih tipis; v14 (Phase 4C): mata 'bawah'; v13 (Phase 4B): lengan bawah tanpa tangan + tangan genggam berlapis. naikkan bila gaya gambar diubah, supaya PNG dibuat ulang
+VERSION = 22  # v22: continuous deformable sleeve + wrist-pivoted hand library (natural articulation); v21 (studio): rambut bob belah samping; v20 (Phase 4.2-B): blush dipotong mask kulit per tampak; v19: topi & rambut panjang profil; v18: ekspresi ngantuk-bicara; v17: bahu profil; v16 (Phase 4.1): mata 'bawah' fokus (terbuka) vs 'ngantuk'/'sedih', alis 'fokus', tampak profil (_s); v15: garis tepi jari depan lebih tipis; v14 (Phase 4C): mata 'bawah'; v13 (Phase 4B): lengan bawah tanpa tangan + tangan genggam berlapis. naikkan bila gaya gambar diubah, supaya PNG dibuat ulang
 
 LIP = (120, 40, 45, 255)
+
+
+def _draw_src():
+    """hash of the drawing + rig source (chars.py, rig2d.py): any change to drawings, poses or rig metadata
+    regenerates profiled characters (no stale rig.json when only VERSION was forgotten)"""
+    import hashlib
+    from pathlib import Path
+    h = hashlib.sha256()
+    for n in ("chars.py", "rig2d.py"):
+        h.update((Path(__file__).parent / n).read_bytes())
+    return h.hexdigest()[:12]
 
 
 def rgba(v, default=None, kind=None):
@@ -989,7 +1000,7 @@ def run(story, only=None, log=print):
         prop = (cdef.get("rupa") or {}).get("proporsi")
         if prop:                                   # proportion profile values are part of the drawing (classic: key unchanged)
             from .rig2d import PROFILES
-            key = digest([VERSION, cdef, PROFILES.get(prop)])
+            key = digest([VERSION, cdef, PROFILES.get(prop), _draw_src()])
         else:
             key = digest([VERSION, cdef])
         rig = uses_rig(cdef)

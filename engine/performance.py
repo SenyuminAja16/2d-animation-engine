@@ -25,6 +25,18 @@ def _variant_runs(events, end):
     return out
 
 
+# speaker gestures by the line's emotion (natural articulation, 2026-11): the same underlying pose is no longer used
+# for every mood. One rnd.choice per phrase as before, so the other random channels keep their timing.
+GESTURES = {"angry": ["kepal", "kepal", "terbuka"], "sad": ["dada", "dada", "angkat_kecil"],
+            "smile": ["terbuka", "angkat_kecil", "terbuka"], "surprised": ["terbuka", "tanya", "tanya"],
+            "sleepy": ["dada", "angkat_kecil", "dada"], "point": ["terbuka", "angkat_kecil", "dada"]}
+
+
+def _gesture_set(open_variant):
+    mood = str(open_variant or "talk").replace("talk", "")
+    return GESTURES.get(mood, ["dada", "terbuka", "angkat_kecil"])
+
+
 def _phrases(d):
     """kata dialog -> frasa [(f0, f1, [kata])], dipisah jeda > PHRASE_GAP"""
     ws = d["kata"]
@@ -83,7 +95,7 @@ def build(chars, dialogue, variants, end, seed, busy_hands=None):
                     sides = [hs for hs in (-1, 1) if not any(a <= p0 and p1 <= b and h == hs for a, b, h in busy_hands.get(c["name"], []))]
                     if sides and p1 - p0 >= 18:
                         hs = rnd.choice(sides)
-                        g = rnd.choice(["dada", "terbuka", "angkat_kecil"])
+                        g = rnd.choice(_gesture_set(d.get("buka", "talk")))
                         gestur.append([p0, min(p1 + 6, end), hs, g])
                 tilt.append([d["f1"] + 4, 0.0])
             else:

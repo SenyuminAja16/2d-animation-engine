@@ -144,10 +144,10 @@ actions:
   mood: angry
   facing: camera
 - who: sam
-  do: look
+  do: point
   from: n3:tomorrow
   until: n4
-  direction: right
+  to: sign
 - who: priya
   do: show
   from: n4

@@ -18,8 +18,8 @@ duration_target_s:
 - 10
 mode: standard
 budget:
-  gpu_remote_minutes: 20.0
-  gpu_local_minutes: 36
+  gpu_remote_minutes: 31.0
+  gpu_local_minutes: 60  # 2026-11-29 articulation pass: user-authorized limited local stills + short motion preview
   max_repair_attempts: 2
   max_full_renders: 1
   render_video_location: colab

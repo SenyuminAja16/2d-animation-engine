@@ -34,7 +34,7 @@ if os.environ.get("PREVIEW_RIG"):
         L = rig2d.draw_layers(sp)
         for sfx in ("", "_q"):
             base = Image.new("RGBA", (C.W * C.S, C.H * C.S), (90, 100, 120, 255))
-            for ln in ["kaki_stand", "badan" + sfx, "lengan_atas_kiri", "lengan_bawah_kiri", "lengan_atas_kanan", "lengan_bawah_kanan_genggam",
+            for ln in ["sepatu_kiri", "sepatu_kanan", "kaki_utuh_kiri", "kaki_utuh_kanan", "tangan_relaxed_kiri_b", "tangan_relaxed_kanan_b", "badan" + sfx, "lengan_utuh_kiri", "lengan_utuh_kanan",
                        "kepala" + sfx, "wajah" + sfx, "mata_open" + sfx, "alis_calm" + sfx, "mulut_smile" + sfx]:
                 base.alpha_composite(L[ln].im)
             tiles.append(base.resize((C.W // 2, C.H // 2), Image.LANCZOS))

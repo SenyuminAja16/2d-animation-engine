@@ -113,7 +113,7 @@ class Body:
         r = rig
         self.r = r
         self.P = r.root.matrix_world.translation.copy()
-        self.M = r.mirror.matrix_world.copy()                     # tersaji (yang dirender)
+        self.M = getattr(r, "waist", r.mirror).matrix_world.copy()   # tersaji: upper-body frame (arms ride the waist)
         self.Minv = self.M.inverted()
         self.C = r.cam.matrix_world.translation.copy()
         k = getattr(r, "pres_k", {}).get(f, 1.0)                   # presentasi duduk (bl_rig._seat)
@@ -135,9 +135,15 @@ class Body:
         """tinggi dunia dari y kanvas (ikut turun saat duduk)"""
         return (self.Ml @ Vector((0, 0, (self.r.H - py) * self.r.u))).z
 
+    def tz(self, py):
+        """world height of a CLASSIC torso canvas y (hold / carry heights are authored on the classic torso) mapped
+        through the character's proportion profile, so a cup held 'at the belly' stays at the belly on every preset"""
+        hy, lift, k = self.r.meta.get("torso_map", [1050, 0, 1.0])
+        return self.zc(hy - lift + (py - hy) * k)
+
     def at(self, fwd, lat, py, dz=0.0):
         p = Vector((self.P.x, self.P.y, 0)) + self.F * fwd + self.Lat * lat
-        p.z = self.zc(py) + dz
+        p.z = self.tz(py) + dz
         return p
 
     def depth(self, p):
@@ -835,6 +841,7 @@ class Director:
         self._sup_prev = {}
         self._ik_prev = {}
         self._held_prev = {}
+        self._blend_w = {}
         self._solve_handovers()
         log = self.report.setdefault("per_frame", {})                 # benda -> [[f, residual_m, residual_px, k, ...]]
         order = sorted(self.props, key=lambda q: 1 if any(sg[2] in ("on", "place") for sg in q.segs) else 0)
@@ -931,7 +938,9 @@ class Director:
                     nm = "lengan_kiri" if side < 0 else "lengan_kanan"
                     yh = bl_rig.DEPTH[nm] - 0.0106
                     far = b.view == "q" and side == 1
-                    target, mode, aw, ov = None, "fk", 0.0, None
+                    wfc = B.fc(r.wrists[side], "rotation_euler", 1) if getattr(r, "wrists", None) else None
+                    aw_fk = math.degrees(wfc.evaluate(f)) if wfc is not None else 0.0      # posed wrist (free hand)
+                    target, mode, aw, ov = None, "fk", aw_fk, None
                     cur = fk
                     if need and not b.hidden and b.view != "back":
                         rest = b.from_canvas(_fk(r.meta, side, fk, S), yh)
@@ -998,6 +1007,7 @@ class Director:
                              max(abs(G.wrap_deg(cur[0] - pa[0])), abs(G.wrap_deg(cur[1] - pa[1]))) > 90)
                     if prev_mode is not None and (prev_mode != mode or jumpy) and not cut and not flip:
                         blend[r][side] = (f, ang[r][side][f - 1])
+                        self._blend_w[(r, side)] = wrist[r][side].get(f - 1)
                         if jumpy:
                             self.report.setdefault("baur_cabang_siku", []).append((r.c["name"], f, side))
                     if blend[r][side] is not None:
@@ -1007,6 +1017,9 @@ class Director:
                             blend[r][side] = None
                         else:
                             cur = (a_b[0] + G.wrap_deg(cur[0] - a_b[0]) * w_, a_b[1] + G.wrap_deg(cur[1] - a_b[1]) * w_)
+                            wb = self._blend_w.get((r, side))
+                            if ov is None and wb is not None:                 # free hand: wrist eases too
+                                aw = wb + (aw - wb) * w_
                             if ov is not None:                            # selama transisi: titik genggam ikut lengan
                                 meta_w = dict(r.meta); meta_w["hand"] = r.meta["wrist"]
                                 wpt = _fk(meta_w, side, cur, S)
@@ -1157,6 +1170,7 @@ class Director:
                     gaze[r][f] = (look * b.mirror, 0.0)
                     nod[r][f] = 0.0
             self.report["frames"] += 1
+        self._src = src
         self._write(ang, wrist, over, depth_arm, gaze, nod, hidden, mats, sup_w)
         trans = self.report.setdefault("transisi_kepemilikan", [])     # Phase 4.1: setiap pergantian pemegang/dunia
         for p in self.props:
@@ -1305,7 +1319,7 @@ class Director:
             rr = p.prof["dims"].get("r", 0.04)
             n = Z.cross(b2.P - b1.P)
             n = n.normalized() if n.length > 1e-6 else Vector((0, 0, 0))
-            zs = sorted({round(b.zc(py), 3) for b in (b1, b2) for py in range(760, 1001, 40)})
+            zs = sorted({round(b.tz(py), 3) for b in (b1, b2) for py in range(760, 1001, 40)})
             best = self._handover_search(h, p, b1, b2, r1, r2, h["hs_g"], style, rr, n, zs)
             alt = self._handover_search(h, p, b1, b2, r1, r2, -h["hs_g"], style, rr, n, zs)
             h["alt"] = {"tangan_pemberi_lain_px": [round(v, 1) for v in alt[2]], "titik_lain": [round(v, 3) for v in alt[1]],
@@ -1595,6 +1609,35 @@ class Director:
             log.append({"tokoh": r.c["name"], "sisi": side, "frame": fs, "jenis": "rotasi_bertahap", "frame_transisi": ramp})
         return out
 
+    LIFT_PX = 14                                                      # shoulder rise (canvas px) for a raised arm
+
+    def _shoulder_lift(self, r, side, fr):
+        """shoulder contribution: a raised FREE arm lifts its shoulder up to LIFT_PX (smoothed). Frames solved by IK
+        (grips, reach) keep the rest shoulder the solver assumed, so contact accuracy is unchanged."""
+        src = getattr(self, "_src", {}).get(r, {}).get(side, {})
+        sx, sz = r.to_local(*r.meta["shoulder"][str(side)])
+        raw = {}
+        for f, a in fr.items():
+            t = max(0.0, min(1.0, (abs(a[0]) - 30.0) / 60.0))
+            raw[f] = 0.0 if src.get(f) == "ik" else self.LIFT_PX * t * t * (3 - 2 * t)
+        frames = sorted(raw)
+        if not frames:
+            return
+        co = []
+        for i, f in enumerate(frames):
+            win = [raw[g] for g in frames[max(0, i - 2):i + 3]]
+            v = 0.0 if src.get(f) == "ik" else sum(win) / len(win)
+            co += [f, sz + v * r.u]
+        r.arms[side].keyframe_insert("location", index=2, frame=frames[0])
+        fc = B.fc(r.arms[side], "location", 2)
+        fc.keyframe_points.clear()
+        fc.keyframe_points.add(len(frames))
+        fc.keyframe_points.foreach_set("co", co)
+        for kp in fc.keyframe_points:
+            kp.interpolation = "LINEAR"
+        fc.update()
+        r.arms[side].location.z = sz
+
     def _write(self, ang, wrist, over, depth_arm, gaze, nod, hidden, mats, sup_w=None):
         import bl_rig
         end = self.end
@@ -1621,6 +1664,7 @@ class Director:
                     for kp in fc.keyframe_points:
                         kp.interpolation = "LINEAR"
                     fc.update()
+                self._shoulder_lift(r, side, fr)
                 wo = r.wrists.get(side) if hasattr(r, "wrists") else None
                 if wo is not None:                                         # tekuk pergelangan
                     wo.rotation_euler = (0, 0, 0); wo.keyframe_insert("rotation_euler", index=1, frame=1)

@@ -228,9 +228,8 @@ for f in frames:
             stats["jarak_tangan_ke_benda_px"].append(dist)
             if dist > 0.02 * RY:
                 V["melayang" if gp is None else "genggam_meleset"].append((f, pname, round(dist, 1)))
-            arm = O.get(f"{holder}_lengan_bawah_{nm}_genggam")
-            arm2 = O.get(f"{holder}_lengan_bawah_{nm}_lepas")
-            if not ((arm is not None and visible(arm)) or (arm2 is not None and visible(arm2))):
+            arm = O.get(f"{holder}_lengan_utuh_{nm}")                    # continuous sleeve (rig v22)
+            if not (arm is not None and visible(arm)):
                 V["lengan_tersembunyi_saat_memegang"].append((f, pname, nm))
         else:
             stats["kedalaman_maks_benda_belakang_m"].append(max(deps))

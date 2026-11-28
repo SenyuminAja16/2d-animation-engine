@@ -222,7 +222,7 @@ class Rig:
     def __init__(self, c, rig_dir, cam, emission, look=None):
         self.c, self.look = c, look
         self.meta = json.loads((Path(rig_dir) / "rig.json").read_text())
-        if not self.meta.get("arm2"):
+        if not self.meta.get("arm2") or not self.meta.get("arm3"):
             raise RuntimeError(f"rig.json tokoh '{c['name']}' versi lama; jalankan langkah 'tokoh' lagi")
         self.u = c["height"] / self.meta["canvas"][1]
         self.cam, self.emission, self.dir = cam, emission, Path(rig_dir)
@@ -246,10 +246,14 @@ class Rig:
         con = self.face.constraints.new("LOCKED_TRACK")
         con.target, con.lock_axis, con.track_axis = self.cam, "LOCK_Z", "TRACK_NEGATIVE_Y"
         self.mirror = _empty(f"cermin_{c['name']}", self.face)
+        # natural articulation (2026-11): pelvis (walk bob, sit descent) -> waist (lean, weight shift) carry the
+        # upper body; legs hang from the pelvis. Both are identity at rest, so all canvas->local maps are unchanged.
+        self.pelvis = _empty(f"panggul_{c['name']}", self.mirror)
+        self.waist = _empty(f"pinggang_{c['name']}", self.pelvis)
         to_local = lambda px, py: ((px - W / 2) * u, (H - py) * u)
         self.to_local = to_local
         nx, nz = to_local(*self.meta["neck"])
-        self.head = _empty(f"kepala_{c['name']}", self.mirror, (nx, DEPTH["kepala"], nz))
+        self.head = _empty(f"kepala_{c['name']}", self.waist, (nx, DEPTH["kepala"], nz))
         # Phase 4C: 'fitur' = wajah/mata/alis/mulut (bukan tengkorak); digeser turun saat menunduk (pitch kepala 2D)
         self.fitur = _empty(f"fitur_{c['name']}", self.head)
         self.eyes = _empty(f"mata_{c['name']}", self.fitur, (0, DEPTH["mata"] - DEPTH["kepala"], 0))
@@ -259,7 +263,7 @@ class Rig:
         for side in (-1, 1):
             sx, sz = to_local(*self.meta["shoulder"][str(side)])
             nm = "lengan_kiri" if side < 0 else "lengan_kanan"
-            self.arms[side] = _empty(f"bahu_{nm}_{c['name']}", self.mirror, (sx, DEPTH[nm], sz))
+            self.arms[side] = _empty(f"bahu_{nm}_{c['name']}", self.waist, (sx, DEPTH[nm], sz))
             self.elbows[side] = _empty(f"siku_{nm}_{c['name']}", self.arms[side], (side * E[0] * u, -0.0006, -E[1] * u))
             self.hands[side] = _empty(f"tangan_{nm}_{c['name']}", self.elbows[side],
                                       (side * (Hd[0] - E[0]) * u, -0.01, -(Hd[1] - E[1]) * u))
@@ -267,6 +271,15 @@ class Rig:
             # (manset menutup sambungan saat tangan ditekuk)
             self.wrists[side] = _empty(f"pergelangan_{nm}_{c['name']}", self.elbows[side],
                                        (side * (Wr[0] - E[0]) * u, 0.0003, -(Wr[1] - E[1]) * u))
+        self.hips, self.knees, self.ankles = {}, {}, {}
+        if self.meta.get("leg3"):
+            for side in (-1, 1):
+                lg = self.meta["legs"][str(side)]
+                (hx, hz), (kx, kz), (ax, az) = (to_local(*lg[k]) for k in ("hip", "knee", "ankle"))
+                nm = "kaki_kiri" if side < 0 else "kaki_kanan"
+                self.hips[side] = _empty(f"pinggul_{nm}_{c['name']}", self.pelvis, (hx, DEPTH["kaki"], hz))
+                self.knees[side] = _empty(f"lutut_{nm}_{c['name']}", self.hips[side], (kx - hx, -0.0004, kz - hz))
+                self.ankles[side] = _empty(f"tumit_{nm}_{c['name']}", self.knees[side], (ax - kx, 0.0008, az - kz))
         self.L = {}
         crops = self.meta.get("crops", {})
         for name in self.meta["layers"]:
@@ -281,14 +294,17 @@ class Rig:
                     parent, dy = self.wrists[side], 0
                 else:
                     parent, dy, overlay = self.mirror, 0, (style, side)
-            elif name.startswith("lengan_atas_") or name.startswith("lengan_bawah_"):
-                side = -1 if "_kiri" in name else 1
-                S = self.meta["shoulder"][str(side)]
-                if name.startswith("lengan_atas_"):
-                    parent, origin = self.arms[side], S
-                else:
-                    parent, origin = self.elbows[side], (S[0] + side * E[0], S[1] + E[1])
-                dy = 0
+            elif name.startswith("lengan_utuh_"):                       # continuous deformable sleeve
+                side = -1 if name.endswith("_kiri") else 1
+                parent, origin, dy = self.arms[side], self.meta["shoulder"][str(side)], 0
+            elif name.startswith("kaki_utuh_"):                         # continuous deformable leg
+                side = -1 if name.endswith("_kiri") else 1
+                parent, origin, dy = self.hips[side], self.meta["legs"][str(side)]["hip"], 0
+            elif name.startswith("sepatu_"):                            # shoe on the ankle pivot
+                side = -1 if name.endswith("_kiri") else 1
+                parent, origin, dy = self.ankles[side], self.meta["legs"][str(side)]["ankle"], 0
+            elif grp == "badan":                                        # torso rides the waist
+                parent, origin, dy = self.waist, (W / 2, H), DEPTH["badan"]
             elif grp in ("kepala", "wajah", "alis", "mulut", "fx"):
                 parent = self.head if grp == "kepala" else self.fitur
                 origin, dy = self.meta["neck"], DEPTH.get(grp, -0.01) - DEPTH["kepala"]
@@ -300,9 +316,22 @@ class Rig:
                 parent, origin, dy = self.mirror, (W / 2, H), DEPTH.get(grp, 0)
             img = bpy.data.images.load(str(self.dir / f"{name}.png"))
             img.colorspace_settings.name = "sRGB"
-            rim_crop = None if grp in ("wajah", "mata", "alis", "mulut", "fx") else crops.get(name)   # fitur wajah: bukan siluet
+            # face features: not a silhouette. Arms/hands rotate with their joints, so a rim offset computed in the
+            # body's frame lands on the wrong edge (pale streaks along the sleeve) -> no rim on limbs.
+            rim_crop = None if (grp in ("wajah", "mata", "alis", "mulut", "fx") or name.startswith(("lengan_utuh_", "tangan_", "kaki_utuh_", "sepatu_"))) \
+                else crops.get(name)
             mat = B.char_mat(f"M_{c['name']}_{name}", img, self.look, rim_crop) if self.look else B.image_mat(f"M_{c['name']}_{name}", img, self.emission)
-            o = _plane(f"{c['name']}_{name}", mat, u, origin, (W, H), crops.get(name))
+            if name.startswith("lengan_utuh_"):
+                S_ = self.meta["shoulder"][str(side)]
+                o = self._limb_mesh(f"{c['name']}_{name}", mat, crops.get(name) or (0, 0, W, H), S_,
+                                    (S_[0] + side * E[0], S_[1] + E[1]), (S_[0] + side * Wr[0], S_[1] + Wr[1]),
+                                    self.arms[side], self.elbows[side], 0.8 * self.meta.get("arm_width", [52, 44, 37])[1])
+            elif name.startswith("kaki_utuh_"):
+                lg = self.meta["legs"][str(side)]
+                o = self._limb_mesh(f"{c['name']}_{name}", mat, crops.get(name) or (0, 0, W, H), lg["hip"], lg["knee"],
+                                    lg["ankle"], self.hips[side], self.knees[side], 0.9 * self.meta["leg_width"][2])
+            else:
+                o = _plane(f"{c['name']}_{name}", mat, u, origin, (W, H), crops.get(name))
             o.parent = parent; o.location.y = dy
             if grp in ("wajah", "mata", "alis", "mulut", "fx", "tangan"):
                 o.visible_shadow = False
@@ -314,6 +343,68 @@ class Rig:
                 continue
             self.L[name] = o
         return self
+
+    def _limb_mesh(self, name, mat, crop, root, joint, end, parent, bend, blend):
+        """Continuous limb (sleeve or pant leg): a grid over the straight drawing, skinned to two bones (upper /
+        lower segment) with dual-quaternion blending around the middle joint -> the limb bends as ONE shape (no hinge,
+        seam or joint disc). The lower bone follows the EXISTING joint empty 'bend' (rotation + depth) through
+        drivers, so poses, IK and interaction solvers keep driving the same joints; the skeleton stays internal."""
+        u = self.u
+        cx0, cy0, cx1, cy1 = crop
+        NX, NY = 3, 72
+        verts, uvs, wf = [], [], []
+        for j in range(NY + 1):
+            py = cy0 + (cy1 - cy0) * j / NY
+            t = min(1.0, max(0.0, (py - (joint[1] - blend)) / (2 * blend)))
+            for i in range(NX + 1):
+                px = cx0 + (cx1 - cx0) * i / NX
+                verts.append(((px - root[0]) * u, 0.0, (root[1] - py) * u))
+                uvs.append(((px - cx0) / (cx1 - cx0), (cy1 - py) / (cy1 - cy0)))
+                wf.append(t * t * (3 - 2 * t))
+        row = NX + 1
+        faces = [((j + 1) * row + i, (j + 1) * row + i + 1, j * row + i + 1, j * row + i) for j in range(NY) for i in range(NX)]
+        me = bpy.data.meshes.new(name)
+        me.from_pydata(verts, [], faces)
+        uv = me.uv_layers.new()
+        for poly in me.polygons:
+            for li in poly.loop_indices:
+                uv.data[li].uv = uvs[me.loops[li].vertex_index]
+        me.materials.append(mat)
+        o = bpy.data.objects.new(name, me); B.scene().collection.objects.link(o)
+        gu, gf = o.vertex_groups.new(name="up"), o.vertex_groups.new(name="lo")
+        for k, w in enumerate(wf):
+            if w < 1:
+                gu.add([k], 1 - w, "REPLACE")
+            if w > 0:
+                gf.add([k], w, "REPLACE")
+        ad = bpy.data.armatures.new(name + "_tulang")
+        ao = bpy.data.objects.new(name + "_tulang", ad); B.scene().collection.objects.link(ao)
+        ao.parent = parent
+        ao.hide_render = True
+        vl = bpy.context.view_layer
+        prev = vl.objects.active
+        vl.objects.active = ao
+        bpy.ops.object.mode_set(mode="EDIT")
+        jx, jz = (joint[0] - root[0]) * u, (root[1] - joint[1]) * u
+        ex, ez = (end[0] - root[0]) * u, (root[1] - end[1]) * u
+        b1 = ad.edit_bones.new("up"); b1.head = (0, 0, 0); b1.tail = (jx, 0, jz)
+        b2 = ad.edit_bones.new("lo"); b2.head = (jx, 0, jz); b2.tail = (ex, 0, ez)
+        for bb in (b1, b2):
+            bb.align_roll(Vector((0, 1, 0)))                              # bone Z = sprite-plane normal
+        b2.parent = b1; b2.use_connect = False
+        bpy.ops.object.mode_set(mode="OBJECT")
+        vl.objects.active = prev
+        pb = ao.pose.bones["lo"]; pb.rotation_mode = "XYZ"
+        rest_y = bend.location.y
+        for path, idx, src in (("rotation_euler", 2, "rotation_euler[1]"), ("location", 2, "location[1]")):
+            dr = pb.driver_add(path, idx).driver; dr.type = "AVERAGE"
+            var = dr.variables.new(); var.type = "SINGLE_PROP"
+            var.targets[0].id_type = "OBJECT"; var.targets[0].id = bend; var.targets[0].data_path = src
+        if abs(rest_y) > 0:                                               # rest depth of the joint is not an offset
+            pb.location = (0, 0, 0)
+        mod = o.modifiers.new("tungkai", "ARMATURE"); mod.object = ao
+        mod.use_deform_preserve_volume = True; mod.use_vertex_groups = True
+        return o
 
     # ---------------------------------------------------------- arah badan -> tampak per frame
     def _xy(self, f):
@@ -532,6 +623,8 @@ class Rig:
                     fs = "_s" if (sfx and st.get("profil")) else sfx      # lapisan kepala/wajah/badan profil (lengan tetap 3/4)
                     if st["legs"] == "sit":
                         show |= {"lutut_sit_q"} if sfx else {"kaki_sit", "lutut_sit"}
+                    elif self.hips:                                      # continuous rigged legs (stand / walk)
+                        show |= {"kaki_utuh_kiri", "kaki_utuh_kanan", "sepatu_kiri", "sepatu_kanan"}
                     else:
                         show.add(f"kaki_{st['legs']}")
                     show |= {"badan" + fs, "kepala" + fs, "wajah" + fs, f"mata_{st['eyes']}{fs}",
@@ -539,20 +632,31 @@ class Rig:
                     if st.get("fx") is not None and not sfx:
                         show.add(f"fx_peluit_{st['fx']}")
                     self._key_const(self.mirror, "scale", 0, f, st.get("mirror", 1))
+                    pt = self._point_at(f, st, sfx, fs)                   # (canvas side, angles) or None
+                    if pt:
+                        st["look"] = pt[0]                               # eyes follow the pointing hand
                     for side, nm in ((-1, "kiri"), (1, "kanan")):
                         pose = st["left" if side < 0 else "right"]
+                        if pose == "point":                              # legacy fixed point -> relaxed (see act)
+                            pose = "down"
                         act = st.get("arm_" + str(side))
                         gest = st.get("gestur_" + str(side * st.get("mirror", 1)))
                         if gest and not act and not (D and side * st.get("mirror", 1) in D.grip_hs(self, f)):
                             pose = gest                                  # gestur dialog pada tangan bebas
                         styles = D.grip_styles(self, f) if D else {}
                         sty = styles.get(side * st.get("mirror", 1))
-                        if sty and f"tangan_{sty}_{nm}_b" in self.L:          # tangan genggam berlapis (Phase 4B)
-                            show |= {f"lengan_atas_{nm}", f"lengan_bawah_{nm}_lepas", f"tangan_{sty}_{nm}_b"}
+                        if pt and pt[0] == side and not act and not sty:
+                            show |= {f"lengan_utuh_{nm}", f"tangan_point_{nm}_b"}
+                            arm_keys[side].append((f, [*pt[1], 0.0]))
                         else:
-                            hand = "_tunjuk" if pose == "point" and not act else ("_genggam" if sty else "")
-                            show |= {f"lengan_atas_{nm}", f"lengan_bawah_{nm}{hand}"}
-                        arm_keys[side] += self.arm_motion(side, act or pose, f, f_next, st, P)
+                            if sty and f"tangan_{sty}_{nm}_b" in self.L:      # tangan genggam berlapis (Phase 4B)
+                                hand = f"tangan_{sty}_{nm}_b"
+                            else:
+                                shape = (self.meta.get("pose_hand", {}).get(act or pose) or ["relaxed", 0])[0]
+                                hand = f"tangan_{'half' if sty else shape}_{nm}_b"
+                            show |= {f"lengan_utuh_{nm}", hand}
+                            arm_keys[side] += [(k[0], [*k[1], self._wrist_for(side, act or pose, k[1])], *k[2:])
+                                               for k in self.arm_motion(side, act or pose, f, f_next, st, P)]
                         # bahu: posisi depan vs 3/4; lengan sisi jauh di belakang badan
                         S = self.meta[("shoulder_s" if (fs == "_s" and "shoulder_s" in self.meta) else "shoulder_q") if sfx else "shoulder"][str(side)]
                         sx, sz = self.to_local(*S)
@@ -564,15 +668,9 @@ class Rig:
                     sit_keys.append((f, 1 if st.get("sit") else 0))
             for name, o in self.L.items():
                 self.key_vis(o, name not in show, f)
-        # lengan FK: transisi halus antar pose
+        # FK arms: shoulder leads, elbow and wrist follow (overlap), eased with anticipation and settle
         for side, keys in arm_keys.items():
-            prev = None
-            for f, (a1, a2) in keys:
-                if prev is not None and f - TRANS > prev[0]:
-                    self._key_arm(side, f, prev[1]); f = f + TRANS             # tahan pose lama, lalu transisi
-                self._key_arm(side, max(1, f), (a1, a2))
-                prev = (f, (a1, a2))
-            B.interp(self.arms[side], "SINE", "EASE_IN_OUT"); B.interp(self.elbows[side], "SINE", "EASE_IN_OUT")
+            self._key_arm_curve(side, keys)
         lp = self.meta["look_px"] * u
         for f, lk in look_keys:
             self.eyes.location.x = lk * lp; self.eyes.keyframe_insert("location", index=0, frame=f)
@@ -587,6 +685,8 @@ class Rig:
                 last = s
         self.face.location.z = self.base_z
         self._seat(end)
+        self._body_motion(end, states)                                # legs, walk, pelvis, waist lean
+        self._turn_squash(states)
         tilt = (self.c.get("perf") or {}).get("kepala_miring", [])
         last = 0.0
         for f, deg in tilt:                                           # miring kepala: transisi 8 frame
@@ -604,13 +704,295 @@ class Rig:
         B.noise(self.face, "scale", 2, 0.012, 28)
         for a, b in self.c["shakes"]:
             B.noise(self.face, "location", 0, 0.03, 1.5, a, b)
-        for a, b in self.c["walking"]:
-            B.noise(self.face, "location", 2, 0.025, 3, a, b)
+        if not self.hips:                                             # legacy sprite legs only (rigged legs:
+            for a, b in self.c["walking"]:                            # the bob comes from the planted stance leg)
+                B.noise(self.face, "location", 2, 0.025, 3, a, b)
         for f in self.c["pops"]:
             for ff, s in ((f - 1, 1.0), (f + 2, 1.04), (f + 7, 1.0)):
                 self.face.scale = (s, s, s); self.face.keyframe_insert("scale", frame=max(1, ff))
         self.face.scale = (1, 1, 1)
         return self
+
+    def _wrist_for(self, side, pose, ang):
+        """wrist flex for a free hand in 'pose' (+ = toward the body), clamped to the cartoon range"""
+        spec = self.meta.get("pose_hand", {}).get(pose) or ["relaxed", 8]
+        lo, hi = self.meta.get("wrist_limit", [-75, 80])
+        return side * max(lo, min(hi, float(spec[1])))
+
+    def _key_arm_curve(self, side, keys):
+        """Key shoulder/elbow/wrist from pose changes [(frame, [shoulder, elbow, wrist])]:
+        - duration grows with the size of the move (5-12 frames), never longer than the time to the next pose
+        - large moves: small anticipation away from the target, then overshoot and settle (follow-through)
+        - overlap: elbow starts 1 frame after the shoulder, wrist 2 frames after and overshoots the most
+        - Bezier (auto-clamped) easing; holds stay still (no idle jitter)."""
+        segs, dense = [], set()
+        for k_ in sorted(keys, key=lambda k: k[0]):
+            f, v = max(1, k_[0]), k_[1]
+            if len(k_) > 2 and k_[2]:
+                dense.add(f)
+            if segs and f == segs[-1][0]:
+                segs[-1] = (f, v); continue
+            if segs and all(abs(a - b) < 0.05 for a, b in zip(v, segs[-1][1])) and f not in dense:
+                continue
+            segs.append((f, v))
+        if not segs:
+            return
+        chans = ((self.arms[side], 0, 0.05, 0), (self.elbows[side], 1, 0.09, 1), (self.wrists[side], 2, 0.16, 2))
+        for obj, k, ovs, delay in chans:
+            pts = [(segs[0][0], segs[0][1][k])]
+            for i in range(1, len(segs)):
+                f, v = segs[i]
+                prev, tgt = segs[i - 1][1][k], v[k]
+                if f in dense and segs[i - 1][0] in dense:                 # continuous cycle (walk): key as is
+                    pts.append((f + delay, tgt)); continue
+                size = max(abs(v[j] - segs[i - 1][1][j]) for j in range(3))
+                T = int(min(12, max(5, 5 + size / 14)))
+                span = (segs[i + 1][0] - f) if i + 1 < len(segs) else 10 ** 6
+                T = max(2, min(T, span - delay - 1))
+                f0 = f + delay
+                dv = tgt - prev
+                pts.append((f0, prev))
+                if size > 30 and T >= 8 and abs(dv) > 3:
+                    pts.append((f0 + round(T * 0.22), prev - 0.07 * dv))       # anticipation
+                if abs(dv) > 4 and T >= 6:
+                    pts.append((f0 + round(T * 0.72), tgt + ovs * dv))         # overshoot
+                pts.append((f0 + T, tgt))
+            fc_last = None
+            for f, val in pts:
+                if fc_last is not None and f <= fc_last:
+                    continue
+                obj.rotation_euler = (0, math.radians(val), 0)
+                obj.keyframe_insert("rotation_euler", index=1, frame=f)
+                fc_last = f
+            fc = B.fc(obj, "rotation_euler", 1)
+            if fc is not None:
+                for kp in fc.keyframe_points:
+                    kp.interpolation = "BEZIER"
+                    kp.handle_left_type = kp.handle_right_type = "AUTO_CLAMPED"
+                fc.update()
+
+    def _point_at(self, f, st, sfx, fs):
+        """'point' act -> (canvas arm side, [shoulder, elbow]) aimed at the target ('ke': [x, y, z]) or a screen
+        direction ('dir' +1 = screen right). The arm on the target's side of the screen points; the arm rises/drops
+        with the target height; the elbow keeps a slight bend."""
+        acts = [a for a in self.c.get("rig_acts", []) if a["type"] == "point" and a["f0"] <= f < a.get("f1", 10 ** 9)]
+        if not acts or st.get("hidden") or st.get("view") == "back":
+            return None
+        a, m = acts[-1], st.get("mirror", 1)
+        px, py = self._xy(f); cx, cy = self._cam_xy(f)
+        ax, ay = px - cx, py - cy
+        n = math.hypot(ax, ay) or 1.0
+        X = (ay / n, -ax / n)                                         # screen-right direction at the character
+        u = self.u
+        Skey = ("shoulder_s" if (fs == "_s" and "shoulder_s" in self.meta) else "shoulder_q") if sfx else "shoulder"
+        if a.get("ke"):
+            tx, ty, tz = a["ke"]
+            lx = (tx - px) * X[0] + (ty - py) * X[1]
+            pz = _eval(self.root, "location", 2, f, self.root.location.z)
+            sz = pz + self.base_z + (self.H - self.meta[Skey]["1"][1]) * u
+            dz = tz - sz
+        else:
+            lx, dz = float(a.get("dir", 1)), 0.25
+        side = 1 if lx * m >= 0 else -1
+        S = self.meta[Skey][str(side)]
+        e = max(-0.55, min(0.7, math.atan2(dz, max(0.35, abs(lx)))))
+        E, Hd = self.meta["elbow"], self.meta["hand"]
+        L = (math.hypot(E[0], E[1]) + math.hypot(Hd[0] - E[0], Hd[1] - E[1])) * 0.95
+        tgt = (S[0] + side * math.cos(e) * L, S[1] - math.sin(e) * L)
+        return side, _ik(self.meta, side, tgt, S)
+
+    WALK_P = 26                                                       # frames per walk cycle (2 steps)
+    STANCE = 0.6                                                      # stance share of the cycle per foot
+
+    def _leg_dims(self):
+        lg = self.meta["legs"]
+        L1 = lg["1"]["knee"][1] - lg["1"]["hip"][1]
+        L2 = lg["1"]["ankle"][1] - lg["1"]["knee"][1]
+        return L1, L2
+
+    def _walk_at(self, f):
+        """procedural walk at frame f (canvas px): stance foot slides back exactly as fast as the body moves sideways
+        on screen (planted), swing foot arcs forward with a lift; cycle eases in/out over 6 frames. None if not
+        walking. Front/back-on walks (little sideways motion) lift the knees instead of striding."""
+        if not self.hips:
+            return None
+        wr = next(((a, b) for a, b in self.c.get("walking", []) if a <= f < b), None)
+        if not wr:
+            return None
+        st = self._state_at(f)
+        if st.get("hidden") or st.get("view") == "back" or st.get("legs") == "sit":
+            return None
+        a, b = wr
+        r = max(0.0, min(1.0, (f - a + 1) / 6, (b - f) / 6))
+        ramp = r * r * (3 - 2 * r)
+        m, u = st.get("mirror", 1), self.u
+        (x0, y0), (x1, y1) = self._xy(max(1, f - 1)), self._xy(f + 1)
+        px, py = self._xy(f); cx, cy = self._cam_xy(f)
+        ax, ay = px - cx, py - cy
+        n = math.hypot(ax, ay) or 1.0
+        v = (((x1 - x0) / 2) * (ay / n) + ((y1 - y0) / 2) * (-ax / n)) / u * m   # canvas px / frame (+ right)
+        L1, L2 = self._leg_dims()
+        Lt = L1 + L2
+        P = self.WALK_P
+        stride = min(abs(v) * self.STANCE * P, 0.75 * Lt)
+        lateral = stride > 0.12 * Lt and st.get("view") == "q"          # in-plane stride only seen from the side
+        stride = stride * ramp if lateral else 0.0
+        p = ((f - a) / P) % 1.0
+        feet, qd = {}, {}
+        for sd in (-1, 1):
+            q = (p + (0.0 if sd == -1 else 0.5)) % 1.0
+            qd[sd] = q
+            if q < self.STANCE:
+                x, lift = stride / 2 - stride * (q / self.STANCE), 0.0
+            else:
+                t = (q - self.STANCE) / (1 - self.STANCE)
+                x = -stride / 2 + stride * (t * t * (3 - 2 * t))
+                lift = math.sin(math.pi * t) * (0.15 if lateral else 0.10) * Lt * ramp
+            feet[sd] = ((1 if v >= 0 else -1) * x, lift)
+        return {"feet": feet, "stride": stride, "lateral": lateral, "fwd": 1 if v >= 0 else -1, "ramp": ramp,
+                "p": p, "q": qd, "Lt": Lt}
+
+    @staticmethod
+    def _rot_from_down(dx, dy):
+        """Blender Y rotation (deg, + = clockwise on screen) turning a hanging (0, +1) canvas segment to (dx, dy)"""
+        return math.degrees(math.atan2(-dx, dy))
+
+    def _body_motion(self, end, states):
+        """Per-frame keys for the rigged legs, pelvis and waist:
+          walk: two-bone leg IK to the planted / swinging foot; pelvis height from the stance leg (natural bob, feet
+                stay on the ground); forward lean + counter-sway of the upper body
+          sit:  the body lowers over 8 frames before the seated sprites take over (legs fold), rises after standing
+          lean: the upper body leans toward a pointing target and the gesturing hand, forward when angry (3/4)
+        Shoes stay level (ankle counter-rotates)."""
+        if not self.hips:
+            return
+        u = self.u
+        L1, L2 = self._leg_dims()
+        Lt = L1 + L2
+        F = range(1, end + 1)
+        hip = {sd: {} for sd in (-1, 1)}; knee = {sd: {} for sd in (-1, 1)}; ank = {sd: {} for sd in (-1, 1)}
+        hsc = {sd: {} for sd in (-1, 1)}
+        pel_z, pel_x, lean = {}, {}, {}
+        sit_d = getattr(self, "seat_drop", self.meta["sit_drop"] * u)
+        sits = [(a["f0"], a.get("f1", end + 1)) for a in self.c.get("rig_acts", []) if a["type"] == "sit"]
+        D = 8
+        for f in F:
+            st = self._state_at(f)
+            for sd in (-1, 1):
+                hip[sd][f] = knee[sd][f] = ank[sd][f] = 0.0; hsc[sd][f] = 1.0
+            pel_z[f] = pel_x[f] = 0.0
+            lz = 0.0
+            w = self._walk_at(f)
+            if w:
+                drop = 0.0
+                for sd in (-1, 1):
+                    x, lift = w["feet"][sd]
+                    if lift == 0.0:
+                        drop = max(drop, Lt - math.sqrt(max(1.0, Lt * Lt - x * x)))
+                drop += 0.012 * Lt * w["ramp"]                          # soft stance knee
+                for sd in (-1, 1):
+                    x, lift = w["feet"][sd]
+                    if w["lateral"]:
+                        tx, ty = x, Lt - drop - lift                     # foot relative to the hip (canvas)
+                        d = max(1e-3, min(math.hypot(tx, ty), L1 + L2 - 1e-3))
+                        base = math.atan2(ty, tx)
+                        ca = max(-1.0, min(1.0, (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d)))
+                        best = None
+                        for sg in (1, -1):                               # knee toward the walking direction
+                            a1 = base + sg * math.acos(ca)
+                            kx, ky = L1 * math.cos(a1), L1 * math.sin(a1)
+                            sc = kx * w["fwd"]
+                            if best is None or sc > best[0]:
+                                best = (sc, kx, ky)
+                        _, kx, ky = best
+                        h = self._rot_from_down(kx, ky)
+                        k = self._rot_from_down(tx - kx, ty - ky) - h
+                        hip[sd][f], knee[sd][f], ank[sd][f] = h, k, -(h + k)
+                    else:                                                # toward / away from camera: knee lift
+                        hsc[sd][f] = max(0.6, (Lt - drop - lift) / Lt)
+                pel_z[f] = -drop * u
+                if w["lateral"]:
+                    lz += 2.5 * w["fwd"] * w["ramp"]
+                else:
+                    sway = math.sin(2 * math.pi * w["p"]) * w["ramp"]
+                    pel_x[f] = 0.012 * Lt * sway * u
+                    lz += -1.2 * sway
+            for f0, f1 in sits:                                          # descent before / rise after the seat
+                for a_, b_, k0, k1 in ((f0 - D, f0, 0.0, 1.0), (f1, f1 + D, 1.0, 0.0)):
+                    if a_ <= f < b_:
+                        t = (f - a_) / D
+                        t = t * t * (3 - 2 * t)
+                        dd = sit_d * (k0 + (k1 - k0) * t)
+                        pel_z[f] += -dd
+                        for sd in (-1, 1):
+                            hsc[sd][f] = min(hsc[sd][f], max(0.35, (Lt * u - dd) / (Lt * u)))
+                        lz += 0.0
+            if not st.get("hidden") and st.get("view") != "back":
+                sfx = "_q" if st.get("view") == "q" else ""
+                fs = "_s" if (sfx and st.get("profil")) else sfx
+                pt = self._point_at(f, st, sfx, fs)
+                if pt:
+                    lz += 3.0 * pt[0]                                    # lean into the point
+                for hs in (-1, 1):
+                    if st.get("gestur_" + str(hs)):
+                        lz += 1.2 * hs * st.get("mirror", 1)             # weight toward the gesturing hand
+                if st.get("brows") == "angry" and st.get("view") == "q":
+                    lz += 2.0                                            # angry: forward into the facing direction
+            lean[f] = lz
+        # smooth the lean (eased transitions, no snapping) and write dense keys
+        fr = list(F)
+        ls = {}
+        for i, f in enumerate(fr):
+            win = [lean[g] for g in fr[max(0, i - 4):i + 5]]
+            ls[f] = sum(win) / len(win)
+        zw = (self.H - self.meta["legs"]["1"]["hip"][1]) * u               # waist pivot height (hip line)
+
+        def dense(obj, path, idx, vals, conv=lambda v: v):
+            obj.keyframe_insert(path, index=idx, frame=1)
+            fc = B.fc(obj, path, idx)
+            fc.keyframe_points.clear()
+            fc.keyframe_points.add(len(fr))
+            co = []
+            for f in fr:
+                co += [f, conv(vals[f])]
+            fc.keyframe_points.foreach_set("co", co)
+            for kp in fc.keyframe_points:
+                kp.interpolation = "LINEAR"
+            fc.update()
+
+        rad = math.radians
+        for sd in (-1, 1):
+            dense(self.hips[sd], "rotation_euler", 1, hip[sd], rad)
+            dense(self.knees[sd], "rotation_euler", 1, knee[sd], rad)
+            dense(self.ankles[sd], "rotation_euler", 1, ank[sd], rad)
+            dense(self.hips[sd], "scale", 2, hsc[sd])
+            dense(self.ankles[sd], "scale", 2, {f: 1.0 / hsc[sd][f] for f in fr})
+        dense(self.pelvis, "location", 2, pel_z)
+        dense(self.pelvis, "location", 0, pel_x)
+        dense(self.waist, "rotation_euler", 1, ls, rad)
+        dense(self.waist, "location", 0, {f: -zw * math.sin(rad(ls[f])) for f in fr})
+        dense(self.waist, "location", 2, {f: zw * (1 - math.cos(rad(ls[f]))) for f in fr})
+        # 3/4 view: far leg behind the near leg
+        for f, st in states:
+            far = st.get("view") == "q" and not st.get("hidden")
+            self._key_const(self.hips[1], "location", 1, f, DEPTH["kaki"] + (0.0012 if far else 0.0))
+        self.body_report = {"walk_frames": sum(1 for f in fr if self._walk_at(f)),
+                            "lean_max_deg": round(max((abs(v) for v in ls.values()), default=0), 2)}
+
+    def _turn_squash(self, states):
+        """turning on the spot within a shot: the sprite squashes through the profile (mirror flip) or eases through
+        a front <-> 3/4 swap instead of popping. Camera cuts swap directly."""
+        cuts = getattr(self, "cut_frames", set())
+        prev = None
+        for f, st in states:
+            cur = None if (st.get("hidden") or st.get("view") == "back") else (st.get("view"), st.get("mirror", 1))
+            if prev and cur and cur != prev and f > 3 and not any(c in cuts for c in range(f - 2, f + 3)):
+                m0, m1 = prev[1], cur[1]
+                seq = ([(f - 2, 0.72 * m0), (f - 1, 0.4 * m0), (f, 0.4 * m1), (f + 1, 0.72 * m1), (f + 2, float(m1))]
+                       if m0 != m1 else [(f - 1, 0.9 * m0), (f, 0.9 * m1), (f + 1, float(m1))])
+                for ff, val in seq:
+                    self._key_const(self.mirror, "scale", 0, ff, val)
+            prev = cur
 
     def _key_arm(self, side, f, ang):
         self.arms[side].rotation_euler = (0, math.radians(ang[0]), 0)
@@ -636,6 +1018,17 @@ class Rig:
             return [(f0, T["pegang"])]
         legs = st.get("legs", "stand")
         if legs.startswith("walk") and pose == "down":
+            if self.hips:                                             # counter-swing to the same-side leg (dense)
+                ks = []
+                for f in range(f0, max(f0 + 1, f1)):
+                    w = self._walk_at(f)
+                    sw = 0.0
+                    if w:
+                        x, _ = w["feet"][side]
+                        sw = (16.0 * (x / (w["stride"] / 2)) if w["lateral"] and w["stride"] > 4
+                              else 4.0 * side * w["ramp"] * math.sin(2 * math.pi * w["q"][side]))   # front: small, symmetric
+                    ks.append((f, [T["down"][0] + sw, T["down"][1] + side * abs(sw) * 0.35], True))
+                return ks
             swing = {"walkA": 12, "walkB": 0, "walkC": -12, "walkD": 0}[legs] * side
             return [(f0, [T["down"][0] + swing, -swing * 0.5])]
         return [(f0, T.get(pose, T["down"]))]

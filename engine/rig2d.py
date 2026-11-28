@@ -83,34 +83,167 @@ def _segment(c, a, b, w, fill, cap_a="round", cap_b="round", side=1):
         d.ellipse([x - r, y - r, x + r, y + r], fill=fill)
 
 
-def _upper_arm(c, side, sleeve):
+# ------------------------------------------------------------------ continuous arm (natural articulation, 2026-11)
+# One sleeve from shoulder to wrist, drawn straight with a single silhouette (tapered, one outline, cuff). Blender bends
+# it smoothly at the elbow (bl_rig: deformed mesh, dual-quaternion skinning), so there is no hinge, seam or exposed
+# joint cap. Hands are separate layers pivoting at the wrist (hand_shape / grip_hand), tucked under the cuff.
+ARM_TAPER = (52, 44, 37)             # sleeve width (px, x ARM_W) at shoulder / elbow / wrist
+CUFF = 16                            # cuff band length above the wrist (px)
+ELBOW_FRAC = 0.54                    # elbow position along shoulder->wrist for proportion profiles (upper ~ forearm)
+
+
+def _path(pts, widths, n=56):
+    """resample a polyline -> [(point, width, unit direction)]"""
+    seg = [math.dist(a, b) for a, b in zip(pts, pts[1:])]
+    tot = sum(seg)
+    out = []
+    for i in range(n + 1):
+        s, acc = tot * i / n, 0.0
+        for k, L in enumerate(seg):
+            if s <= acc + L or k == len(seg) - 1:
+                t = (s - acc) / L if L else 0.0
+                (x0, y0), (x1, y1) = pts[k], pts[k + 1]
+                out.append(((x0 + (x1 - x0) * t, y0 + (y1 - y0) * t), widths[k] + (widths[k + 1] - widths[k]) * t,
+                            ((x1 - x0) / L, (y1 - y0) / L)))
+                break
+            acc += L
+    return out
+
+
+def _tube_poly(path, grow, cap0=True, ext1=0.0):
+    """outline polygon of a tapered tube: round cap at the start, flat end (extended by ext1 along the direction)"""
+    left = [(p[0] - d[1] * (w / 2 + grow), p[1] + d[0] * (w / 2 + grow)) for p, w, d in path]
+    right = [(p[0] + d[1] * (w / 2 + grow), p[1] - d[0] * (w / 2 + grow)) for p, w, d in path]
+    if ext1:
+        (p, w, d) = path[-1]
+        left[-1] = (left[-1][0] + d[0] * ext1, left[-1][1] + d[1] * ext1)
+        right[-1] = (right[-1][0] + d[0] * ext1, right[-1][1] + d[1] * ext1)
+    cap = []
+    if cap0:
+        (p, w, d), r = path[0], path[0][1] / 2 + grow
+        n = (-d[1], d[0])
+        for k in range(1, 18):
+            th = math.pi * (1 - k / 18)                          # right edge -> behind the start -> left edge
+            cap.append((p[0] + r * (math.cos(th) * n[0] - math.sin(th) * d[0]),
+                        p[1] + r * (math.cos(th) * n[1] - math.sin(th) * d[1])))
+    return [right[0]] + cap + left + right[::-1][:-1]
+
+
+def _fill_poly(c, pts, col):
+    c.d.polygon([(x * C.S, y * C.S) for x, y in pts], fill=col)
+
+
+def _sleeve(c, side, sleeve):
+    """whole arm: shoulder cap (outline only on the outer half: it merges into the torso), tapered sleeve, cuff"""
+    S = C.S
     sx, sy = SHOULDER[side]
-    ex, ey = sx + side * ELBOW[0], sy + ELBOW[1]
-    _segment(c, (sx, sy), (ex, ey), 46 * ARM_W, sleeve, cap_a="outer", cap_b="round", side=side)
-    C.taper(c, [(sx + side * 4, sy + ELBOW[1] - 24), (ex + side * 16, ey + 2)], 5, 2, C.darker(sleeve, 0.72))     # lipatan siku
-    C.taper(c, [(sx - side * 10, sy + 30), (sx - side * 14, sy + 80)], 4, 1, C.darker(sleeve, 0.8))   # lipatan lengan dalam
+    E = (sx + side * ELBOW[0], sy + ELBOW[1])
+    Wr = (sx + side * WRIST[0], sy + WRIST[1])
+    w = [v * ARM_W for v in ARM_TAPER]
+    ow = C.OL * ((PROF or {}).get("ol", 1.0))
+    path = _path([(sx, sy), E, Wr], w)
+    _fill_poly(c, _tube_poly(path, ow, ext1=ow), C.INK)
+    _fill_poly(c, _tube_poly(path, 0), sleeve)
+    r = w[0] / 2 + ow + 1                                            # shoulder: no outline on the inner-top quarter
+    a0, a1 = (176, 292) if side > 0 else (248, 364)
+    c.d.pieslice([(sx - r) * S, (sy - r) * S, (sx + r) * S, (sy + r) * S], a0, a1, fill=sleeve)
+    # folds: inner elbow crease + a soft fold on the upper arm (they bend with the sleeve)
+    ein = -side
+    C.taper(c, [(E[0] + ein * (w[1] / 2 - 5), E[1] - 14), (E[0] + ein * (w[1] / 2 - 15), E[1] + 2),
+                (E[0] + ein * (w[1] / 2 - 9), E[1] + 12)], 4.5, 1.2, C.darker(sleeve, 0.72))
+    C.taper(c, [(sx - side * 2, sy + ELBOW[1] * 0.45), (sx + side * 10, sy + ELBOW[1] * 0.58)], 3.5, 1, C.darker(sleeve, 0.82))
+    # cuff: slightly wider band at the wrist (covers the wrist pivot when the hand bends)
+    cuff = _path([(Wr[0] - side * 0.4, Wr[1] - CUFF), Wr], [w[2] + 7, w[2] + 9], n=6)
+    _fill_poly(c, _tube_poly(cuff, ow, cap0=False, ext1=ow * 0.6), C.INK)
+    _fill_poly(c, _tube_poly(cuff, 0, cap0=False), C.darker(sleeve, 0.8))
+    m = c.im.getchannel("A").point(lambda v: 255 if v > 128 else 0)
+    c.shade(mask=m, dx=15, dy=4, k=0.8, blur=6)                  # soft form shade on one edge; no light streak
 
 
-def _fore_arm(c, side, sleeve, skin, hand_kind="open"):
-    """lengan bawah dari siku ke tangan; hand_kind: open | point | grip.
-    Ujung siku tanpa garis tepi (menumpuk di atas lengan atas) -> sendi mulus saat ditekuk."""
+# ------------------------------------------------------------------ hand library (wrist-pivoted layers)
+# Drawn hanging from the wrist (fingers down, thumb on the inner side = in front, like the arms-down front view).
+# The wrist rotation (rig) orients them per pose; every shape has a wrist stub that tucks under the cuff.
+HAND_SHAPES = ["relaxed", "open", "point", "fist", "half", "talk", "ask", "tense", "reach"]
+
+
+def _blob(c, prims, fill, ow):
+    """one silhouette from several primitives: all outlines first, then all fills (no inner joint lines)"""
+    S = C.S
+    for col, g in ((C.INK, ow), (fill, 0)):
+        for pr in prims:
+            k = pr[0]
+            if k == "e":
+                _, x, y, rx, ry = pr
+                c.d.ellipse([(x - rx - g) * S, (y - ry - g) * S, (x + rx + g) * S, (y + ry + g) * S], fill=col)
+            elif k == "r":
+                _, x0, y0, x1, y1, rad = pr
+                c.d.rounded_rectangle([(min(x0, x1) - g) * S, (y0 - g) * S, (max(x0, x1) + g) * S, (y1 + g) * S],
+                                      radius=(rad + g) * S, fill=col)
+            elif k == "l":
+                _, pts, wd = pr
+                ww = wd + 2 * g
+                c.d.line([(x * S, y * S) for x, y in pts], fill=col, width=int(ww * S), joint="curve")
+                for x, y in (pts[0], pts[-1]):
+                    c.d.ellipse([(x - ww / 2) * S, (y - ww / 2) * S, (x + ww / 2) * S, (y + ww / 2) * S], fill=col)
+
+
+def hand_shape(c, side, skin, shape):
+    """non-grip hand poses: relaxed | open | point | fist | half | talk | ask | tense | reach"""
     sx, sy = SHOULDER[side]
-    ex, ey = sx + side * ELBOW[0], sy + ELBOW[1]
-    hx, hy = sx + side * HAND[0], sy + HAND[1]
-    _segment(c, (ex, ey), (hx, hy - 8), 42 * ARM_W, sleeve, cap_a="none", cap_b="round", side=side)
-    c.line([(hx - 23 * ARM_W, hy - 34), (hx + 23 * ARM_W, hy - 34)], 9, C.darker(sleeve, 0.7))                # manset
-    if hand_kind == "point":
-        c.limb([(hx, hy), (hx + side * 4, hy + 72)], 18, skin)
-    C.hand(c, hx, hy, side, skin, grip=hand_kind == "grip")
-
-
-def _fore_arm_bare(c, side, sleeve):
-    """lengan bawah sampai pergelangan, tanpa tangan (tangan = lapisan terpisah yang berputar di pergelangan)"""
-    sx, sy = SHOULDER[side]
-    ex, ey = sx + side * ELBOW[0], sy + ELBOW[1]
     wx, wy = sx + side * WRIST[0], sy + WRIST[1]
-    _segment(c, (ex, ey), (wx, wy - 6), 42 * ARM_W, sleeve, cap_a="none", cap_b="round", side=side)
-    c.line([(wx - 23 * ARM_W, wy - 6), (wx + 23 * ARM_W, wy - 6)], 9, C.darker(sleeve, 0.7))                # manset
+    X = lambda dx: wx + side * dx                                   # noqa: E731  (dx > 0: outer side)
+    ow = 0.8 * C.OL * ((PROF or {}).get("ol", 1.0))
+    sh = C.darker(skin, 0.68)
+    pal = tuple(min(255, int(v * 1.12 + 8)) for v in skin[:3]) + (255,)
+    stub = ("l", [(wx, wy - 18), (wx, wy + 6)], 27)
+    e = lambda x, y, rx, ry: ("e", X(x), wy + y, rx, ry)             # noqa: E731
+    r = lambda x0, y0, x1, y1, rad: ("r", X(x0), wy + y0, X(x1), wy + y1, rad)   # noqa: E731
+    ln = lambda pts, wd: ("l", [(X(x), wy + y) for x, y in pts], wd)  # noqa: E731
+    line = lambda pts, w0, w1, col=sh: C.taper(c, [(X(x), wy + y) for x, y in pts], w0, w1, col)   # noqa: E731
+    if shape == "relaxed":                                            # fingers softly curled toward the palm side
+        _blob(c, [stub, r(-17, 0, 17, 38, 15), e(2, 42, 18, 17), e(-6, 52, 10, 9)], skin, ow)
+        line([(11, 40), (5, 54)], 4, 1); line([(2, 44), (-4, 56)], 4, 1)
+        _blob(c, [e(-13, 27, 8, 14)], skin, ow * 0.7)                                       # thumb resting in front
+    elif shape == "open":                                             # flat open hand, fingers spread a little
+        _blob(c, [stub, r(-19, 0, 19, 36, 14)] + [ln([(x0, 30), (x1, y1)], 11.5) for x0, x1, y1 in
+                                                ((-12, -16, 62), (-4, -5, 70), (5, 6, 70), (13, 18, 62))]
+              + [ln([(-14, 12), (-30, 30)], 12.5)], skin, ow)
+        line([(-8, 18), (8, 30)], 3, 1)
+    elif shape == "point":                                            # fist + index finger along the hand axis
+        _blob(c, [stub, r(-16, 0, 17, 34, 13), e(5, 34, 14, 10), ln([(-8, 26), (-9, 92)], 14)], skin, ow)
+        line([(15, 16), (4, 20)], 3.5, 1); line([(15, 27), (5, 30)], 3.5, 1)
+        _blob(c, [e(-6, 20, 7, 10)], skin, ow * 0.7)                                        # thumb tucked on the fist
+    elif shape == "fist":
+        _blob(c, [stub, r(-19, 0, 19, 46, 16)], skin, ow)
+        for y in (14, 25, 36):
+            line([(19, y), (6, y + 2)], 4, 1)
+        _blob(c, [ln([(-15, 18), (-1, 30)], 13)], skin, ow * 0.7)
+    elif shape == "half":                                             # loose fist (hand on hip / resting)
+        _blob(c, [stub, r(-18, 0, 18, 36, 14), e(2, 42, 18, 15)], skin, ow)
+        line([(14, 36), (8, 48)], 4, 1); line([(5, 40), (-1, 52)], 4, 1)
+        _blob(c, [e(-13, 28, 8, 14)], skin, ow * 0.7)
+    elif shape == "talk":                                             # conversational: fingers together, palm toward camera
+        _blob(c, [stub, r(-19, 0, 19, 38, 15), r(-17, 28, 17, 66, 13), ln([(-15, 12), (-29, 30)], 12.5)], skin, ow)
+        c.ellipse(X(0), wy + 22, 11, 12, pal, outline=False)
+        line([(-6, 50), (-6, 63)], 3, 1); line([(2, 50), (2, 64)], 3, 1); line([(10, 50), (10, 62)], 3, 1)
+        line([(-10, 16), (9, 28)], 3, 1)
+    elif shape == "ask":                                              # palm up / open question: spread fingers, light palm
+        _blob(c, [stub, r(-20, 0, 20, 36, 15)] + [ln([(x0, 30), (x1, y1)], 11) for x0, x1, y1 in
+                                                ((-12, -19, 60), (-4, -7, 68), (5, 6, 68), (13, 20, 60))]
+              + [ln([(-15, 10), (-33, 22)], 12.5)], skin, ow)
+        c.ellipse(X(0), wy + 20, 13, 12, pal, outline=False)
+        line([(-11, 14), (10, 26)], 3, 1); line([(-8, 24), (12, 18)], 3, 1)
+    elif shape == "tense":                                            # clenched (annoyed): squarer fist, knuckles, tendons
+        _blob(c, [stub, r(-20, 0, 20, 44, 11), e(13, 12, 9, 8), e(15, 26, 9, 8), e(13, 39, 9, 8)], skin, ow)
+        for y in (19, 32):
+            line([(21, y), (5, y + 1)], 4.5, 1.5)
+        line([(-4, -10), (-3, 2)], 3, 1); line([(5, -10), (5, 2)], 3, 1)
+        _blob(c, [ln([(-16, 16), (0, 28)], 13.5)], skin, ow * 0.7)
+    elif shape == "reach":                                            # receiving / reaching: long open fingers, thumb out
+        _blob(c, [stub, r(-19, 0, 19, 36, 14)] + [ln([(x0, 30), (x0 - 3, 52), (x1, y1)], 11.5) for x0, x1, y1 in
+                                                ((-12, -18, 66), (-4, -9, 74), (5, 1, 74), (13, 11, 66))]
+              + [ln([(-14, 10), (-32, 24), (-36, 34)], 12.5)], skin, ow)
+        c.ellipse(X(-1), wy + 20, 11, 11, pal, outline=False)
 
 
 def _finger_gaps(c, xs, y0, y1, sh):
@@ -185,22 +318,69 @@ def _legs(c, kind, pants, shoes):
             c.limb([(500 + s * 98, 1060), (500 + s * 102, G - 44)], 34, col, outline=ol)
             c.ellipse(500 + s * 106, G - 24, 40, 25, shoes, ow=8)
             c.arc(500 + s * 106, G - 30, 26, 12, 200, 340, 4, C.darker(shoes, 1.6))           # kilap ujung sepatu
-    elif kind == "lutut_sit":
+    elif kind == "lutut_sit":                                                               # one silhouette per thigh
         for s in (-1, 1):
             knee = (500 + s * 96, 1040)
-            c.limb([(500 + s * 46, 1066), knee], 58, col, outline=ol)                       # paha (memendek)
-            c.ellipse(knee[0], knee[1], 39, 35, col, outline=ol)
+            _blob(c, [("l", [(500 + s * 46, 1066), knee], 58), ("e", knee[0], knee[1], 39, 35)], col, C.OL if ol else 0)
             C.taper(c, [(knee[0] - s * 22, knee[1] + 14), (knee[0] + s * 8, knee[1] + 26)], 5, 2, C.darker(col, 0.7))
     else:                                                                                    # 3/4 menghadap kanan layar
-        c.ellipse(452, 1058, 78, 40, col, outline=ol)                                        # pinggul di dudukan
         for dx, dy, k in ((16, -12, 0.78), (0, 0, 1.0)):                                     # kaki jauh lalu kaki dekat
             cc = C.darker(col, k) if k < 1 else col
             hip, knee, ankle = (500 + dx, 1058 + dy), (648 + dx, 1046 + dy), (654 + dx, G - 44 + dy)
-            c.limb([hip, knee], 50, cc, outline=ol)
-            c.limb([knee, ankle], 34, cc, outline=ol)
-            c.ellipse(knee[0], knee[1], 30, 29, cc, outline=ol)
+            seat = [("e", 452, 1058, 78, 40)] if k == 1.0 else []
+            _blob(c, seat + [("l", [hip, (knee[0] - 20, knee[1] - 2), knee, (knee[0] + 4, knee[1] + 24), ankle], 44)],
+                  cc, C.OL if ol else 0)
             c.ellipse(ankle[0] + 24, G - 24 + dy, 50, 24, shoes, ow=8)
         C.taper(c, [(560, 1036), (620, 1032)], 5, 2, C.darker(col, 0.7))                    # lipatan paha
+
+
+# ------------------------------------------------------------------ continuous legs (natural articulation, 2026-11)
+# Standing / walking legs: one pant leg from under the hem to the ankle (tapered, one outline, soft knee crease),
+# bent by Blender at the knee (deformed mesh); shoes are separate layers on an ankle pivot (kept level on the ground).
+# Seated legs stay drawn poses but each leg is ONE silhouette (no separately outlined hip / knee discs).
+def _leg_geom(side):
+    """canvas hip / knee / ankle of the standing leg on 'side' (-1 = kiri) for the active profile"""
+    kw = PROF["leg_w"] if PROF else 1.0
+    x = 500 + (500 + side * 60 - 500) * kw
+    hip = (x, body_pt(500, 1040)[1])
+    ankle = (x, 1294)
+    knee = (x, hip[1] + (ankle[1] - hip[1]) * 0.5)
+    return hip, knee, ankle
+
+
+def _leg_w():
+    lt = PROF["leg_t"] if PROF else 1.0
+    return [32 * lt * k for k in (1.18, 1.12, 0.98, 0.88)]       # top (under the hem), hip, knee, ankle
+
+
+def _leg(c, side, pants):
+    hip, knee, ankle = _leg_geom(side)
+    w = _leg_w()
+    top = (hip[0], hip[1] - w[0] * 0.9)
+    ow = C.OL * ((PROF or {}).get("ol", 1.0))
+    col = pants if pants else C.INK
+    path = _path([top, hip, knee, ankle], w)
+    if pants:
+        _fill_poly(c, _tube_poly(path, ow, ext1=ow), C.INK)
+    _fill_poly(c, _tube_poly(path, 0), col)
+    if pants:
+        C.taper(c, [(knee[0] - side * (w[2] / 2 - 5), knee[1] - 6), (knee[0] - side * 2, knee[1] + 6)], 4, 1.2, C.darker(col, 0.72))
+        hem = _path([(ankle[0], ankle[1] - 13), ankle], [w[3] + 5, w[3] + 7], n=6)
+        _fill_poly(c, _tube_poly(hem, ow, cap0=False, ext1=ow * 0.6), C.INK)
+        _fill_poly(c, _tube_poly(hem, 0, cap0=False), C.darker(col, 0.82))
+        m = c.im.getchannel("A").point(lambda v: 255 if v > 128 else 0)
+        c.shade(mask=m, dx=12, dy=0, k=0.8, blur=5)
+
+
+def _shoe(c, side, shoes):
+    hip, knee, ankle = _leg_geom(side)
+    x = ankle[0]
+    c.limb([(x, ankle[1] - 14), (x, ankle[1] + 4)], 22, C.darker(shoes, 0.8), ow=8)          # ankle / sock stub
+    c.ellipse(x + side * 12, 1312, 42, 24, shoes, ow=8)
+    c.arc(x + side * 12, 1306, 26, 12, 200, 340, 4, C.darker(shoes, 1.6))
+
+
+LEG_LAYERS = ["sit", "lutut_sit", "lutut_sit_q"]           # drawn seated poses (standing/walking = rigged legs)
 
 
 def _shade_body(c):
@@ -211,9 +391,12 @@ def draw_layers(sp):
     """-> {nama_lapisan: Canvas}"""
     L = {}
     yo = 30 if sp["hijab"] else 0
-    for kind in LEGS + ["lutut_sit", "lutut_sit_q"]:
+    for kind in LEG_LAYERS:
         c = Canvas(); _legs(c, kind, None if sp["dress"] else sp["celana"], sp["sepatu"]); _shade_body(c)
         L[kind if kind.startswith("lutut") else f"kaki_{kind}"] = c
+    for side, nm in ((-1, "kiri"), (1, "kanan")):
+        c = Canvas(); _leg(c, side, None if sp["dress"] else sp["celana"]); L[f"kaki_utuh_{nm}"] = c
+        c = Canvas(); _shoe(c, side, sp["sepatu"]); L[f"sepatu_{nm}"] = c
     c = Canvas()
     C.torso(c, sp, "front")
     if sp["alat"] == "peluit":
@@ -226,11 +409,9 @@ def draw_layers(sp):
     _shade_body(c); L["badan"] = c
     sleeve = sp["jaket"] or sp["dress"] or sp["baju"]
     for side, nm in ((-1, "kiri"), (1, "kanan")):
-        c = Canvas(); _upper_arm(c, side, sleeve); _shade_body(c); L[f"lengan_atas_{nm}"] = c
-        for kind, sfx in (("open", ""), ("point", "_tunjuk"), ("grip", "_genggam")):
-            c = Canvas(); _fore_arm(c, side, sleeve, sp["kulit"], kind); _shade_body(c)
-            L[f"lengan_bawah_{nm}{sfx}"] = c
-        c = Canvas(); _fore_arm_bare(c, side, sleeve); _shade_body(c); L[f"lengan_bawah_{nm}_lepas"] = c
+        c = Canvas(); _sleeve(c, side, sleeve); L[f"lengan_utuh_{nm}"] = c
+        for shape in HAND_SHAPES:
+            c = Canvas(); hand_shape(c, side, sp["kulit"], shape); L[f"tangan_{shape}_{nm}_b"] = c
         for style in GRIP_HAND:
             for layer in ("b", "f"):
                 c = Canvas(); grip_hand(c, side, sp["kulit"], style, layer)
@@ -313,9 +494,10 @@ def out(side, deg):
     return -side * deg
 
 
-def ik(side, target, shoulder=None):
+def ik(side, target, shoulder=None, elbow="out"):
     """IK dua ruas di kanvas -> (sudut_bahu, tekuk_siku) dalam konvensi Blender (derajat, + = searah jarum jam).
-    Siku dipilih yang mengarah ke luar badan. Target di luar jangkauan -> lengan lurus menunjuk target."""
+    elbow 'out': siku ke luar badan (raih/pegang); 'down': siku rendah dekat badan (gestur bicara alami).
+    Target di luar jangkauan -> lengan lurus menunjuk target."""
     sx, sy = shoulder or SHOULDER[side]
     e0 = (side * ELBOW[0], -ELBOW[1]); h0 = (side * HAND[0], -HAND[1])                  # (x, z) z ke atas
     f0 = (h0[0] - e0[0], h0[1] - e0[1])
@@ -328,7 +510,7 @@ def ik(side, target, shoulder=None):
     for sgn in (1, -1):
         a1 = base + sgn * math.acos(cos_a)
         ex, ez = L1 * math.cos(a1), L1 * math.sin(a1)
-        score = side * ex - 0.3 * ez                                                     # ke luar & ke bawah
+        score = (side * ex - 0.3 * ez) if elbow == "out" else (-ez + 0.2 * side * ex)   # luar & bawah | rendah
         if best is None or score > best[0]:
             best = (score, a1, ex, ez)
     _, a1, ex, ez = best
@@ -343,16 +525,37 @@ def pose_table(sp):
     """pose lengan: [sudut_bahu, tekuk_siku]"""
     yo = 30 if sp["hijab"] else 0
     bd, hd = body_pt, head_pt                                   # identity unless a proportion profile is active
+    L = math.hypot(*ELBOW) + math.hypot(HAND[0] - ELBOW[0], HAND[1] - ELBOW[1])
+
+    def rel(side, fx, fy):                                      # hand target in arm lengths from the shoulder
+        sx, sy = SHOULDER[side]
+        return (sx + side * fx * L, sy + fy * L)
     T = {}
     for side in (-1, 1):
-        T[side] = {"down": [out(side, 3), 0], "point": [out(side, 95), 0], "angkat": [out(side, 70), 0],
+        # relaxed idle: upper arm slightly out, soft elbow (asymmetric left/right) -- never a dead-straight stick
+        T[side] = {"down": [out(side, 4 if side < 0 else 6), side * (7 if side < 0 else 10)],
+                   "point": [out(side, 95), 0], "angkat": [out(side, 70), 0],
                    "hip": ik(side, bd(500 + side * 120, 975)), "wave": ik(side, hd(500 + side * 250, 470)),
                    "up": ik(side, hd(500 + side * 10, 615 + yo)), "mulut": ik(side, hd(500 + side * 10, 625 + yo)),
                    "pegang": ik(side, bd(500 + side * 55, 905)), "dada": ik(side, bd(500 + side * 20, 830)),
                    "masak": ik(side, bd(500 + side * 170, 800)),
                    # gestur dialog (Phase 4C)
-                   "terbuka": ik(side, bd(500 + side * 175, 900)), "angkat_kecil": ik(side, bd(500 + side * 120, 815))}
+                   # dialogue / emotional gestures (2026-11): hands open AWAY from the body (arm-length relative, so
+                   # every proportion profile gets the same gesture), never folded across the torso
+                   "terbuka": ik(side, rel(side, 0.58, 0.62), elbow="down"),
+                   "angkat_kecil": ik(side, rel(side, 0.42, 0.58), elbow="down"),
+                   "tanya": ik(side, rel(side, 0.66, 0.46), elbow="down"),
+                   "kepal": ik(side, rel(side, 0.30, 0.30), elbow="down")}
     return {str(k): v for k, v in T.items()}
+
+
+# pose -> [hand shape, wrist flex (deg, + = toward the body)] for free (non-gripping) hands
+POSE_HAND = {"down": ["relaxed", 8], "point": ["point", 0], "angkat": ["open", -12], "hip": ["half", 38],
+             "wave": ["open", -8], "up": ["half", 24], "mulut": ["half", 30], "pegang": ["half", 10],
+             "dada": ["open", 52], "masak": ["half", 0], "terbuka": ["talk", -25], "angkat_kecil": ["talk", -15],
+             "tanya": ["ask", -18], "kepal": ["tense", 10], "eat": ["half", 20], "cook": ["half", 0], "hold": ["half", 10],
+             "reach": ["reach", -10]}
+WRIST_LIMIT = (-75, 80)              # extension / flexion (deg)
 
 
 def decode_variants(sp):
@@ -419,12 +622,16 @@ def _write(sp, out_dir):
     meta = {"canvas": [C.W, C.H], "res": RES, "crops": crops, "elbow": ELBOW, "arm2": True, "turn_px": TURN_PX,
             "shoulder_q": {str(k): v for k, v in SHOULDER_Q.items()}, "shoulder_s": {str(k): v for k, v in SHOULDER_S.items()}, "shoulder": {str(k): v for k, v in SHOULDER.items()}, "neck": NECK, "hand": HAND,
             "wrist": WRIST, "grip_hand": {k: list(v) for k, v in GRIP_HAND.items()},
+            "arm3": True, "hand_shapes": HAND_SHAPES, "pose_hand": POSE_HAND, "wrist_limit": list(WRIST_LIMIT),
+            "arm_width": [round(v * ARM_W, 1) for v in ARM_TAPER],
+            "legs": {str(sd): {k: [round(v, 1) for v in pt] for k, pt in zip(("hip", "knee", "ankle"), _leg_geom(sd))}
+                     for sd in (-1, 1)}, "leg_width": [round(v, 1) for v in _leg_w()], "leg3": True,
             "look_px": LOOK_PX, "profile_px": _hk(C.PROFILE_EYE_X), "profile_mouth_px": _hk(C.PROFILE_MOUTH_X),
             "mouth": list(head_pt(MOUTH[0], MOUTH[1] + (30 if sp["hijab"] else 0))),
             "eye": list(head_pt(EYE[0], EYE[1] + (30 if sp["hijab"] else 0))), "sit_drop": SIT_DROP,
             "proportions": (sp.get("proporsi") or "classic") if PROF else "classic",
             "head": [*head_pt(C.HX, C.HY), C.HR * (PROF["head"] if PROF else 1.0)],
-            "shoulder_y": round(body_pt(500, 760)[1]), "seat_y": SEAT_Y, "foot_y": FOOT_Y, "poses": pose_table(sp), "variants": decode_variants(sp), "layers": sorted(layers)}
+            "shoulder_y": round(body_pt(500, 760)[1]), "torso_map": [HIP_Y, (PROF or {}).get("lift", 0), (PROF or {}).get("torso", 1.0)], "seat_y": SEAT_Y, "foot_y": FOOT_Y, "poses": pose_table(sp), "variants": decode_variants(sp), "layers": sorted(layers)}
     (out_dir / "rig.json").write_text(json.dumps(meta, indent=1))
 
 
@@ -482,8 +689,8 @@ def proportions(name):
             NECK = tuple(round(v) for v in body_pt(*_CLASSIC["NECK"]))
             a = prof["arm"]
             stretch = lambda y: round(y * a if y <= _ARM_BREAK else _ARM_BREAK * a + (y - _ARM_BREAK))  # noqa: E731
-            ELBOW = (round(_CLASSIC["ELBOW"][0] * ARM_W), stretch(_CLASSIC["ELBOW"][1]))
             WRIST = (_CLASSIC["WRIST"][0], stretch(_CLASSIC["WRIST"][1]))
+            ELBOW = (round(_CLASSIC["ELBOW"][0] * ARM_W), round(WRIST[1] * ELBOW_FRAC))   # upper arm ~ forearm
             HAND = (_CLASSIC["HAND"][0], stretch(_CLASSIC["HAND"][1]))
             SEAT_Y = _CLASSIC["SEAT_Y"] - prof["lift"]
             TURN_PX, LOOK_PX = round(_CLASSIC["TURN_PX"] * prof["head"]), round(_CLASSIC["LOOK_PX"] * prof["head"])
@@ -535,21 +742,20 @@ def _legs_slim(c, kind, pants, shoes):
             c.ellipse(X(500 + s * 106), G - 24, 40, 25, shoes, ow=8)
             c.arc(X(500 + s * 106), G - 30, 26, 12, 200, 340, 4, C.darker(shoes, 1.6))
     elif kind == "lutut_sit":                                                             # thighs toward the camera
-        for s in (-1, 1):
+        for s in (-1, 1):                                                                 # one silhouette per thigh
             knee = (X(500 + s * 96), Y(1040))
-            c.limb([(X(500 + s * 46), Y(1066)), knee], 58 * lt, col, outline=ol, ow=ow)
-            c.ellipse(knee[0], knee[1], 39 * lt, 35, col, outline=ol, ow=ow)
+            _blob(c, [("l", [(X(500 + s * 46), Y(1066)), knee], 58 * lt), ("e", knee[0], knee[1], 39 * lt, 35)],
+                  col, ow if ol else 0)
             C.taper(c, [(knee[0] - s * 22, knee[1] + 14), (knee[0] + s * 8, knee[1] + 26)], 5, 2, C.darker(col, 0.7))
     elif kind == "lutut_sit_q":                                                           # 3/4: longer thigh and calf
-        c.ellipse(452, Y(1058), 78 * kw, 40, col, outline=ol, ow=ow)
         th = 148 * 1.4
-        for dx, dy, k in ((16, -12, 0.78), (0, 0, 1.0)):
+        for dx, dy, k in ((16, -12, 0.78), (0, 0, 1.0)):                                  # one continuous leg each
             cc = C.darker(col, k) if k < 1 else col
             hip, knee = (500 + dx, Y(1058) + dy), (500 + th + dx, Y(1046) + dy)
             ankle = (knee[0] + 6, G - 44 + dy)
-            c.limb([hip, knee], 50 * lt, cc, outline=ol, ow=ow)
-            c.limb([knee, ankle], 34 * lt, cc, outline=ol, ow=ow)
-            c.ellipse(knee[0], knee[1], 30, 29, cc, outline=ol, ow=ow)
+            seat = [("e", 452, Y(1058), 78 * kw, 40)] if k == 1.0 else []
+            _blob(c, seat + [("l", [hip, (knee[0] - 22, knee[1] - 2), knee, (knee[0] + 5, knee[1] + 26), ankle], 40 * lt)],
+                  cc, ow if ol else 0)
             c.ellipse(ankle[0] + 24, G - 24 + dy, 50, 24, shoes, ow=8)
         C.taper(c, [(560, Y(1036)), (560 + th - 28, Y(1032))], 5, 2, C.darker(col, 0.7))
     elif kind == "sitback":                                                               # back view, seated

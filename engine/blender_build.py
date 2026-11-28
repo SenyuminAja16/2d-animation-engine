@@ -214,13 +214,15 @@ for c in plan["characters"]:
         B.noise(root, "scale", 2, 0.02, 25)                    # napas
     for a, b in c["shakes"]:
         B.noise(root, "location", 0, 0.06, 1.5, a, b)          # gemetar
-    for a, b in c["walking"]:
-        B.noise(root, "location", 2, 0.03, 3, a, b)            # memantul saat melangkah
+    if not c.get("rig"):                                         # rigged characters: bob from the planted stance leg
+        for a, b in c["walking"]:
+            B.noise(root, "location", 2, 0.03, 3, a, b)            # memantul saat melangkah
 
 # interaksi dunia: timeline benda -> animasi rig -> bake per frame (IK, benda, lapisan lengan, arah mata)
 if rigs:
     director = bl_interact.Director(rigs, END, cuts=[s["f0"] for s in plan.get("shots", [])])
     for r in rigs:
+        r.cut_frames = {s["f0"] for s in plan.get("shots", [])}
         r.animate(END)
     rep = director.bake()
     rep["build_id"] = BUILD_ID

@@ -201,6 +201,15 @@ def build_plan(story, mode="full", seed=7):
                     ch.facing = [(1, [seat["pos"][0] + seat["maju"][0], seat["pos"][1] + seat["maju"][1]])]
             ch.rig_acts.append(ra)
             continue
+        if do == "point" and ch.rig:
+            # natural articulation (2026-11): pointing is an arm act aimed at a target ('ke': tokoh/properti/[x, y])
+            # or a screen direction ('arah': kiri/kanan); the rig picks the arm on the target's side of the screen.
+            # It composes with talk/emotion (no expression variant), so a character can point while speaking.
+            ra = {"type": "point", "f0": f0, "f1": f1 or min(END + 1, f0 + 60), "dir": -1 if a.get("arah") == "kiri" else 1}
+            if a.get("ke") is not None:
+                ra["ke_nama"] = a["ke"]
+            ch.rig_acts.append(ra)
+            continue
         if do == "talk":
             mood = a.get("ekspresi", "normal")
             if mood not in TALK:
@@ -268,6 +277,7 @@ def build_plan(story, mode="full", seed=7):
             ch.pops.append(f0)
 
     prop_pos = {p.get("nama", p["jenis"]): tuple(p["posisi"][:2]) for p in latar.get("properti", [])}
+    prop_kind = {p.get("nama", p["jenis"]): p["jenis"] for p in latar.get("properti", [])}
 
     def resolve_facing(ch):
         out = []
@@ -310,6 +320,19 @@ def build_plan(story, mode="full", seed=7):
         final = {}
         for f, v in ev:
             final[max(1, f)] = v
+        for ra in ch.rig_acts:                                      # point target -> world [x, y, z]
+            t = ra.pop("ke_nama", None) if ra["type"] == "point" else None
+            if t is None:
+                continue
+            if isinstance(t, (list, tuple)):
+                x, y = float(t[0]), float(t[1]); z = float(t[2]) if len(t) > 2 else ground_z(x) + 1.0
+            elif t in chars:
+                x, y = chars[t].pos(ra["f0"]); z = ground_z(x) + chars[t].height * 0.8
+            elif t in prop_pos:
+                x, y = prop_pos[t]; z = ground_z(x) + locations.PROP_ANCHOR_Z.get(prop_kind.get(t), 0.9)
+            else:
+                raise StoryError(f"menunjuk 'ke' '{t}' untuk '{ch.name}' tidak dikenal (nama tokoh/properti atau [x, y])")
+            ra["ke"] = [round(x, 3), round(y, 3), round(z, 3)]
         loc_keys = [(1, *ch.base)]
         for f0, f1, a, b in ch.walks:
             loc_keys += [(f0, *a), (f1, *b)]
