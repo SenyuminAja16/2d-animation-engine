@@ -577,12 +577,33 @@ class Director:
             look = rest if st["lihat"] == "alas" else None
             return dict(M=Matrix.Translation(c) @ _yaw(body.F), g=g, tip=None, look=look, axis=c - g,
                         dof=("ring", c, rr, body.Lat * hs, 0.0), fase=st["fase"], mulut_cv=mcv)
-        c = self._block(body, p, body.at(J["fwd"], hs * J["lat"], J["py"]))     # pegang biasa sesuai profil
+        if prof["kelas"] == "cup" and body.view != "back":
+            # natural carry (2026-11): the cup sits where a HANGING elbow brings the hand (upper arm down, forearm
+            # forward-inward, slightly up), derived from this character's own arm lengths -> no raised "chicken
+            # wing" elbow on long (slim / slender) arms; chibi gets the same anatomy at its own scale
+            c = self._block(body, p, body.from_canvas(self._hang_hold(body, hs, prof["dims"].get("r", 0.04)), 0.0))
+        else:
+            c = self._block(body, p, body.at(J["fwd"], hs * J["lat"], J["py"]))     # pegang biasa sesuai profil
         if prof["kelas"] == "cup":
             rr = prof["dims"].get("r", 0.04)
             return dict(M=Matrix.Translation(c) @ _yaw(body.F), g=c + body.Lat * hs * rr, tip=None, look=None,
                         axis=-body.Lat * hs, dof=("ring", c, rr, body.Lat * hs, 0.0))
         return dict(M=Matrix.Translation(c) @ _yaw(body.F), g=c, tip=None, look=None, axis=None)
+
+    @staticmethod
+    def _hang_hold(body, hs, rr, lift_deg=25.0):
+        """canvas centre of a cup carried with a hanging elbow: elbow under the shoulder (slightly out), forearm
+        turned inward and lifted lift_deg, the hand on the cup's outer side"""
+        r = body.r
+        side = hs * body.mirror
+        S = r.meta[_shoulder_key(r, body)][str(side)]
+        E, Hd = r.meta["elbow"], r.meta["hand"]
+        L1 = math.hypot(*E)
+        L2 = 0.9 * math.hypot(Hd[0] - E[0], Hd[1] - E[1])
+        ex, ey = S[0] + side * 0.12 * L1, S[1] + 0.99 * L1
+        a = math.radians(lift_deg)
+        hx, hy = ex - side * L2 * math.cos(a), ey - L2 * math.sin(a)
+        return (hx - side * rr / r.u, hy)
 
     def _mouth_anchor(self, body, f):
         """Phase 4.2-A3: anchor semantik MULUT dari kepala yang sedang tampil: tampak (depan / 3/4 / profil, cermin),
@@ -864,10 +885,13 @@ class Director:
                     if mode == "carry":
                         t = smooth((f - d["t0"]) / max(1, d["t1"] - d["t0"]))
                         # blocking memudar ke 0 di ujung yang menyentuh dunia (meja): tanpa lompatan saat ambil/taruh
+                        # (2026-11) ramps over the first/last 40 % of the move: the shift runs along the camera
+                        # ray (screen position unchanged), so the prop clears the body plane soon after leaving the
+                        # surface instead of passing behind the torso on its way to a central hold
                         if d.get("rev") and d.get("B") is None and isinstance(d.get("A"), Matrix):
-                            wgeser = 1 - t
+                            wgeser = min(1.0, (1 - t) / 0.4)
                         elif not d.get("rev") and isinstance(d.get("A"), Matrix):
-                            wgeser = t
+                            wgeser = min(1.0, t / 0.4)
                         A = d.get("A"); Bm = d.get("B")
                         if isinstance(A, tuple) and A[0] == "pegang":            # pindah tangan: dari pose tangan lain
                             A = self.pose(p, bodies[rig], A[1], "hold", f, d)["M"]

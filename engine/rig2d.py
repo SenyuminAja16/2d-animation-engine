@@ -318,11 +318,8 @@ def _legs(c, kind, pants, shoes):
             c.limb([(500 + s * 98, 1060), (500 + s * 102, G - 44)], 34, col, outline=ol)
             c.ellipse(500 + s * 106, G - 24, 40, 25, shoes, ow=8)
             c.arc(500 + s * 106, G - 30, 26, 12, 200, 340, 4, C.darker(shoes, 1.6))           # kilap ujung sepatu
-    elif kind == "lutut_sit":                                                               # one silhouette per thigh
-        for s in (-1, 1):
-            knee = (500 + s * 96, 1040)
-            _blob(c, [("l", [(500 + s * 46, 1066), knee], 58), ("e", knee[0], knee[1], 39, 35)], col, C.OL if ol else 0)
-            C.taper(c, [(knee[0] - s * 22, knee[1] + 14), (knee[0] + s * 8, knee[1] + 26)], 5, 2, C.darker(col, 0.7))
+    elif kind == "lutut_sit":                                                               # one lap silhouette
+        _lap_front(c, lambda x: x, lambda y: y, col, C.OL if ol else 0, 1.0)
     else:                                                                                    # 3/4 menghadap kanan layar
         for dx, dy, k in ((16, -12, 0.78), (0, 0, 1.0)):                                     # kaki jauh lalu kaki dekat
             cc = C.darker(col, k) if k < 1 else col
@@ -370,6 +367,22 @@ def _leg(c, side, pants):
         _fill_poly(c, _tube_poly(hem, 0, cap0=False), C.darker(col, 0.82))
         m = c.im.getchannel("A").point(lambda v: 255 if v > 128 else 0)
         c.shade(mask=m, dx=12, dy=0, k=0.8, blur=5)
+
+
+def _lap_front(c, X, Y, col, ow, lt):
+    """front-view seated thighs (foreshortened toward the camera) as ONE lap silhouette: a band under the hem and two
+    thighs whose knees are the rounded thigh ends (never wider than the thigh -> no ball / disc joints); a crease
+    separates the legs and a soft arc marks each knee top"""
+    w = 56 * lt
+    prims = [("r", X(404), Y(1028), X(596), Y(1078), 22)]
+    for s in (-1, 1):
+        prims += [("l", [(X(500 + s * 44), Y(1062)), (X(500 + s * 96), Y(1046))], w),
+                  ("e", X(500 + s * 96), Y(1048), w / 2, w / 2 - 2)]
+    _blob(c, prims, col, ow)
+    dk = C.darker(col, 0.7)
+    C.taper(c, [(500, Y(1034)), (500, Y(1076))], 5, 1.5, dk)
+    for s in (-1, 1):
+        c.arc(X(500 + s * 96), Y(1048), w / 2 - 9, w / 2 - 12, 200, 340, 4, C.darker(col, 1.25))
 
 
 def _shoe(c, side, shoes):
@@ -537,7 +550,7 @@ def pose_table(sp):
                    "point": [out(side, 95), 0], "angkat": [out(side, 70), 0],
                    "hip": ik(side, bd(500 + side * 120, 975)), "wave": ik(side, hd(500 + side * 250, 470)),
                    "up": ik(side, hd(500 + side * 10, 615 + yo)), "mulut": ik(side, hd(500 + side * 10, 625 + yo)),
-                   "pegang": ik(side, bd(500 + side * 55, 905)), "dada": ik(side, bd(500 + side * 20, 830)),
+                   "pegang": ik(side, bd(500 + side * 55, 905), elbow="down"), "dada": ik(side, bd(500 + side * 20, 830)),
                    "masak": ik(side, bd(500 + side * 170, 800)),
                    # gestur dialog (Phase 4C)
                    # dialogue / emotional gestures (2026-11): hands open AWAY from the body (arm-length relative, so
@@ -742,11 +755,7 @@ def _legs_slim(c, kind, pants, shoes):
             c.ellipse(X(500 + s * 106), G - 24, 40, 25, shoes, ow=8)
             c.arc(X(500 + s * 106), G - 30, 26, 12, 200, 340, 4, C.darker(shoes, 1.6))
     elif kind == "lutut_sit":                                                             # thighs toward the camera
-        for s in (-1, 1):                                                                 # one silhouette per thigh
-            knee = (X(500 + s * 96), Y(1040))
-            _blob(c, [("l", [(X(500 + s * 46), Y(1066)), knee], 58 * lt), ("e", knee[0], knee[1], 39 * lt, 35)],
-                  col, ow if ol else 0)
-            C.taper(c, [(knee[0] - s * 22, knee[1] + 14), (knee[0] + s * 8, knee[1] + 26)], 5, 2, C.darker(col, 0.7))
+        _lap_front(c, X, Y, col, ow if ol else 0, lt)
     elif kind == "lutut_sit_q":                                                           # 3/4: longer thigh and calf
         th = 148 * 1.4
         for dx, dy, k in ((16, -12, 0.78), (0, 0, 1.0)):                                  # one continuous leg each

@@ -35,7 +35,7 @@ MIN_SEG = 8                                 # tampak tidak berganti lebih cepat 
 def _ik(meta, side, target, shoulder, hint=None):
     """IK dua ruas di kanvas (sama dengan rig2d.ik) -> [sudut_bahu, tekuk_siku] konvensi Blender (derajat).
     hint: solusi frame sebelumnya -> cabang siku yang sama dipertahankan (Phase 4.1: tanpa loncatan siku saat lengan
-    melipat penuh, mis. gelas ke mulut). Tanpa hint: siku keluar & ke bawah."""
+    melipat penuh, mis. gelas ke mulut). Tanpa hint: target below the shoulder -> elbow hangs down; above -> out."""
     sx, sy = shoulder
     E, Hd = meta["elbow"], meta["hand"]
     e0 = (side * E[0], -E[1]); h0 = (side * Hd[0], -Hd[1])
@@ -56,6 +56,8 @@ def _ik(meta, side, target, shoulder, hint=None):
         ang = [-math.degrees(w(r1)), -math.degrees(w(r2))]
         if hint is not None:
             sc = -sum(abs(math.degrees(w(math.radians(x - y)))) for x, y in zip(ang, hint))
+        elif tz < 0:                                     # hand below the shoulder (hold, carry, rest): the elbow
+            sc = -ez + 0.35 * side * ex                  # hangs (down, slightly out) -- no raised "chicken wing"
         else:
             sc = side * ex - 0.3 * ez
         if best is None or sc > best[0]:
