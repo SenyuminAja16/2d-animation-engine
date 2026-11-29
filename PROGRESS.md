@@ -1,6 +1,12 @@
 # PROGRESS: directional turns, multi-angle cameras, mobile safe areas (stopped before the final render)
 
-Branch `studio-visual-overhaul`, on top of checkpoint 40af821. Updated 2026-11-29.
+Branch `studio-visual-overhaul`. Baseline commit **946dbdb** (pushed). Updated 2026-11-29, end of session:
+development paused; next session starts from `SESSION_HANDOVER.md`.
+- **Character design and proportions: APPROVED by the user. Do not redesign them unless asked.**
+- Render gate: Free Coffee Tomorrow PENDING 7/11, motion_check PENDING 6/11 (`output/gate/`). Preflight: cafe FAIL
+  (Sam f47, f228), motion_check WARN. Tests 231 OK.
+- Review package (public): https://github.com/SenyuminAja16/directional-review-package. User's external review:
+  not yet received.
 - Free Coffee Tomorrow final render: **NOT STARTED**. 0 Colab minutes, no VM, no full video.
 - Details: docs/studio/DIRECTIONS_AND_DEVICES.md. Limits: docs/studio/KNOWN_LIMITATIONS.md (last section).
 - Evidence: output/turn_fix/README.md, output/safe_area/, projects/motion_check/output/multiangle/.
