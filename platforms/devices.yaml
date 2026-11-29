@@ -1,0 +1,14 @@
+# Device viewports for mobile adaptive composition (2026-11-29). The master stays 1080x1920 (9:16); a taller phone
+# either FITS the video (whole frame visible, bars above / below) or FILLS the screen (centre crop: the sides of the
+# frame are cut). Ratios are width:height of the SCREEN area the app gives the video.
+master: {width: 1080, height: 1920}
+devices:
+  "9:16":   {h_over_w: 1.7778}
+  "9:18":   {h_over_w: 2.0}
+  "9:19.5": {h_over_w: 2.1667}
+  "9:20":   {h_over_w: 2.2222}
+  "9:21":   {h_over_w: 2.3333}
+modes: [fit, fill]
+# critical subjects (faces, gesturing hands, hero objects) must survive every device up to this ratio in both modes;
+# taller devices are evaluated and REPORTED (WARN), never silently accepted
+protect_up_to: "9:20"

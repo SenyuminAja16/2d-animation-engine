@@ -16,6 +16,11 @@ is too small to judge. Report per shot / per event window:
   camera if the production camera cannot show the feet; 2D cards look edge-on from the side), limb readability on
   the darkest and brightest background in an Eevee crop, local shimmer in consecutive
   frames. Compare against the `qc.geometry` frame ranges you are given, but judge only from what you see.
+- turns: does the character rotate through in-between drawings (no paper-thin card, no ghosting, no sudden face
+  jump, eyes stay the same size), do the arms keep their poses (no swap / snap) and the feet stay planted; under
+  diagnostic cameras (qc.multiangle solid previews) note which angles break the illusion,
+- device framing on output/safe_area/device_preview.png: faces, working hands, subtitles clear of the shaded
+  platform zones and inside the crop of each phone shown.
 Severities: BLOCKER (the beat fails or reads wrong), MAJOR (clearly visible defect), MINOR, INFO.
 Say what you could not judge from this evidence (lip-sync and motion smoothness from stills = NOT_TESTED).
 Base every statement on what you see; cite frame numbers. Never infer a verdict from file names or tool reports.

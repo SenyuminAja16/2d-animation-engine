@@ -288,14 +288,16 @@ class Compiler:
             story["subtitle"] = prod["subtitles"] if prod["subtitles"] is False else self.keys("subtitles", prod["subtitles"], "subtitles")
         if "grade" in prod:
             story["warna"] = self.keys("grade", prod["grade"], "grade")
-        for k_en, k_id in (("camera_solver", "solver_kamera"), ("camera_composition", "komposisi_kamera")):
+        for k_en, k_id in (("camera_solver", "solver_kamera"), ("camera_composition", "komposisi_kamera"),
+                           ("platform", "platform")):                 # platform safe areas (platforms/<id>.yaml)
             if k_en in prod:
                 story[k_id] = prod[k_en]
             elif self.style and k_en in self.style.manifest:     # style default (Style 01: composition 'balanced')
                 story[k_id] = self.style.manifest[k_en]
         known_top = set(KEYS["top"]) | {"schema", "narrator", "voices", "style", "content_type", "language",
                                         "logline", "notes", "brief", "sources", "target_duration_s",
-                                        "creative_profile", "audience", "hook", "beats", "character_proportions", "character_limbs"}
+                                        "creative_profile", "audience", "hook", "beats", "character_proportions", "character_limbs",
+                                        "platform"}
         self.unknown += [f"(top).{k}" for k in prod if k not in known_top]
         return story
 

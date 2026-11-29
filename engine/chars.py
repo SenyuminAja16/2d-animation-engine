@@ -34,7 +34,7 @@ W, H, S = 1000, 1400, 3
 INK = (38, 30, 32, 255)
 OL = 14
 HX, HY, HR = 500, 430, 290
-VERSION = 25  # v25: slimmer tapered 'balanced' torso + warm-charcoal curve limbs; v24: curve limbs (Bezier strokes from the joints, no light edge) + 'balanced' proportions; v23: stick limbs (look tungkai: stick) + no cheek blush on rigged faces; v22: continuous deformable sleeve + wrist-pivoted hand library (natural articulation); v21 (studio): rambut bob belah samping; v20 (Phase 4.2-B): blush dipotong mask kulit per tampak; v19: topi & rambut panjang profil; v18: ekspresi ngantuk-bicara; v17: bahu profil; v16 (Phase 4.1): mata 'bawah' fokus (terbuka) vs 'ngantuk'/'sedih', alis 'fokus', tampak profil (_s); v15: garis tepi jari depan lebih tipis; v14 (Phase 4C): mata 'bawah'; v13 (Phase 4B): lengan bawah tanpa tangan + tangan genggam berlapis. naikkan bila gaya gambar diubah, supaya PNG dibuat ulang
+VERSION = 26  # v26: intermediate directional drawings (yaw 0.25 / 0.5 / 0.75 between front and 3/4) for turn transitions; v25: slimmer tapered 'balanced' torso + warm-charcoal curve limbs; v24: curve limbs (Bezier strokes from the joints, no light edge) + 'balanced' proportions; v23: stick limbs (look tungkai: stick) + no cheek blush on rigged faces; v22: continuous deformable sleeve + wrist-pivoted hand library (natural articulation); v21 (studio): rambut bob belah samping; v20 (Phase 4.2-B): blush dipotong mask kulit per tampak; v19: topi & rambut panjang profil; v18: ekspresi ngantuk-bicara; v17: bahu profil; v16 (Phase 4.1): mata 'bawah' fokus (terbuka) vs 'ngantuk'/'sedih', alis 'fokus', tampak profil (_s); v15: garis tepi jari depan lebih tipis; v14 (Phase 4C): mata 'bawah'; v13 (Phase 4B): lengan bawah tanpa tangan + tangan genggam berlapis. naikkan bila gaya gambar diubah, supaya PNG dibuat ulang
 
 LIP = (120, 40, 45, 255)
 
@@ -249,6 +249,28 @@ def _lid_eye(c, x, y, rx, ry, l0, l1, n=40):
 PROFILE_TURN = 2                                                                    # face(turn=2) = tampak profil
 
 
+def view_turn(view):
+    """drawing yaw of a view: 'front' 0, 'q' (3/4, facing screen right) 1, 's' (profile) 2, 'back' None. A number
+    0 < t < 1 is an INTERMEDIATE directional drawing between front and 3/4 (directional turn transitions,
+    2026-11-29): head, hair, ears, face and hat are drawn at that yaw, so a turn passes through real drawings
+    instead of squashing a flat card. t = 0 / 1 reproduce the front / 3/4 drawings exactly."""
+    if isinstance(view, (int, float)):
+        return float(view)
+    return {"front": 0.0, "q": 1.0, "s": 2.0}.get(view)
+
+
+def _mid(view):
+    """True for an intermediate front <-> 3/4 drawing (0 < t < 1)"""
+    return isinstance(view, (int, float)) and 0.0 < view < 1.0
+
+
+def _lerp_spec(a, b, t):
+    """interpolate nested tuples of numbers (view tables) at t"""
+    if isinstance(a, (tuple, list)):
+        return type(a)(_lerp_spec(x, y, t) for x, y in zip(a, b))
+    return a + (b - a) * t
+
+
 def skin_mask(sp, view):
     """Phase 4.2-B: mask KULIT wajah per tampak ('front' | 'q' | 's'): piksel berwarna kulit pada kepala tampak yang
     sama SETELAH rambut/hijab/topi/helm digambar, diciutkan setengah garis tepi. Lapisan khusus kulit (blush) dipotong
@@ -257,7 +279,7 @@ def skin_mask(sp, view):
     import numpy as np
     c0 = Canvas()
     hair_and_head(c0, sp, view)
-    hat(c0, sp, turn={"front": 0, "q": 1, "s": 2}[view])
+    hat(c0, sp, turn=view_turn(view))
     a = np.asarray(c0.im)
     sk = np.array(sp["kulit"][:3], dtype=np.int16)
     m = (np.abs(a[..., :3].astype(np.int16) - sk).max(axis=2) <= 6) & (a[..., 3] >= 250)
@@ -610,8 +632,9 @@ def _blob_cloud(c, pts, col, ink=True):
 
 def _curl_pts(view):
     """lingkaran-lingkaran awan rambut keriting di sekeliling kepala per tampak"""
-    cx, a0, a1, R, r = {"front": (HX, 155, 385, 252, 88), "q": (HX - 34, 150, 350, 250, 88),
-                        "s": (HX - 70, 115, 330, 248, 90), "back": (HX, 140, 400, 250, 92)}[view]
+    T = {"front": (HX, 155, 385, 252, 88), "q": (HX - 34, 150, 350, 250, 88),
+         "s": (HX - 70, 115, 330, 248, 90), "back": (HX, 140, 400, 250, 92)}
+    cx, a0, a1, R, r = _lerp_spec(T["front"], T["q"], view) if _mid(view) else T[view]
     pts = []
     n = int((a1 - a0) / 17) + 1
     for k in range(n):
@@ -626,7 +649,8 @@ def _ponytail(c, view, hc):
     spec = {"front": ((HX + 236, HY - 70), (HX + 330, HY + 60), (HX + 296, HY + 230), 74),
             "q": ((HX - 236, HY - 110), (HX - 380, HY + 30), (HX - 300, HY + 250), 96),
             "s": ((HX - 262, HY - 120), (HX - 430, HY + 20), (HX - 330, HY + 270), 104),
-            "back": ((HX, HY - 30), (HX + 64, HY + 170), (HX + 18, HY + 340), 118)}[view]
+            "back": ((HX, HY - 30), (HX + 64, HY + 170), (HX + 18, HY + 340), 118)}
+    spec = _lerp_spec(spec["front"], spec["q"], view) if _mid(view) else spec[view]
     (x0, y0), (cx, cy), (x1, y1), w = spec
     sp = curve((x0, y0), (cx, cy), (x1, y1), n=14)
     left, right = [], []
@@ -647,13 +671,13 @@ def _beard(c, col, view):
     """janggut pendek di rahang (lapisan kepala, di bawah mulut lapisan wajah), dipotong kepala"""
     if view == "back":
         return
-    tx = {"front": 0, "q": 60, "s": 0}[view]
+    tx = 60 * view if _mid(view) else {"front": 0, "q": 60, "s": 0}[view]
     if view == "s":                                                     # profil: rahang dari bawah telinga ke dagu,
         def shape(d):                                                   # terbuka di depan mulut
             d.ellipse(P(HX - 70, HY + 40, HX + 330, HY + 340), fill=col)
         hole = lambda d: d.ellipse(P(HX + 105, HY + 118, HX + 360, HY + 228), fill=0)
     else:
-        top = HY - 40 if view == "front" else HY + 30
+        top = HY - 40 + 70 * view if _mid(view) else (HY - 40 if view == "front" else HY + 30)
         def shape(d):
             d.ellipse(P(HX - 310 + tx, top, HX + 310 + tx, HY + 330), fill=col)
         hole = lambda d: d.ellipse(P(HX - 212 + tx, HY - 150, HX + 212 + tx * 2, HY + 236), fill=0)
@@ -669,7 +693,13 @@ def _beard(c, col, view):
 
 
 def hair_and_head(c, sp, view):
+    """view: 'front' | 'q' | 's' | 'back' | a yaw 0 < t < 1 between front and 3/4 (view_turn)"""
+    if isinstance(view, (int, float)) and not _mid(view):                         # 0 / 1 / 2 -> the named drawings
+        view = {0: "front", 1: "q", 2: "s"}[int(round(view))]
     skin = sp["kulit"]
+    mid = _mid(view)
+    t = view_turn(view)
+    fv = mid or view in ("front", "q", "s")                                       # a face side is visible
     style, hc = sp["rambut"]
     if sp["hijab"]:
         hj = sp["hijab"]
@@ -690,7 +720,7 @@ def hair_and_head(c, sp, view):
         if view == "s":                                                            # profil: tergerai di BELAKANG (sisi kiri)
             c.rrect(HX - 330, HY - 150, HX + 60, HY + 430, 120, hc)
         else:
-            c.rrect(HX - 320, HY - 150, HX + 320, HY + 330 if view == "front" else HY + 420, 120, hc)
+            c.rrect(HX - 320, HY - 150, HX + 320, (HY + 330 + 90 * t) if mid else (HY + 330 if view == "front" else HY + 420), 120, hc)
     if style == "sanggul":
         c.ellipse(HX, HY - 300, 95, 80, hc)
     if style == "keriting":                                                        # awan rambut keriting (siluet)
@@ -708,6 +738,13 @@ def hair_and_head(c, sp, view):
         c.ellipse(HX - 262, 462, 46, 55, skin)
         c.ellipse(HX - 258, 465, 21, 30, darker(skin, 0.82), outline=False)
         c.arc(HX - 262, 462, 22, 26, 200, 340, 7)
+    elif mid:                                                                      # turning front -> 3/4: the near ear
+        for sx in (-1, 1):                                                         # moves in, the far ear slides behind
+            x = HX + sx * 280 + (18 * t if sx < 0 else -80 * t)                    # the head (drawn first: occluded)
+            y = 455 + 7 * t if sx < 0 else 455
+            c.ellipse(x, y, 48 - 2 * t, 55, skin)
+            c.ellipse(x + sx * 4, y + 3, 22 - t, 30, darker(skin, 0.82), outline=False)
+            c.arc(x, y, 22, 26, 200 if sx < 0 else -20, 340 if sx < 0 else 160, 7)
     elif view == "front":
         for sx in (-1, 1):                                                         # telinga + daun telinga dalam
             c.ellipse(HX + sx * 280, 455, 48, 55, skin)
@@ -716,8 +753,8 @@ def hair_and_head(c, sp, view):
     else:
         for sx in (-1, 1):
             c.ellipse(HX + sx * 280, 455, 48, 55, skin)
-    if style in ("cepak", "poni") and view in ("front", "q", "s"):               # siluet: jumput rambut di ubun-ubun (bukan lingkaran sempurna)
-        q = {"q": 40, "s": 80}.get(view, 0)
+    if style in ("cepak", "poni") and fv:                                        # siluet: jumput rambut di ubun-ubun (bukan lingkaran sempurna)
+        q = 40 * t if mid else {"q": 40, "s": 80}.get(view, 0)
         tufts = []
         for k, a in enumerate(range(-50, 51, 10)):                                 # cepak: tepi atas bergerigi lembut (satu siluet)
             h = 12 + (k % 3) * 4
@@ -740,29 +777,31 @@ def hair_and_head(c, sp, view):
                     d.polygon([(x * S, y * S) for x, y in [(HX - 250, low - 120), (HX - 150, low + 15), (HX - 60, low + 38),
                                                            (HX + 60, low + 38), (HX + 150, low + 15), (HX + 250, low - 120)]], fill=hc)
         elif style == "cepak":
-            q = {"q": 45, "s": 120}.get(view, 0)                                   # 3/4 / profil: garis rambut bergeser
+            q = 45 * t if mid else {"q": 45, "s": 120}.get(view, 0)                # 3/4 / profil: garis rambut bergeser
             def shape(d):                                                          # garis rambut 'M' lembut + cambang
                 d.ellipse(P(HX - 330, HY - 420, HX + 330, HY - 95), fill=hc)
                 pts = [(HX - 300, HY - 60), (HX - 250 + q, HY - 120), (HX - 120 + q, HY - 150), (HX + q, HY - 132), (HX + 120 + q, HY - 150),
                        (HX + 250, HY - 120), (HX + 300, HY - 60), (HX + 300, HY - 300), (HX - 300, HY - 300)]
                 if q:
-                    pts[0] = (HX - 300, HY + 10)                                    # sisi belakang kepala lebih banyak rambut
+                    pts[0] = (HX - 300, HY - 60 + 70 * t if mid else HY + 10)       # sisi belakang kepala lebih banyak rambut
                 if view == "s":                                                    # profil: rambut menutup belakang kepala s/d tengkuk
                     d.polygon([(x * S, y * S) for x, y in [(HX - 310, HY - 300), (HX + 30, HY - 300), (HX + 10, HY - 60),
                                                            (HX - 60, HY + 40), (HX - 150, HY + 170), (HX - 310, HY + 200)]], fill=hc)
                 d.polygon([(x * S, y * S) for x, y in pts], fill=hc)
-                for sx in ((-1,) if q else (-1, 1)):
-                    d.polygon([(x * S, y * S) for x, y in [(HX + sx * 300, HY - 90), (HX + sx * 256, HY - 105),
-                                                           (HX + sx * 266, HY - 25), (HX + sx * 300, HY - 25)]], fill=hc)
+                for sx in ((-1,) if (q and not mid) else (-1, 1)):                 # turning: the far sideburn slides
+                    o = 30 * t if (mid and sx > 0) else 0                          # out past the head edge (clipped)
+                    d.polygon([((x + o) * S, y * S) for x, y in [(HX + sx * 300, HY - 90), (HX + sx * 256, HY - 105),
+                                                                 (HX + sx * 266, HY - 25), (HX + sx * 300, HY - 25)]], fill=hc)
         elif style == "keriting":
-            q = {"q": 40, "s": 110}.get(view, 0)
+            q = 40 * t if mid else {"q": 40, "s": 110}.get(view, 0)
             def shape(d):                                                          # topi rambut bertepi bergelombang
                 d.ellipse(P(HX - 340, HY - 430, HX + 340, HY - 105), fill=hc)
                 for k in range(-4, 5):
                     x = HX + q + k * 62
                     d.ellipse(P(x - 44, HY - 160, x + 44, HY - 72 + (k % 2) * 14), fill=hc)
-                for sx in ((-1,) if q else (-1, 1)):                               # sisi (di atas telinga)
-                    d.ellipse(P(HX + sx * 300 - 60, HY - 220, HX + sx * 300 + 60, HY + 40), fill=hc)
+                for sx in ((-1,) if (q and not mid) else (-1, 1)):                 # sisi (di atas telinga)
+                    o = 40 * t if (mid and sx > 0) else 0                          # turning: far side slides behind
+                    d.ellipse(P(HX + sx * 300 - 60 + o, HY - 220, HX + sx * 300 + 60 + o, HY + 40), fill=hc)
                 if view == "s":
                     d.polygon([(x * S, y * S) for x, y in [(HX - 320, HY - 300), (HX + 30, HY - 300), (HX + 10, HY - 40),
                                                            (HX - 80, HY + 60), (HX - 320, HY + 200)]], fill=hc)
@@ -794,15 +833,15 @@ def hair_and_head(c, sp, view):
                 c.arc(HX, HY + 110, 210, 85, 218, 322, 26, sheen + ((80,) if dark_h else (45,)))
             else:
                 c.arc(HX - 40, HY - 10, 230, 120, 205, 255, 14, sheen + ((120,) if dark_h else (55,)))
-        if style in ("cepak", "poni") and view in ("front", "q", "s"):             # tekstur & kilap rambut
+        if style in ("cepak", "poni") and fv:                                    # tekstur & kilap rambut
             tex = darker(hc, 0.72)
             tex = tex[:3] + (150,)
             for k, x in enumerate(range(HX - 170, HX + 190, 85)):
                 taper(c, curve((x, HY - 250 + (k % 2) * 14), (x + 14, HY - 225), (x + 6, HY - 200 + (k % 2) * 14)), 5, 2, tex)
             c.arc(HX - 60, HY - 160, 170, 95, 205, 245, 10, tuple(min(255, int(v * 1.2 + 25)) for v in hc[:3]) + (140,))
         c.ellipse(HX, HY, HR, HR, None)
-        if style in ("cepak", "poni") and view in ("front", "q", "s"):             # rambut menyatu dgn jumput: hapus garis kepala di ubun-ubun
-            qa = {"q": 10, "s": 20}.get(view, 0)                                   # sama dengan geser sudut jumput (q * 0.25)
+        if style in ("cepak", "poni") and fv:                                    # rambut menyatu dgn jumput: hapus garis kepala di ubun-ubun
+            qa = 10 * t if mid else {"q": 10, "s": 20}.get(view, 0)                # sama dengan geser sudut jumput (q * 0.25)
             c.arc(HX, HY, HR, HR, 226 + qa, 314 + qa, OL + 3, hc)
     if style == "keriting":                                                        # tekstur ikal (busur kecil)
         tex = (tuple(min(255, int(v * 1.5 + 40)) for v in hc[:3]) if sum(hc[:3]) / 3 < 90 else darker(hc, 0.7)[:3]) + (150,)
@@ -819,7 +858,8 @@ def hair_and_head(c, sp, view):
 
 
 def hat(c, sp, turn=0):
-    """turn 1: tampak 3/4 (garis tengah & ventilasi bergeser ke arah hadap, tali dagu hanya sisi dekat)"""
+    """turn 1: tampak 3/4 (garis tengah & ventilasi bergeser ke arah hadap, tali dagu hanya sisi dekat); 0 < turn < 1:
+    intermediate directional drawing (continuous shift)"""
     kind, col = sp["topi"]
     t = int(60 * turn)
     if not kind or kind == "tidak":
@@ -834,7 +874,7 @@ def hat(c, sp, turn=0):
     elif kind == "peci":
         c.poly([(320, 300), (345, 150), (655, 150), (680, 300)], col)
     elif kind == "helm":                                                       # helm setengah muka
-        for sx in ((-1,) if turn else (-1, 1)):                                    # tali dagu
+        for sx in ((-1,) if turn > 0.5 else (-1, 1)):                              # tali dagu (far strap until mid-turn)
             c.line([(HX + sx * 268, HY - 30), (HX + sx * 215, HY + 205), (HX + sx * 90 + t, HY + 268)], 9, (40, 40, 44, 255))
         c.d.pieslice(P(HX - 320, HY - 345, HX + 320, HY + 250), 180, 360, fill=col, outline=INK, width=OL * S)
         lite = tuple(min(255, int(v * 1.1 + 14)) for v in col[:3]) + (255,)

@@ -80,4 +80,4 @@ Source: `styles/hybrid_cartoon/capabilities.yaml` (consistency with the engine i
 | `dolly` | supported | lateral dolly while aiming at subject (direction: left\|right) |
 | `custom` | supported | camera_position/target pairs [start, end] |
 | `two_shot` | supported | use camera medium\|full\|wide with toward: <other> |
-| `orbit` | unsupported | use angle offsets on consecutive shots, or dolly |
+| `orbit` | unsupported | use angle offsets on consecutive shots, or dolly (qc.multiangle runs a diagnostic orbit; see directions) |

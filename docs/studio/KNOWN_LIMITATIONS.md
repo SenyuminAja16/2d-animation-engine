@@ -79,13 +79,8 @@ Director was NOT the cause), one-frame front <-> 3/4 switches (5-frame squash), 
 pause in body transitions), standing inside the chair footprint (rise glide; `step_clear` now uses the real
 footprint), the motion_check f150-152 temporal FAIL (camera parallax; depth reprojection measures 5.3 % PASS).
 Remaining:
-- **Edge-on card turns (MAJOR, independent review FAIL):** the 5-frame squash through 0.4 width that replaced the
-  one-frame switch reads as a paper flip (Omar f145-148, f230-235). `turn_edge_on` FAILs it, so the gate blocks.
-  Not repaired in this pass: the fix is a design choice (a shallower, faster squash; a cross-fade between the two
-  drawings, which needs engine work; or staging turns at cuts / off-screen). Awaiting the user's choice.
-- **Turn squash moves planted feet** 1.9-3.8 cm/frame for 3 frames (Omar f232-235, WARN, labelled turn). The card
-  narrows through 0.4 width and the feet follow the hips; a mirrored 2D card cannot keep both feet world-fixed
-  through a side swap.
+- ~~Edge-on card turns~~ and ~~turn-squash foot drift~~: replaced by directional drawings (next section). Legacy
+  rigs and look `putar: squash` still squash and still carry both limitations.
 - **Walk knees:** the stance knee stays bent ~30-45 deg (a slightly crouched walk), and the knee re-flexes ~13 deg
   in one frame at heel strike (`joint_accel` WARN, Sam f30/49/68). The hip height is smoothed for continuity, which
   keeps it lower than a real vaulting gait.
@@ -108,4 +103,53 @@ Remaining:
 - **Front-3/4 rise:** the two curved legs run parallel during the rise (knock-kneed read, perceptual, unchanged).
 - **Local temporal QC** needs at least 3 consecutive full-resolution frames per shot (`render.still` plus
   `qc.flicker --window`). Without them the gate reports `temporal_windows` NOT_TESTED and blocks. Not measured yet on
-  the Free Coffee Tomorrow set (NOT_TESTED).
+  the Free Coffee Tomorrow set (NOT_TESTED). -> Measured 2026-11-29 on f225-227 (Priya's turn): PASS 0.0 %
+  (characters excluded by design: the window measures environment shimmer, not the turn).
+
+## Directional turns, multi-angle cameras, mobile safe areas (2026-11-29; docs/studio/DIRECTIONS_AND_DEVICES.md)
+- **Rear-3/4 has no drawing (NOT_SUPPORTED):** 112-120 deg shows the profile, >= 120 deg the back sprite; the
+  3/4 -> profile and profile -> back switches are one frame (`turn_pop` FAIL under diagnostic cameras, e.g. Omar f149
+  az000, f33 orbit). Fallback: keep cameras within ~110 deg of the face during turns, or cut.
+- **3/4 <-> profile is a one-frame switch (MAJOR in production, independent review):** Free Coffee Tomorrow shot 4
+  opens (cut f224) with Priya at -92 deg (profile); turning toward Sam she switches profile -> 3/4 at f227 (hairline,
+  ponytail, torso, near arm change at once). No in-between drawings exist between 3/4 and profile. Fix = yaw drawings
+  between 3/4 and profile (engine + drawing work, not done); production workaround = start Priya at 3/4 at the cut
+  (facing change before f224) or turn her off-screen. `face_feature_jump` WARNs it (1 -> 2 eyes).
+- **Side views: profile head on a front-style torso (MAJOR, independent review of the diagnostic orbit):** the
+  profile body (`badan_s`) is the front torso narrowed and shifted (unchanged since before 40af821), so collar,
+  button strip, hoodie strings and pocket still face the camera under a profile head (orbit f9, f17, f137, f145,
+  f217-233). Rear views (back sprite) and front / 3/4 read correctly; no paper-thin card at any angle. Fix = true
+  side-body drawings per top (not done). Until then avoid holding side views; side stays `partial`.
+- **Diagnostic orbit preview** hides set pieces on three lines of sight per character (feet, chest, head); smaller
+  pieces still overlap at some angles (f25, f41, f73, f249 floating books / plant). Diagnostic only.
+- **Asymmetric front details flip at a front mirror flip:** the front drawing is treated as symmetric, but Omar's
+  shirt pocket sits on one side, so it jumps sides when a turn crosses the front (f145 -> f146, review). Mirrored
+  left-facing drawings show every asymmetric detail on the other side.
+- **In-between drawing quality:** Omar's beard changes from a full ring to a wedge between yaw 25 and 50 (f147 ->
+  f148), the largest step in his turn; side profiles differ more in style than the in-betweens (review).
+- **Back sprite** arms / feet are drawn, not rigged: no pointing, no foot lock, excluded from foot invariance.
+- **Steep cameras:** > 35 deg WARN, > 55 deg NOT_SUPPORTED (the vertical card foreshortens).
+- **Orbit through the front axis during a gesture (2 repair attempts used, open):** the canvas arm channels step at a
+  mirror flip; an arm still easing down after a point act jumps (diagnostic orbit Sam f221: 0.17 / 0.28 m; Free
+  Coffee Tomorrow Sam f228: 0.067 m, limit 0.06). Attempt 1 (per-physical-arm curves) failed: the channels use
+  per-side angle conventions, so it regressed production (Omar f240 / f258) and was reverted. Attempt 2 (defer the
+  invisible front flip for 16 frames after a point act) halves it but cannot stop a flip forced by leaving the
+  front drawing. A real fix needs side-agnostic arm angles (engine work).
+- **Seated / rising feet depend on the camera:** the drawn foot of a seated card sits on the camera-facing plane,
+  so its floor point moves with the camera (up to ~0.4 m between 3/4 diagnostic cameras during Omar's rise). WARN in
+  `qc.multiangle`, never PASS.
+- **Post-rise settle step** slides the planted foot 2.2 cm at the production camera and 3-13 cm under side cameras
+  (Omar f232; pre-existing, now visible). The step does not lift the foot enough. Not repaired in this pass.
+- **Heel-strike knee pop** of the crouched walk is a `limb_pop` FAIL in side views (Sam f11/30/49, 3.1-3.4 cm vs
+  3.0) and in the Free Coffee Tomorrow walk (Sam f47). The crouched walk itself is unchanged (2 attempts used).
+- **Seated turns move the feet:** a seated body turning inside the seat clamp drags the drawn feet with it (Omar
+  f146-150, up to 11 cm/frame on the floor). Foot-lock QC covers standing / walking only (`turn_foot_drift`:
+  stand): seated foot drift is NOT_TESTED by an automatic check -- judge it in the solid preview.
+- **Profile walks:** hands cross each other; `limb_swap` ignores hands closer than 8 cm (cannot be told apart).
+- **Safe-area overlays are estimates:** YouTube Shorts zones come in three app variants (default, compact, expanded
+  description) and are never assumed identical across devices; QC uses every variant. Hands and held props are
+  protected by QC only (the camera director protects faces, pointing hands and their targets on framed shots, not
+  held objects); `custom` cameras are never reframed (Free Coffee Tomorrow shot 3: Sam's pointing hand under the
+  action rail f191-223, reported). Protecting 9:20 fill costs ~20 % of the width on edge-to-edge two-shots
+  (Free Coffee Tomorrow shot 4: lens 24.6 -> 20 mm); `protect_up_to` decides. Subtitle width is estimated from the
+  text length (Poppins ~0.56 em/char), not measured from the rendered glyphs.

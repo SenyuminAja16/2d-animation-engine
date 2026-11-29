@@ -40,6 +40,11 @@ read a tool's contract with `python -m studio tools describe <id>` before first 
    Then one small consecutive window per shot (`render.still` 3-5 frames --pct 100, `qc.flicker --window a-b`;
    it reprojects through a depth pass so a camera move is not flicker). For sit/stand or contacts the production
    camera cannot show, check `qc.geometry` step_clear / seat_clearance and a top or side review still.
+6c. Angles and phones (both zero render): `tools run qc.safe_area --project <id> --images 'output/still/*.png'`
+   (faces / working hands / hero props / subtitles on 9:16 .. 9:21, fit + fill, YouTube Shorts UI variants) and
+   `tools run qc.multiangle --project <id> [--preview orbit]` (~5 min, 13 diagnostic camera builds). Tell the user
+   which directions / elevations are NOT_SUPPORTED and which custom shots put a face or a working hand under the
+   platform UI BEFORE asking for a render.
 7. `python -m studio qc <id>` (runs every check the style QC profile requires; anything not run is NOT_TESTED in the
    coverage table) -> `repair.suggest` -> targeted-repair (max 2 attempts per defect id, then report).
 8. `python -m studio preflight <id>` must be ACCEPTED. Then ask the user for remote GPU minutes, record their words

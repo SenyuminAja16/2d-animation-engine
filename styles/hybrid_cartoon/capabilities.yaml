@@ -9,6 +9,14 @@
 # character limbs: curve (default since 2026-11-29: one continuous Bezier ink stroke per arm/leg, no visible elbow/knee
 #   hinge, rig bones/IK kept) | stick (9e429a4 skinned strokes) | sleeve (legacy Slim Hybrid sleeves) -- style.yaml;
 # camera composition bands: balanced (default) | true (legacy) -- style.yaml camera_composition.
+# platform safe areas: youtube_shorts (default, platforms/youtube_shorts.yaml + platforms/devices.yaml) | false (legacy
+#   framing) -- style.yaml / production.yaml `platform`. The camera director keeps faces (and pointing hands + their
+#   target on framed shots) inside the centre crop of every protected phone ratio (9:16 .. 9:20, fit + fill) and off
+#   the platform UI: pan, then tilt, zoom out only as the last resort; mcu / closeup protect the eyes only; custom
+#   cameras are never reframed (qc.safe_area reports them). Subtitles are placed in the platform-safe band.
+# character turns (2026-11-29): camera-aware 2.5D directional drawings. Physical heading is camera-independent; the
+#   drawing is chosen from the heading relative to the camera, one step per frame, through 25 / 50 / 75 % yaw drawings
+#   between front and 3/4; legacy rigs (no yaw drawings) or look `putar: squash` keep the squash turn.
 
 actions:
   idle:      {engine: diam, status: supported, kind: expression}
@@ -84,7 +92,7 @@ cameras:
   dolly:           {engine: dolly, status: supported, note: "lateral dolly while aiming at subject (direction: left|right)"}
   custom:          {engine: bebas, status: supported, note: "camera_position/target pairs [start, end]"}
   two_shot:        {engine: "sedang + ke_arah", status: supported, note: "use camera medium|full|wide with toward: <other>"}
-  orbit:           {status: unsupported, fallback: "use angle offsets on consecutive shots, or dolly"}
+  orbit:           {status: unsupported, fallback: "use angle offsets on consecutive shots, or dolly (qc.multiangle runs a diagnostic orbit; see directions)"}
 
 moves: [push, pull, pan_left, pan_right, rise, static, zoom, shake, crane_up, crane_down]
 shot_options: [angle, distance, height, lens, fstop, hold, shoulder, offset, from_behind, direction, grade, composition,
@@ -184,6 +192,18 @@ character:
   ages: ["default adult", old]
   height: "meters (child ~1.2-1.4, adult 1.55-1.9)"
   views: [front, three_quarter, profile, back]
+  # camera-relative directions (8 horizontal classes; qc.multiangle validates them from diagnostic cameras)
+  directions:
+    front:         {status: supported, drawings: "front + yaw 25 %"}
+    front_3q_left: {status: supported, drawings: "yaw 50 / 75 % + 3/4 (mirrored)"}
+    front_3q_right: {status: supported, drawings: "yaw 50 / 75 % + 3/4"}
+    side_left:     {status: partial, note: "profile head on a narrowed FRONT torso (collar / pocket face the camera); the 3/4 -> profile switch is one frame (no intermediate drawing)"}
+    side_right:    {status: partial, note: "profile head on a narrowed FRONT torso (collar / pocket face the camera); the 3/4 -> profile switch is one frame (no intermediate drawing)"}
+    rear_3q_left:  {status: unsupported, fallback: "profile up to 120 deg, then the back drawing (one-frame switch); keep the camera within +-110 deg of the face or cut"}
+    rear_3q_right: {status: unsupported, fallback: "profile up to 120 deg, then the back drawing (one-frame switch); keep the camera within +-110 deg of the face or cut"}
+    back:          {status: supported, note: "back sprite: arms / feet are not rigged"}
+  camera_elevation: {supported_deg: 35, note: "beyond 35 deg (high or low) the vertical card foreshortens: WARN; beyond 55 deg NOT_SUPPORTED (FAIL)"}
+  turn_legacy: "look putar: squash (legacy squash turn) -- also used automatically by rigs without yaw drawings"
   species: [human, cat]
   limits: "single body silhouette (no body-width/weight control); hair/clothing shapes are procedural PIL drawings"
 

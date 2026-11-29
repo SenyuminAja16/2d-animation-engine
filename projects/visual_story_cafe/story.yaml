@@ -71,8 +71,8 @@ tokoh:
       baju: mustard
       celana: denim
       sepatu: white
-      tungkai: stick
-      proporsi: slim
+      tungkai: curve
+      proporsi: balanced
     tinggi: 1.72
   priya:
     posisi:
@@ -91,8 +91,8 @@ tokoh:
       celana: charcoal
       sepatu: brown
       kacamata: true
-      tungkai: stick
-      proporsi: slim
+      tungkai: curve
+      proporsi: balanced
     tinggi: 1.64
 shot:
 - mulai: n1
@@ -189,3 +189,4 @@ warna:
   vinyet: 0.22
   oranye_teal: 0.35
 komposisi_kamera: balanced
+platform: youtube_shorts

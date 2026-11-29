@@ -21,10 +21,20 @@ Tools: `motion.apply`, `motion.inspect`, `character.set_expression`, `character.
   strike); the last step lands under the stop point (no end slide). `qc.geometry` checks the world foot lock
   (`foot_sliding`, primary), screen slide (`foot_sliding_screen`, supplementary) and `foot_mismatch` (drawn vs
   declared plant point).
-- Turns: a front <-> 3/4 mirror flip squashes through 0.4 width over 5 frames; each canvas arm keeps its own pose
-  across the flip (no arm swing-out). The squash still moves planted feet a few cm (WARN), and its 0.4-wide card
-  reads as a paper flip: `qc.geometry` `turn_edge_on` FAILs it (independent review MAJOR). Until the turn design is
-  chosen, stage turns at cuts or off-screen and tell the user.
+- Turns (2026-11-29, camera-aware 2.5D): the character has a PHYSICAL heading (facing targets, eased at 10 deg/frame;
+  facing none = toward the production audience point), independent of the camera. The drawing comes from the heading
+  relative to the camera: front -> yaw 25 / 50 / 75 % -> 3/4 -> profile (72-108 deg) -> back (>= 120 deg), one drawing
+  step per frame, mirror flips only on the symmetric front drawing; no squash, no cross-fade. Arm poses, walk phases
+  and planted feet belong to PHYSICAL limbs across a flip; pointing uses the arm on the target's side of the BODY.
+  Supported: front, front-3/4 L/R; side = profile drawing (one-frame 3/4 -> profile switch); rear-3/4 NOT_SUPPORTED
+  (profile then back, one-frame switch): keep cameras within ~110 deg of the face, or cut. Legacy rigs / look
+  `putar: squash` keep the squash turn. `qc.multiangle` tests the same action from 8 azimuths, high/low, orbit, dolly
+  and OTS before production; report its unsupported list to the user.
+- Known open motion defects (reported, 2 repair attempts used): a camera orbiting through a character's front axis
+  within ~16 frames of a pointing gesture cuts the arm ease (hand jump 0.17-0.28 m, multi-angle orbit Sam f221;
+  Free Coffee Tomorrow Sam f228 0.067 m); slightly crouched walk with a heel-strike knee pop, visible in side views;
+  Omar's post-rise settle step slides 2 cm (production camera) to 13 cm (side cameras).
+- Pointing: the elbow stays above the shoulder-hand line (no U-sag), the hand stops 12 cm short of the target.
 - Dialogue gestures pause while sitting down, standing up and starting/stopping a walk; a gesture eases over the
   span to the next key that changes it (no 2-3 frame snaps).
 - Before any material render, check motion with `qc.geometry` (every frame, nothing rendered: joint speed/flips,

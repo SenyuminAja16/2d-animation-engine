@@ -108,6 +108,19 @@ def _shoulder_key(r, b):
     return "shoulder_s" if (getattr(b, "profile", False) and "shoulder_s" in r.meta) else "shoulder_q"
 
 
+def _shoulder_pt(r, b, side):
+    """canvas shoulder of canvas arm 'side' for body b: the rig's own value (interpolated during a directional turn,
+    bl_rig.shoulder_for) so world grips aim from the shoulder the rig actually keys"""
+    if hasattr(r, "shoulder_at") and getattr(b, "f", None) is not None:
+        return r.shoulder_at(b.f, side)
+    return r.meta[_shoulder_key(r, b)][str(side)]
+
+
+def _turn_yaw(b):
+    """0 front .. 1 3/4 (intermediate directional drawings in between; profile counts as 1)"""
+    return getattr(b, "yaw", 1.0 if b.view == "q" else 0.0)
+
+
 class Body:
     def __init__(self, rig, f):
         r = rig
@@ -127,6 +140,8 @@ class Body:
         self.F = F.normalized()
         self.Lat = Z.cross(self.F)
         self.view, self.mirror = r.view_at(f)
+        self.f = f
+        self.yaw = r.yaw_at(f) if hasattr(r, "yaw_at") else (1.0 if self.view == "q" else 0.0)
         self.profile = r.profile_at(f) if hasattr(r, "profile_at") else False
         self.hidden = r.hidden_at(f)
         self.D = -(self.Minv @ self.C).y                          # jarak kamera ke bidang sprite
@@ -596,7 +611,7 @@ class Director:
         turned inward and lifted lift_deg, the hand on the cup's outer side"""
         r = body.r
         side = hs * body.mirror
-        S = r.meta[_shoulder_key(r, body)][str(side)]
+        S = _shoulder_pt(r, body, side)
         E, Hd = r.meta["elbow"], r.meta["hand"]
         L1 = math.hypot(*E)
         L2 = 0.9 * math.hypot(Hd[0] - E[0], Hd[1] - E[1])
@@ -613,7 +628,7 @@ class Director:
         import performance as PF
         r = body.r
         mp = r.meta.get("mouth", [500, 612])
-        dx = (r.meta.get("profile_mouth_px", 168) if body.profile else r.meta.get("turn_px", 70)) if body.view == "q" else 0
+        dx = r.meta.get("profile_mouth_px", 168) if (body.profile and body.view == "q") else r.meta.get("turn_px", 70) * _turn_yaw(body)
         nods = (r.c.get("perf") or {}).get("angguk", [])
         cv = (mp[0] + dx, mp[1] + PF.nod_at(nods, f))
         w = body.from_canvas(cv, bl_rig.DEPTH["mulut"])
@@ -954,11 +969,14 @@ class Director:
             for r in R:
                 b = bodies[r]
                 for side in (-1, 1):
-                    fk = (math.degrees(B.fc(r.arms[side], "rotation_euler", 1).evaluate(f)),
-                          math.degrees(B.fc(r.elbows[side], "rotation_euler", 1).evaluate(f)))
+                    # an arm channel with no curve (character seen only from the back: back sprite, no arm keys --
+                    # multi-angle az045 / az135 crashed here) holds its rest rotation
+                    _ev = lambda o: (B.fc(o, "rotation_euler", 1).evaluate(f) if B.fc(o, "rotation_euler", 1) is not None  # noqa: E731
+                                     else o.rotation_euler[1])
+                    fk = (math.degrees(_ev(r.arms[side])), math.degrees(_ev(r.elbows[side])))
                     hs = side * b.mirror
                     need = needs[r].get(hs)
-                    S = r.meta[_shoulder_key(r, b)][str(side)]
+                    S = _shoulder_pt(r, b, side)
                     nm = "lengan_kiri" if side < 0 else "lengan_kanan"
                     yh = bl_rig.DEPTH[nm] - 0.0106
                     far = b.view == "q" and side == 1
@@ -1185,7 +1203,7 @@ class Director:
                         cv = b.to_canvas(tgt, 0.0)
                         if cv is not None:
                             ex, ey = r.meta.get("eye", [500, 455])
-                            ex += (r.meta.get("profile_px", 175) if b.profile else r.meta.get("turn_px", 70)) if b.view == "q" else 0
+                            ex += r.meta.get("profile_px", 175) if (b.profile and b.view == "q") else r.meta.get("turn_px", 70) * _turn_yaw(b)
                             lx = max(-1.0, min(1.0, (cv[0] - ex) / 220))
                             lz = max(-1.0, min(0.6, -(cv[1] - ey) / 260))
                     gaze[r][f] = (lx, lz)
@@ -1323,7 +1341,7 @@ class Director:
     def _arm_ctx(r, b, hs):
         import bl_rig
         side = hs * b.mirror
-        S = r.meta[_shoulder_key(r, b)][str(side)]
+        S = _shoulder_pt(r, b, side)
         yh = bl_rig.DEPTH["lengan_kiri" if side < 0 else "lengan_kanan"] - 0.0106
         return side, S, yh
 
@@ -1587,7 +1605,7 @@ class Director:
             if st.get("hidden") or st.get("view") == "back":
                 want = {"mata": None, "alis": None}
             else:
-                sfx = ("_s" if st.get("profil") else "_q") if st.get("view") == "q" else ""
+                sfx = r.layer_sfx(st)[1] if hasattr(r, "layer_sfx") else (("_s" if st.get("profil") else "_q") if st.get("view") == "q" else "")
                 e, b_ = st.get("eyes", "open"), st.get("brows", "calm")
                 if down.get(f, 0.0) > thresh:
                     if e == "open":

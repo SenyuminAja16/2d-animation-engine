@@ -961,3 +961,397 @@ def qc_diff(project, base, head, all):
         res.add(Finding(f"new:{r['defect']}", "FAIL" if r["status"] == "FAIL" else ("WARN" if r["status"] == "WARN" else "NOT_TESTED"),
                         r["severity"] if r["status"] in ("FAIL", "WARN") else "INFO", r["message"]))
     return res.finish_qc() if res.findings else res
+
+
+# ------------------------------------------------------------------ multi-angle preflight (2026-11-29)
+MA_TRACK_D, MA_EYE, MA_LENS = 5.0, 1.25, 32
+
+
+def _ma_cameras(plan, names):
+    """diagnostic camera set -> {name: [(f, pos, tgt, lens, fstop), ...]} tracking the cast centroid. Eight eye-level
+    azimuths (world), a high (~40 deg) and a low (~-10 deg) angle, a full orbit, a dolly-in and an over-the-shoulder"""
+    chars = [c for c in plan["characters"] if c["name"] in names]
+    end = plan["end"]
+
+    def pos_at(c, f):
+        k = c["loc"]
+        if f <= k[0][0]:
+            return k[0][1:]
+        for a, b in zip(k, k[1:]):
+            if a[0] <= f <= b[0]:
+                t = (f - a[0]) / max(1, b[0] - a[0])
+                return [a[i] + (b[i] - a[i]) * t for i in (1, 2, 3)]
+        return k[-1][1:]
+
+    def centroid(f):
+        ps = [pos_at(c, f) for c in chars]
+        return [sum(p[i] for p in ps) / len(ps) for i in range(3)]
+
+    spread = max((math.dist(pos_at(a, f)[:2], pos_at(b, f)[:2]) for a in chars for b in chars for f in range(1, end + 1, 10)),
+                 default=0.0)
+    D = max(MA_TRACK_D, 2.2 * spread + 2.5)
+    frames = list(range(1, end + 1, 2)) + ([end] if end % 2 == 0 else [])
+
+    def ring(az_fn, el_fn, d_fn, name):
+        keys = []
+        for f in frames:
+            c = centroid(f)
+            az, el, d = math.radians(az_fn(f)), el_fn(f), d_fn(f)
+            tgt = [c[0], c[1], c[2] + 1.0]
+            h = d * math.tan(math.radians(el))
+            keys.append([f, [c[0] + d * math.cos(az), c[1] + d * math.sin(az), tgt[2] + h], tgt, MA_LENS, 8.0])
+        return keys
+    cams = {f"az{a:03d}": ring(lambda f, a=a: a, lambda f: 3.0, lambda f: D, f"az{a}") for a in range(0, 360, 45)}
+    cams["high40_az270"] = ring(lambda f: 270, lambda f: 40.0, lambda f: D, "high")
+    cams["low_az270"] = ring(lambda f: 270, lambda f: -10.0, lambda f: D, "low")
+    cams["orbit"] = ring(lambda f: 360.0 * (f - 1) / max(1, end - 1), lambda f: 5.0, lambda f: D, "orbit")
+    cams["dolly_az300"] = ring(lambda f: 300, lambda f: 4.0, lambda f: D * (1.0 - 0.55 * (f - 1) / max(1, end - 1)), "dolly")
+    if len(chars) >= 2:                                   # over A's shoulder toward B (tracking both)
+        A, Bc = chars[0], chars[1]
+        keys = []
+        for f in frames:
+            a, b = pos_at(A, f), pos_at(Bc, f)
+            dx, dy = a[0] - b[0], a[1] - b[1]
+            n = math.hypot(dx, dy) or 1.0
+            px, py = -dy / n, dx / n
+            keys.append([f, [a[0] + dx / n * 0.9 + px * 0.35, a[1] + dy / n * 0.9 + py * 0.35, a[2] + 1.45],
+                         [b[0], b[1], b[2] + 1.0], 40, 8.0])
+        cams[f"ots_{A['name']}"] = keys
+    return cams
+
+
+def _ma_compare(runs, G):
+    """camera invariance across diagnostic builds: physical heading, root, interaction (prop) paths -- they come from
+    the story and must not depend on the camera; standing-foot floor points (2.5D cards: measured, the drawn foot
+    lies on the camera-facing card)"""
+    out = {"heading_max_deg": 0.0, "root_max_m": 0.0, "prop_max_m": 0.0, "foot_max_m": 0.0, "where": {}}
+    names = list(runs)
+    base = runs[names[0]]
+    for nm in names[1:]:
+        r = runs[nm]
+        for ch, recs in base["samples"].items():
+            bf = {x["f"]: x for x in r["samples"].get(ch, [])}
+            for x in recs:
+                y = bf.get(x["f"])
+                if not y or x["hidden"] or y["hidden"]:
+                    continue
+                o0, o1 = x.get("orient"), y.get("orient")
+                if o0 and o1 and o0[0] is not None and o1[0] is not None:
+                    dh = abs((o0[0] - o1[0] + 180) % 360 - 180)
+                    if dh > out["heading_max_deg"]:
+                        out["heading_max_deg"], out["where"]["heading"] = round(dh, 3), [ch, x["f"], nm]
+                dr = math.dist(x["root"][:2], y["root"][:2])
+                if dr > out["root_max_m"]:
+                    out["root_max_m"], out["where"]["root"] = round(dr, 4), [ch, x["f"], nm]
+                ph = {}                                   # planted feet by PHYSICAL side (canvas side x mirror sign)
+                if x["view"] == "back" or y["view"] == "back":    # back sprite feet are drawn, not rig-planted
+                    continue
+                for rr, key in ((x, 0), (y, 1)):
+                    for sd, so in (rr.get("soles") or {}).items():
+                        if so[4] is not None and so[2] <= G["planted_z"]:
+                            ph.setdefault(int(sd) * (1 if rr["mirror"] >= 0 else -1), {})[key] = so[4]
+                for p_ in ph.values():
+                    if 0 in p_ and 1 in p_:
+                        dd = math.dist(p_[0], p_[1])
+                        if dd > out["foot_max_m"]:
+                            out["foot_max_m"], out["where"]["foot"] = round(dd, 4), [ch, x["f"], nm]
+        for pn, path in (base.get("props_world") or {}).items():
+            p2 = (r.get("props_world") or {}).get(pn) or {}
+            for f, q in path.items():
+                if str(f) in p2 or f in p2:
+                    dd = math.dist(q, p2.get(str(f), p2.get(f)))
+                    if dd > out["prop_max_m"]:
+                        out["prop_max_m"], out["where"]["prop"] = round(dd, 4), [pn, f, nm]
+    return out
+
+
+@tool("qc.multiangle", "Multi-angle preflight (camera-aware 2.5D characters): rebuild the scene under diagnostic cameras "
+      "(8 eye-level azimuths, high and low angle, a full orbit, a dolly and an over-the-shoulder, all tracking the cast) "
+      "and run the zero-render geometric preflight on each, then check what must NOT depend on the camera (physical "
+      "heading, positions, interaction paths, standing feet) and list every direction / elevation that has no "
+      "supported drawing BEFORE production rendering. CPU builds only (nothing rendered unless --preview)",
+      inputs={"project": PROJECT, "cameras": {"type": "str", "help": "comma list of diagnostic camera names (default all)"},
+              "preview": {"type": "str", "help": "camera name: also write a Workbench solid preview of that build"},
+              "pct": {"type": "int", "default": 25}, "step": {"type": "int", "default": 3}},
+      cost="cpu_heavy", artifacts=("output/multiangle/report.json", "output/multiangle/report.md"),
+      example="python -m studio tools run qc.multiangle --project ep1 --preview orbit")
+def qc_multiangle(project, cameras, preview, pct, step):
+    import copy
+    import shutil
+    import tempfile
+
+    import make as M
+    from engine import qa_rules as QA
+    pr = proj(project)
+    plan0 = plan_of(pr)
+    names = [c["name"] for c in plan0["characters"] if c.get("rig") and not c.get("cat")]
+    cams = _ma_cameras(plan0, names)
+    if cameras:
+        want = [c.strip() for c in cameras.split(",") if c.strip()]
+        cams = {k: v for k, v in cams.items() if k in want}
+    outd = pr.dir / "output" / "multiangle"
+    outd.mkdir(parents=True, exist_ok=True)
+    tmp = Path(tempfile.mkdtemp(prefix=f"multiangle_{pr.id}_", dir=str(ROOT / "cache")))
+    t0 = time.time()
+    runs, per, errors = {}, {}, {}
+    try:
+        for nm, keys in cams.items():
+            p2 = copy.deepcopy(plan0)
+            p2["camera"] = keys
+            p2["solver_kamera"] = False
+            p2["komposisi_kamera"] = False
+            p2["cam_shakes"] = []
+            p2["audience"] = plan0.get("audience") or plan0["camera"][0][1]     # physical, production audience point
+            p2["chars_dir"] = str(pr.dir / "build" / "chars")
+            d = tmp / nm
+            d.mkdir()
+            (d / "plan.json").write_text(json.dumps(p2))
+            r = subprocess.run([M.blender(), "-b", "-P", str(ROOT / "engine/blender_build.py"), "--", str(d / "plan.json"),
+                                str(d / "scene.blend"), f"multiangle_{nm}"], capture_output=True, text=True, env=M.GPU_ENV,
+                               timeout=900)
+            if "SCENE_OK" not in r.stdout:
+                errors[nm] = "build failed: " + (r.stdout + r.stderr)[-400:]
+                continue
+            env = dict(M.GPU_ENV, PREFLIGHT_KEEP_SAMPLES="1")
+            r = subprocess.run([M.blender(), "-b", str(d / "scene.blend"), "-P", str(ROOT / "scripts/dev/preflight_geom.py"),
+                                "--", str(d / "pf.json")], capture_output=True, text=True, env=env, timeout=900)
+            if not (d / "pf.json").exists():
+                errors[nm] = "preflight failed: " + (r.stdout + r.stderr)[-400:]
+                continue
+            pf = json.loads((d / "pf.json").read_text())
+            runs[nm] = pf
+            (outd / "runs").mkdir(exist_ok=True)                    # kept (gzip) for diagnosis and fixtures
+            import gzip
+            with gzip.open(outd / "runs" / f"{nm}.json.gz", "wt") as fh:
+                json.dump(pf, fh, separators=(",", ":"))
+            cover = {}
+            for ch, recs in pf["samples"].items():
+                for x in recs:
+                    o = x.get("orient")
+                    if x["hidden"] or not o:
+                        continue
+                    k = f"{o[2]} -> {x.get('drawing')}"
+                    cover.setdefault(ch, {}).setdefault(k, 0)
+                    cover[ch][k] += 1
+            elev = [x.get("cam_elev") for recs in pf["samples"].values() for x in recs if x.get("cam_elev") is not None]
+            per[nm] = {"status": pf["summary"]["status"],
+                       "fail": sorted({f["check"] for f in pf["findings"] if f["status"] == "FAIL"}),
+                       "warn": sorted({f["check"] for f in pf["findings"] if f["status"] == "WARN"}),
+                       "findings": [{k: f[k] for k in ("check", "status", "character", "object", "action", "frames", "value")}
+                                    for f in pf["findings"] if f["status"] == "FAIL" or f["check"] in (
+                                        "view_unsupported", "camera_elevation", "sprite_pop", "face_feature_jump",
+                                        "turn_foot_drift", "limb_swap", "limb_discontinuity", "view_orientation")][:60],
+                       "coverage": cover, "elevation_deg": [round(min(elev), 1), round(max(elev), 1)] if elev else None}
+            if preview and nm == preview:
+                subprocess.run([M.blender(), "-b", str(d / "scene.blend"), "--python", str(ROOT / "studio/backends/bl_solid.py"),
+                                "--", str(outd / f"solid_{nm}"), "1", str(plan0["end"]), str(pct), str(step)],
+                               capture_output=True, text=True, env=dict(M.GPU_ENV, SOLID_HIDE_OCCLUDERS="1"), timeout=900)
+        inv = _ma_compare(runs, {**QA.GEO}) if len(runs) >= 2 else {}
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    dt = time.time() - t0
+    Ledger(pr).record("qc.multiangle", "cpu_heavy", dt)
+    G = QA.GEO
+    res = result("qc.multiangle", pr, artifacts=[rel(outd / "report.json"), rel(outd / "report.md")],
+                 resource_usage={"wall_seconds": round(dt, 1), "location": "local", "rendered_frames": 0,
+                                 "builds": len(runs)})
+    for nm, e in errors.items():
+        res.add(Finding("multiangle:build", "NOT_TESTED", "MINOR", f"{nm}: {e}"))
+    for nm, d in per.items():
+        # diagnostic cameras are hypothetical: their defects are REPORTED before production (WARN, with the FAIL
+        # checks named), they do not block a production that never uses that angle; camera-invariance breaks below
+        # (the physical scene changing with the camera) are FAIL
+        st = "WARN" if (d["fail"] or d["warn"]) else "PASS"
+        res.add(Finding(f"multiangle:{nm}", st, SEV[st], f"{nm} (diagnostic camera): preflight {d['status']}; FAIL "
+                        f"checks {d['fail'] or '-'}; WARN {d['warn'] or '-'}", kind="measured", data=d))
+    if inv:
+        for key, lim, why in (("heading_max_deg", 0.5, "physical heading changes with the camera"),
+                              ("root_max_m", 0.005, "character position changes with the camera"),
+                              ("prop_max_m", 0.02, "interaction / prop path changes with the camera")):
+            st = "FAIL" if inv[key] > lim else "PASS"
+            res.add(Finding(f"multiangle:invariance_{key}", st, SEV[st], f"{key} {inv[key]} (limit {lim}) across "
+                            f"{len(runs)} cameras" + (f" -- {why} at {inv['where'].get(key.split('_')[0])}" if st == "FAIL" else ""),
+                            kind="measured"))
+        fm = inv["foot_max_m"]
+        # WARN at most: the drawn foot of a seated / rising card is placed on the camera-facing card, so its floor
+        # point depends on the camera (2.5D limitation, KNOWN_LIMITATIONS) -- measured and reported, never PASSed
+        st = "WARN" if fm > G["foot_mismatch_warn"] else "PASS"
+        res.add(Finding("multiangle:invariance_standing_feet", st, SEV[st],
+                        f"standing-foot floor point varies {fm} m across cameras (2.5D: the drawn foot is on the "
+                        f"camera-facing card; limit {G['foot_mismatch_warn']}) at {inv['where'].get('foot')}", kind="measured"))
+    unsup = {}
+    for nm, d in per.items():
+        for ch, cov in d["coverage"].items():
+            for k, n in cov.items():
+                cls = k.split(" -> ")[0]
+                if cls == "rear_3q" or (cls == "side" and not k.endswith("-> s")):
+                    unsup.setdefault(k, set()).add(nm)
+        if d["elevation_deg"] and max(abs(v) for v in d["elevation_deg"]) > G["elev_warn"]:
+            unsup.setdefault(f"camera elevation {d['elevation_deg']} deg", set()).add(nm)
+    for k, v in sorted(unsup.items()):
+        res.add(Finding("multiangle:unsupported", "WARN", "MINOR", f"NOT_SUPPORTED / approximate: {k} (cameras: "
+                        f"{', '.join(sorted(v))}) -- reported before production", kind="measured"))
+    rep = {"project": pr.id, "cameras": {k: {"keys": len(v)} for k, v in cams.items()}, "per_camera": per,
+           "invariance": inv, "unsupported": {k: sorted(v) for k, v in unsup.items()}, "errors": errors,
+           "wall_seconds": round(dt, 1)}
+    (outd / "report.json").write_text(json.dumps(rep, indent=1))
+    md = [f"# Multi-angle preflight: {pr.id}", "", f"{len(runs)} diagnostic builds, {round(dt)} s, 0 frames rendered.", "",
+          "| camera | preflight | FAIL checks | WARN checks | elevation |", "|---|---|---|---|---|"]
+    for nm, d in per.items():
+        md.append(f"| {nm} | {d['status']} | {', '.join(d['fail']) or '-'} | {', '.join(d['warn']) or '-'} | {d['elevation_deg']} |")
+    md += ["", "## Camera invariance", "", "```", json.dumps(inv, indent=1), "```", "", "## Unsupported / approximate", ""]
+    md += [f"- {k}: {', '.join(sorted(v))}" for k, v in sorted(unsup.items())] or ["- none"]
+    (outd / "report.md").write_text("\n".join(md) + "\n")
+    res.summary = f"multi-angle preflight on {len(runs)} diagnostic cameras ({round(dt)} s, 0 frames rendered)"
+    return res.finish_qc()
+
+
+# ------------------------------------------------------------------ mobile safe areas (2026-11-29)
+def _safe_inputs(pr, plan, pf):
+    acts = {c["name"]: [(a["f0"], a.get("f1", a["f0"] + 48), a["type"]) for a in c.get("rig_acts", [])]
+            for c in plan["characters"] if c.get("rig")}
+    for h in ((_load_json(pr.dir / "build" / "interaksi.json") or {}).get("pegangan") or []):   # grips = hands at work
+        if isinstance(h, dict) and h.get("tokoh") and h.get("f0") is not None:
+            acts.setdefault(h["tokoh"], []).append((h["f0"], h.get("f1", h["f0"] + 24), "hold"))
+    # hero objects: props that actually MOVE in the world (handled / carried); animated-but-static set pieces are not
+    hero = {}
+    for pn, path in (pf.get("props_screen") or {}).items():
+        w = list(((pf.get("props_world") or {}).get(pn) or {}).values())
+        if w and max(math.dist(w[0], q) for q in w) > 0.05:
+            hero[pn] = path
+    return acts, hero
+
+
+def _load_json(p):
+    try:
+        return json.loads(Path(p).read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def _device_sheet(images, cfg, pf, out, findings, views_sel=("9:16 fit", "9:19.5 fit", "9:20 fill", "9:21 fill")):
+    """device-preview overlays on EXISTING stills / solid frames: each image shown as it appears on each phone (fit:
+    letterboxed; fill: centre-cropped), platform overlay zones shaded, head boxes green (safe) / red (FAIL there)"""
+    from PIL import Image, ImageDraw
+    from engine import safe_area as SA
+    vws = {f"{v['device']} {v['mode']}": v for v in SA.views(cfg)}
+    sel = [vws[k] for k in views_sel if k in vws]
+    PH = 640                                                     # phone height (px) in the sheet
+    bad = {}
+    for fd in findings:
+        if fd["status"] == "FAIL" and fd["part"] == "face":
+            for a, b in fd["frames"]:
+                for f in range(a, b + 1):
+                    bad.setdefault((fd["view"].split(" ")[0] + " " + fd["view"].split(" ")[1], f), set()).add(fd["subject"])
+    rows = []
+    for path, f in images:
+        im = Image.open(path).convert("RGB")
+        cells = []
+        for vw in sel:
+            pw = int(round(PH / vw["hw"]))
+            ph = Image.new("RGB", (pw, PH), (18, 18, 22))
+            if vw["mode"] == "fill" and vw["hw"] > SA.VIDEO_HW:
+                vw_px = int(round(PH * 9 / 16)); vid = im.resize((vw_px, PH)); ph.paste(vid, ((pw - vw_px) // 2, 0))
+                to = lambda u, v: ((pw - vw_px) / 2 + u * vw_px, v * PH)                       # noqa: E731
+            else:
+                vh = int(round(pw * 16 / 9)); vid = im.resize((pw, vh)); ph.paste(vid, (0, (PH - vh) // 2))
+                to = lambda u, v: (u * pw, (PH - vh) / 2 + v * vh)                             # noqa: E731
+            ov = Image.new("RGBA", ph.size, (0, 0, 0, 0)); d = ImageDraw.Draw(ov)
+            for zn, zones in (cfg["platform"].get("variants") or {}).items():
+                if zn != "default":
+                    continue
+                for k, (a, b, c, e) in zones.items():
+                    d.rectangle([a * pw, b * PH, c * pw, e * PH], fill=(255, 60, 60, 70), outline=(255, 90, 90, 200))
+            vname = f"{vw['device']} {vw['mode']}"
+            for ch, fr in (pf.get("screen") or {}).items():
+                sc = fr.get(str(f)) or fr.get(f)
+                if sc and sc.get("head"):
+                    h = sc["head"]
+                    col = (255, 40, 40, 255) if ch in bad.get((vname, f), ()) else (60, 230, 90, 255)
+                    d.rectangle([*to(h[0], h[1]), *to(h[2], h[3])], outline=col, width=3)
+            ph = Image.alpha_composite(ph.convert("RGBA"), ov).convert("RGB")
+            ImageDraw.Draw(ph).text((6, 6), f"{vname}  f{f}", fill=(255, 255, 255))
+            cells.append(ph)
+        W = sum(c.width for c in cells) + 12 * (len(cells) + 1)
+        row = Image.new("RGB", (W, PH + 24), (40, 40, 46)); x = 12
+        for c in cells:
+            row.paste(c, (x, 12)); x += c.width + 12
+        rows.append(row)
+    if not rows:
+        return None
+    sheet = Image.new("RGB", (max(r.width for r in rows), sum(r.height for r in rows)), (40, 40, 46)); y = 0
+    for r in rows:
+        sheet.paste(r, (0, y)); y += r.height
+    out.parent.mkdir(parents=True, exist_ok=True)
+    sheet.save(out)
+    return out
+
+
+@tool("qc.safe_area", "Mobile adaptive composition: evaluate EVERY frame of the current build on every device viewport "
+      "(9:16 .. 9:21, fit and centre-crop fill) against the platform overlay profile (platforms/<id>.yaml, all app "
+      "variants): faces, working hands (point / hold / give ...), hero objects (moving props) and subtitles vs the "
+      "visible crop and the UI zones, plus subjects leaving the safe area during a shot. Reuses the zero-render "
+      "preflight's screen-space projection (no render). Optional device-preview overlay sheet from existing stills",
+      inputs={"project": PROJECT, "platform": {"type": "str", "help": "platform profile id (default: the plan's)"},
+              "images": {"type": "str", "help": "glob of existing stills / solid frames named *_NNNN.png for the "
+                         "device-preview sheet (e.g. 'build/still_raw/*.png'); none = no sheet"},
+              "preflight": {"type": "str", "help": "use this preflight json instead of the current build's"}},
+      cost="cpu_light", artifacts=("output/safe_area/report.json", "output/safe_area/device_preview.png"),
+      example="python -m studio tools run qc.safe_area --project ep1 --images 'build/still_raw/*.png'")
+def qc_safe_area(project, platform, images, preflight):
+    import glob
+    import re
+    from engine import safe_area as SA
+    pr = proj(project)
+    plan = plan_of(pr)
+    if preflight:
+        pf, dt = json.loads(Path(preflight).read_text()), 0.0
+        plan = _load_json(Path(preflight).parent / "plan.json") or plan
+    else:
+        pf, dt = _geometry(pr)
+    plat = platform or (plan.get("safe_area") or {}).get("platform") or "youtube_shorts"
+    cfg = SA.load(plat)
+    outd = pr.dir / "output" / "safe_area"
+    outd.mkdir(parents=True, exist_ok=True)
+    res = result("qc.safe_area", pr, artifacts=[rel(outd / "report.json")],
+                 resource_usage={"wall_seconds": round(dt, 1), "location": "local", "rendered_frames": 0})
+    if not pf.get("screen"):
+        res.add(Finding("safe_area", "NOT_TESTED", "MAJOR", "preflight has no screen-space points (old preflight "
+                        "script): run qc.geometry --refresh true"))
+        return res.finish_qc()
+    acts, props = _safe_inputs(pr, plan, pf)
+    ass = (Path(preflight).parent / "captions.ass") if preflight else (pr.dir / "build" / "captions.ass")
+    subs = SA.subtitle_boxes(ass.read_text(), fps=plan.get("fps", 24)) if ass.exists() and ass.stat().st_size else None
+    cuts = [s["f0"] for s in plan.get("shots", [])] or [1]
+    fs = SA.evaluate(pf["screen"], cfg, acts=acts, props=props, subs=subs or [], cuts=cuts)
+    for fd in fs:
+        fr = [fd["frames"][0][0], fd["frames"][-1][1]]
+        runs = ", ".join(f"{a}-{b}" if a != b else f"{a}" for a, b in fd["frames"][:6]) + (" ..." if len(fd["frames"]) > 6 else "")
+        res.add(Finding(f"safe_area:{fd['check']}", fd["status"], SEV[fd["status"]],
+                        f"{fd['subject']} {fd['part']} -- {fd['view']}: f{runs} (worst {fd['value']}) -- {fd['root_cause']}",
+                        frames=fr, kind="measured", data=fd))
+    if subs is None:
+        res.add(Finding("safe_area:subtitles", "NOT_TESTED", "MINOR", "no build/captions.ass (subtitles stage not run)"))
+    checks = ("device_crop", "overlay_occlusion", "subtitle_clip", "subtitle_overlay")
+    for c in checks:
+        if not any(fd["check"] == c for fd in fs) and not (c.startswith("subtitle") and subs is None):
+            res.add(Finding(f"safe_area:{c}", "PASS", "INFO", f"{c}: PASS on {len(SA.views(cfg))} device views, "
+                            f"{sum(len(v) for v in pf['screen'].values())} character-frames", kind="measured"))
+    sheet = None
+    if images:
+        imgs = []
+        for p in sorted(glob.glob(str(pr.dir / images) if not images.startswith("/") else images)):
+            m = re.search(r"(\d+)\.png$", p)
+            if m:
+                imgs.append((p, int(m.group(1))))
+        step = max(1, len(imgs) // 6)
+        sheet = _device_sheet(imgs[::step][:6], cfg, pf, outd / "device_preview.png", fs)
+        if sheet:
+            res.artifacts.append(rel(sheet))
+    rep = {"project": pr.id, "platform": plat, "protect_up_to": cfg.get("protect_up_to"),
+           "views": [f"{v['device']} {v['mode']}" + ("" if v["protected"] else " (report only)") for v in SA.views(cfg)],
+           "safe": SA.plan_safe(plat), "subtitle_boxes": subs, "findings": fs}
+    (outd / "report.json").write_text(json.dumps(rep, indent=1))
+    nf = sum(1 for f in fs if f["status"] == "FAIL")
+    res.summary = f"safe areas ({plat}): {nf} FAIL / {len(fs) - nf} WARN groups over {len(SA.views(cfg))} device views"
+    return res.finish_qc()

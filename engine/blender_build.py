@@ -198,6 +198,9 @@ rigs = []
 for c in plan["characters"]:
     if c.get("rig"):
         rigs.append(bl_rig.Rig(c, chars_dir / c["name"], cam, env["emisi_tokoh"], env.get("tokoh_look")).build())
+        # physical 'face the audience' point (camera-independent heading for facing None): plan 'audience' or the
+        # first plan camera position (diagnostic camera builds keep the production audience point)
+        rigs[-1].audience = (plan.get("audience") or (plan["camera"][0][1] if plan.get("camera") else None))
         char_pos.append(tuple(c["loc"][0][1:]))
         continue
     root = B.empty(c["name"], c["loc"][0][1:])

@@ -12,6 +12,9 @@ Tools: `audio.generate`, `audio.mix`, `audio.inspect`, `subtitle.generate`, `vid
 - Music moods: warm, happy, tense, mystery, none -- synthesized procedurally in engine/audio.py (project-original,
   no third-party music). Ambience (also synthesized): city, rain, birds,
   crickets, crowd, traffic. SFX on cues.
-- Subtitles: word-highlight ASS, burned at assembly; position/size/max_words in production.yaml subtitles.
+- Subtitles: word-highlight ASS, burned at assembly; position/size/max_words in production.yaml subtitles. `position`
+  is px from the bottom, or a fraction <= 1 of the height from the top (0.72 used to be truncated to 0 px). With a
+  platform (style default youtube_shorts) the margins keep every line above the bottom UI, left of the action rail
+  and inside the 9:21 crop; check with `qc.safe_area` (subtitle_clip / subtitle_overlay, FAIL on any device).
 - `video.assemble` refuses frames from another build (provenance); `video.export` writes deliveries/ with checksum.
 - Never upload/publish; deliver files to the user.

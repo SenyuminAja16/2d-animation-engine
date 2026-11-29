@@ -41,8 +41,40 @@ for m in bpy.data.materials:
     t = N.new("ShaderNodeTexImage")              # environment: one neutral solid (the active image node is what
     t.image = grey                               # Workbench TEXTURE mode shows; the node is not linked -> Eevee unchanged)
     N.active = t
+# SOLID_HIDE_OCCLUDERS=1 (diagnostic cameras, qc.multiangle --preview): per frame, set pieces on the line of sight
+# from the camera to each character's head / chest / feet are hidden (walls, shelves), so a diagnostic orbit outside
+# the room still shows the characters. Never used for production previews.
+HIDE = os.environ.get("SOLID_HIDE_OCCLUDERS") == "1"
+roots = [o for o in bpy.data.objects if o.get("orient") is not None]
+owned = set()
+for r_ in roots:
+    st_ = [r_]
+    while st_:
+        o_ = st_.pop(); owned.add(o_.name); st_.extend(o_.children)
+hidden_now = []
 for f in range(f0, f1 + 1, step):
     sc.frame_set(f)
+    for o_ in hidden_now:
+        o_.hide_render = o_.hide_viewport = False
+    hidden_now = []
+    if HIDE and sc.camera:
+        from mathutils import Vector
+        cpos = sc.camera.matrix_world.translation
+        for r_ in roots:
+            base = r_.matrix_world.translation
+            for dz in (0.15, 0.8, 1.4):
+                tgt = base + Vector((0, 0, dz))
+                for _ in range(6):
+                    dg = bpy.context.evaluated_depsgraph_get()
+                    d = tgt - cpos
+                    hit, loc, _n, _i, ob, _m = sc.ray_cast(dg, cpos, d.normalized(), distance=max(0.0, d.length - 0.3))
+                    if not hit or ob is None or ob.name in owned:
+                        break
+                    orig = bpy.data.objects.get(ob.name)
+                    if orig is None or orig.hide_viewport:
+                        break
+                    orig.hide_render = orig.hide_viewport = True
+                    hidden_now.append(orig)
     sc.render.filepath = os.path.join(out, f"f_{f:04d}.png")
     bpy.ops.render.render(write_still=True)
 print("BL_SOLID_OK", (f1 - f0) // step + 1)

@@ -174,7 +174,7 @@ for c in chars:
     walking = c.get("walking") or []
     if isinstance(walking, str):
         walking = json.loads(walking)
-    layers = {k: O.get(f"{n}_{k}") for k in ("badan", "badan_q", "badan_s", "lengan_utuh_kiri", "lengan_utuh_kanan",
+    layers = {k: O.get(f"{n}_{k}") for k in ("badan", "badan_q", "badan_s", "badan_y25", "badan_y50", "badan_y75", "lengan_utuh_kiri", "lengan_utuh_kanan",
                                               "kaki_utuh_kiri", "kaki_utuh_kanan", "kaki_sit", "lutut_sit", "lutut_sit_q")}
     backs = [o for o in O if o.name.startswith(f"{n}_belakang")]
     legs_vis = [o for o in O if o.name.startswith((f"{n}_kaki_", f"{n}_lutut_sit", f"{n}_sepatu_")) and o.type in ("MESH", "CURVE")
@@ -184,7 +184,14 @@ for c in chars:
         _wf = json.loads(O[n].get("walk_feet") or "{}")
     except (TypeError, ValueError):
         _wf = {}
-    rigdat[n] = dict(walk_feet=_wf, root=O[n], pres=O.get(f"presentasi_{n}"), mir=O.get(f"cermin_{n}"), pel=O.get(f"panggul_{n}"),
+    try:
+        _or = json.loads(O[n].get("orient") or "{}")
+        _osup = json.loads(O[n].get("orient_support") or "{}")
+    except (TypeError, ValueError):
+        _or, _osup = {}, {}
+    eyes_planes = [O[x] for x in owned[n] if O[x].name.startswith(f"{n}_mata_")]
+    rigdat[n] = dict(orient=_or, eyes_planes=eyes_planes,
+                     walk_feet=_wf, root=O[n], pres=O.get(f"presentasi_{n}"), mir=O.get(f"cermin_{n}"), pel=O.get(f"panggul_{n}"),
                      waist=O.get(f"pinggang_{n}"), head=O.get(f"kepala_{n}"), j=j, layers=layers, backs=backs,
                      legs_vis=legs_vis, planes=planes, sole=sole, u=u)
     for s_ in sits:                                               # the seat's own parts = intended contact while sitting
@@ -200,7 +207,8 @@ for c in chars:
                             "rig_meta": {k: meta.get(k) for k in ("canvas", "neck", "foot_y", "crops_head", "head")},
                             "crop_head": (meta.get("crops") or {}).get("kepala"), "crop_body": (meta.get("crops") or {}).get("badan"),
                             "neck_y": (meta.get("neck") or [0, 0])[1], "hip_y": lg.get("hip", [0, 0])[1],
-                            "foot_y": meta.get("foot_y")}
+                            "foot_y": meta.get("foot_y"), "turn_metrics": meta.get("turn_metrics"),
+                            "orient_support": _osup, "directional": bool(meta.get("yaw_steps"))}
 
 
 def local(mir_inv, o):
@@ -235,7 +243,19 @@ def centreline(o, mir_inv):
     return pts[::3]
 
 
+# moving props (baked by the interaction Director): their distance to the nearest visible hand per frame
+props = [(o.name, o) for o in O if o.name not in char_objs and o.type in ("MESH", "EMPTY") and o.parent is None
+         and o.animation_data and o.animation_data.action and not o.name.lower().startswith(("cam", "bayangan", "kabut"))][:24]
 samples = {n: [] for n in rigdat}
+props_world = {pn: {} for pn, _ in props}                         # world prop path (qc.multiangle: camera invariance)
+props_screen = {pn: {} for pn, _ in props}                        # video-fraction prop centres (qc.safe_area)
+screen = {n: {} for n in rigdat}                                  # semantic screen points per frame (qc.safe_area)
+
+
+def uv(p):
+    """world point -> video fraction (u right, v down) + depth (behind the camera: z < 0)"""
+    v = world_to_camera_view(sc, cam, p)
+    return [round(v.x, 4), round(1 - v.y, 4), round(v.z, 3)]
 boxes = {n: {} for n in rigdat}
 prev_phys = {n: None for n in rigdat}
 for f in range(f_a, f_b + 1):
@@ -249,10 +269,20 @@ for f in range(f_a, f_b + 1):
         lay = R["layers"]
         vis = {k: bool(o is not None and not o.hide_render) for k, o in lay.items()}
         back = any(not o.hide_render for o in R["backs"])
-        hidden = not (back or vis["badan"] or vis["badan_q"] or vis["badan_s"])
-        view = "back" if back else ("q" if (vis["badan_q"] or vis["badan_s"]) else "front")
+        dkeys = [k for k in ("badan", "badan_y25", "badan_y50", "badan_y75", "badan_q", "badan_s") if vis.get(k)]
+        hidden = not (back or dkeys)
+        view = "back" if back else ("q" if (vis["badan_q"] or vis["badan_s"] or vis.get("badan_y50") or vis.get("badan_y75")) else "front")
         rec = {"f": f, "hidden": hidden, "view": view, "mirror": round(mir.scale.x, 3),
-               "pres_k": round(R["pres"].scale.x, 4) if R["pres"] else 1.0, "limb_vis": {}, "j": {}, "ang": {}}
+               "pres_k": round(R["pres"].scale.x, 4) if R["pres"] else 1.0, "limb_vis": {}, "j": {}, "ang": {},
+               # camera-aware directional QC (2026-11-29): visible drawing, eye layer, physical heading / relative
+               # angle / direction class / drawing name (engine 'orient'), camera elevation over the head
+               "drawing": "back" if back else ((dkeys[0].split("_", 1)[1] if "_" in dkeys[0] else "front") if dkeys else None),
+               "eyes": next((o.name[len(n) + 1:] for o in R["eyes_planes"] if not o.hide_render), None),
+               "orient": R["orient"].get(str(f))}
+        if R["head"] is not None and not hidden:
+            hp = R["head"].matrix_world.translation
+            cpos = cam.matrix_world.translation
+            rec["cam_elev"] = round(math.degrees(math.atan2(cpos.z - hp.z, math.hypot(cpos.x - hp.x, cpos.y - hp.y))), 2)
         for (kind, sd), objs in R["j"].items():
             key = f"{kind}{sd:+d}"
             rec["j"][key] = [local(mir_inv, o) if o is not None else None for o in objs]
@@ -316,8 +346,25 @@ for f in range(f_a, f_b + 1):
                     pts[f"knee{sd:+d}"] = phys(R, kn.matrix_world.translation)
                 if an is not None:
                     pts[f"foot{sd:+d}"] = phys(R, an.matrix_world.translation) + Vector((0, 0, -0.5 * R["sole"]))
+            jw = {}
+            for sd in (-1, 1):
+                el, wr = R["j"][("arm", sd)][1], R["j"][("arm", sd)][2]
+                if wr is not None and rec["limb_vis"].get(f"lengan_utuh_{SIDE[sd]}"):
+                    pts[f"hand{sd:+d}"] = phys(R, wr.matrix_world.translation)
+                    jw[f"arm{sd:+d}"] = [[round(v, 4) for v in phys(R, o.matrix_world.translation)] for o in (el, wr) if o is not None]
+            rec["jw"] = jw
+            pd = {}
+            for pn, po in props:
+                q = po.matrix_world.translation
+                if (q.xy - root.matrix_world.translation.xy).length > 0.9:
+                    continue
+                ds = [round((q - wr.matrix_world.translation).length, 4) for sd in (-1, 1)
+                      if (wr := R["j"][("arm", sd)][2]) is not None and rec["limb_vis"].get(f"lengan_utuh_{SIDE[sd]}")]
+                if ds:
+                    pd[pn] = min(ds)
+            rec["prop_d"] = pd
             for part, p in pts.items():
-                r = 0.14 if part in ("pelvis", "chest") else (0.1 if part == "head" else 0.05)
+                r = 0.14 if part in ("pelvis", "chest") else (0.1 if part == "head" else (0.04 if part.startswith("hand") else 0.05))
                 h = env_near(p, r)
                 if h:
                     hits.append([part, h[0], round(h[1], 3)])
@@ -347,6 +394,23 @@ for f in range(f_a, f_b + 1):
                             xs.append(q[0]); ys.append(q[1])
             if xs:
                 boxes[n][f] = [round(max(0, min(xs))), round(max(0, min(ys))), round(min(RX, max(xs))), round(min(RY, max(ys)))]
+            # semantic screen points (mobile safe areas, 2026-11-29): head drawing box, eye centre, hands -- video
+            # fractions, so device crops and platform overlays are evaluated without rendering
+            scr = {}
+            hu = [uv(o.matrix_world @ v.co) for o in R["planes"] if not o.hide_render and o.type == "MESH"
+                  and o.name.startswith((f"{n}_kepala", f"{n}_rambut")) and len(o.data.vertices) <= 4 for v in o.data.vertices]
+            if hu:
+                scr["head"] = [min(q[0] for q in hu), min(q[1] for q in hu), max(q[0] for q in hu), max(q[1] for q in hu)]
+            eo = [o for o in R["eyes_planes"] if not o.hide_render]
+            if eo and len(eo[0].data.vertices) <= 4:              # centre of the eye layer's quad (not its pivot)
+                ev = [uv(eo[0].matrix_world @ v.co) for v in eo[0].data.vertices]
+                scr["eyes"] = [round(sum(q[0] for q in ev) / len(ev), 4), round(sum(q[1] for q in ev) / len(ev), 4)]
+            for sd in (-1, 1):
+                ch_ = [o for o in R["j"][("arm", sd)] if o is not None]
+                if ch_ and rec["limb_vis"] is not None:
+                    scr[f"hand{sd:+d}"] = uv(ch_[-1].matrix_world.translation)[:2]
+            rec["scr"] = scr
+            screen[n][f] = scr
             # leg silhouette in the rig's DRAWING frame (metres; camera, presentation and turn squash cancel), so a
             # seated-drawing <-> rig swap or a pose pop shows as a jump while camera moves do not
             lx, ly = [], []
@@ -371,6 +435,10 @@ for f in range(f_a, f_b + 1):
                 rec["legs_box"] = [round(min(lx), 4), round(min(ly), 4), round(max(lx), 4), round(max(ly), 4)]
         roots[n] = pr
         samples[n].append(rec)
+    for pn, po in props:
+        props_world[pn][f] = [round(v, 4) for v in po.matrix_world.translation]
+        if not po.hide_render:
+            props_screen[pn][f] = uv(po.matrix_world.translation)
     nn = list(roots)
     for i in range(len(nn)):
         for k in range(i + 1, len(nn)):
@@ -382,7 +450,8 @@ for f in range(f_a, f_b + 1):
 
 res = QA.geometry_findings(samples, ctx)
 out = {"tool": "preflight_geom", "frames": [f_a, f_b], "ctx": ctx, "summary": res["summary"], "findings": res["findings"],
-       "not_tested": res["not_tested"], "metrics": res["metrics"], "screen_boxes": boxes}
+       "not_tested": res["not_tested"], "metrics": res["metrics"], "screen_boxes": boxes, "props_world": props_world,
+       "props_screen": props_screen, "screen": screen}
 if os.environ.get("PREFLIGHT_KEEP_SAMPLES"):
     out["samples"] = samples
 open(out_path, "w").write(json.dumps(out, indent=1))

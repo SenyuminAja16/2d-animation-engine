@@ -2,7 +2,7 @@
 
 # Tool registry
 
-154 tools -- 19 deferred, 120 implemented, 15 unsupported.
+156 tools -- 19 deferred, 122 implemented, 15 unsupported.
 Machine-readable: `docs/studio/tools.json` or `python -m studio tools list --json`.
 
 Status: implemented = real operation; partial = real but limited (see limits); deferred = planned, returns NOT_SUPPORTED; unsupported = not possible with this style/backend, returns NOT_SUPPORTED.
@@ -207,10 +207,12 @@ Status: implemented = real operation; partial = real but limited (see limits); d
 | `qc.interaction` | implemented | free |  | Semantic interaction acceptance per critical window (handover reach, IK misses, giver/receiver contact, ownership transition, contact continuity, pick/put/drink/eat contact) from the engine's per-frame records; missing measurements are NOT_TESTED, never PASS |
 | `qc.lip_sync` | implemented | cpu_light |  | Dialogue timing: animation word events vs TTS timestamps and audio onsets. Perceptual lip-sync stays NOT_TESTED (needs a human/visual review) |
 | `qc.lip_sync_perceptual` | unsupported | free |  | Perceptual lip-sync scoring _Limits: needs a visual model/human; the studio reports NOT_TESTED, never PASS_ |
+| `qc.multiangle` | implemented | cpu_heavy |  | Multi-angle preflight (camera-aware 2.5D characters): rebuild the scene under diagnostic cameras (8 eye-level azimuths, high and low angle, a full orbit, a dolly and an over-the-shoulder, all tracking the cast) and run the zero-render geometric preflight on each, then check what must NOT depend on the camera (physical heading, positions, interaction paths, standing feet) and list every direction / elevation that has no supported drawing BEFORE production rendering. CPU builds only (nothing rendered unless --preview) |
 | `qc.occlusion` | implemented | cpu_heavy |  | Subject faces hidden by objects/characters/effects (ray cast + sprite alpha) and face-away checks |
 | `qc.provenance` | implemented | cpu_light |  | Frame provenance: every frame from the current build, chunk metadata + checksums intact |
 | `qc.report` | implemented | cpu_heavy |  | Run the QC levels whose inputs exist (checks listed by the style QC profile) and write the build-scoped report: every required check appears with its coverage, errors are NOT_TESTED, and a partial run never erases evidence of other checks of the same build |
 | `qc.review` | implemented | free | yes | Record a perceptual review verdict with archived evidence (immutable copy + SHA-256), reviewer identity and independence, scope frames and limitations |
+| `qc.safe_area` | implemented | cpu_light |  | Mobile adaptive composition: evaluate EVERY frame of the current build on every device viewport (9:16 .. 9:21, fit and centre-crop fill) against the platform overlay profile (platforms/<id>.yaml, all app variants): faces, working hands (point / hold / give ...), hero objects (moving props) and subtitles vs the visible crop and the UI zones, plus subjects leaving the safe area during a shot. Reuses the zero-render preflight's screen-space projection (no render). Optional device-preview overlay sheet from existing stills |
 | `qc.seating` | implemented | cpu_heavy |  | Seated characters: hips on the world seat surface (screen-measured), stool not cutting the sprite |
 | `qc.z_fighting` | implemented | cpu_heavy |  | Coplanar overlapping faces of different visible meshes (z-fighting candidates) -- Blender scan |
 

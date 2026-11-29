@@ -5,7 +5,7 @@ import math
 import random
 
 from .chars import uses_rig, variant_names
-from . import locations, performance, schedule, seats
+from . import locations, performance, safe_area, schedule, seats
 from .common import FPS, Cues, StoryError, frame, to_ms
 
 STEP_OUT = (21, 24, 0.30)   # after an anchored sit: step starts f1+21 (after the 18-frame rise), lasts 24 frames, clears the seat by 0.30 m
@@ -534,7 +534,10 @@ def build_plan(story, mode="full", seed=7):
             "cam_shakes": cam_shakes, "shots": shot_list, "dialogue": dialogue, "jadwal": sched_notes,
             "chars_dir": str(story.build / "chars"), "warnings": sorted(set(warnings)),
             # production flags read by blender_build (they were never propagated before 2026-11-28)
-            **{k: story.data[k] for k in ("solver_kamera", "komposisi_kamera") if k in story.data}}
+            **{k: story.data[k] for k in ("solver_kamera", "komposisi_kamera") if k in story.data},
+            # mobile adaptive composition (2026-11-29): platform safe area for the camera director (story 'platform';
+            # absent = legacy framing)
+            **({"safe_area": safe_area.plan_safe(story.data["platform"])} if story.data.get("platform") else {})}
 
 
 def blocks(p, t, pole, r=0.3):

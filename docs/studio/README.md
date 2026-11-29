@@ -13,6 +13,7 @@
 | [ACTION_CATALOG.md](ACTION_CATALOG.md) | Actions, compositions, fallbacks and cameras *(generated)* |
 | [QC_MATRIX.md](QC_MATRIX.md) | QC levels, checks, kinds and the delivery gate |
 | [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) | Engine, style and studio limits and their mitigations |
+| [DIRECTIONS_AND_DEVICES.md](DIRECTIONS_AND_DEVICES.md) | Directional turns, multi-angle preflight, mobile safe areas |
 | [BUDGET_AND_CACHE.md](BUDGET_AND_CACHE.md) | Budgets, modes, Colab policy, fingerprint frame reuse |
 | [VOICE.md](VOICE.md) | TTS provider and commercial-use status |
 | [BASELINE_INVENTORY.md](BASELINE_INVENTORY.md) | Phase 4.2 capability classification and the engine changes made |

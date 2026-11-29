@@ -35,6 +35,9 @@ Tool execution status is separate: OK, ERROR, NOT_SUPPORTED, BLOCKED_BUDGET or S
 | 2 | `qc.z_fighting` | Coplanar overlapping faces of different meshes | heuristic | cek_sebidang.py | scene |
 | 2 | `qc.continuity` | 180° line between a shot's two subjects across cuts; held-prop jumps > 25 cm at cuts | heuristic / automatic | plan.json + interaksi.json | plan (+ scene) |
 | 2 | `qc.foot_sliding` | Translation without a walk cycle | heuristic | plan.json | plan |
+| 2 | `qc.geometry` (directional additions, 2026-11-29) | sprite_pop, face_feature_jump, view_orientation, view_unsupported (WARN), camera_elevation, limb_swap (separated hands, physical arms), limb_discontinuity, turn_foot_drift, arm_sag, prop_detach | automatic | scripts/dev/preflight_geom.py + engine/qa_rules.py | scene |
+| 2 | `qc.safe_area` | Faces / working hands / moving hero props / subtitles vs device crop (9:16..9:21, fit + fill) and platform UI variants; subjects leaving the safe area | automatic (overlay zones are estimates) | engine/safe_area.py + preflight screen points | scene (+ captions) |
+| 2 | `qc.multiangle` | 13 diagnostic camera builds: per-camera preflight (WARN), camera invariance of heading / root / props (FAIL) and feet (WARN), unsupported directions / elevations | automatic | studio/tools/qc.py + preflight | plan (cpu_heavy) |
 | 3 preview | `render.contact_sheet` + `qc.review` | Readability, faces, staging, light, art direction | perceptual | Reviewer | stills |
 | 4 temporal | `qc.frames` | Completeness, readability, duplicated frames | automatic | qa_render.py | frames |
 | 4 | `qc.flicker` | Luma 2nd derivative per shot (global + tiles), excluding fades | heuristic | qa_kedip.py | frames/video |

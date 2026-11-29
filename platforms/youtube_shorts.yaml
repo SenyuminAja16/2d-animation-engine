@@ -1,0 +1,24 @@
+# YouTube Shorts overlay profile (2026-11-29). Zones are in SCREEN fractions (0..1, origin top-left) of the phone
+# screen area, NOT of the video. App versions and devices differ, so the profile keeps several VARIANTS; QC uses
+# their union (conservative envelope) for critical subjects and reports per variant. Values are measured-by-eye
+# estimates from current app layouts, configurable here -- never assumed identical across devices / versions.
+id: youtube_shorts
+title: YouTube Shorts
+variants:
+  default:
+    top_nav:      [0.00, 0.00, 1.00, 0.08]      # search / menu / camera icons
+    right_rail:   [0.83, 0.40, 1.00, 0.87]      # like / dislike / comments / share / remix / sound
+    bottom_info:  [0.00, 0.79, 0.83, 1.00]      # channel, subscribe, title, description, sound line
+    bottom_bar:   [0.00, 0.95, 1.00, 1.00]      # progress bar / home indicator
+  compact:
+    top_nav:      [0.00, 0.00, 1.00, 0.06]
+    right_rail:   [0.86, 0.46, 1.00, 0.86]
+    bottom_info:  [0.00, 0.83, 0.86, 1.00]
+    bottom_bar:   [0.00, 0.96, 1.00, 1.00]
+  expanded_description:
+    top_nav:      [0.00, 0.00, 1.00, 0.08]
+    right_rail:   [0.83, 0.40, 1.00, 0.87]
+    bottom_info:  [0.00, 0.70, 0.83, 1.00]      # title + 2-3 description lines open
+    bottom_bar:   [0.00, 0.95, 1.00, 1.00]
+# subtitles: inside the frame area left free by every variant, with a margin (screen fractions)
+subtitles: {margin: 0.03}

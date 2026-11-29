@@ -17,7 +17,9 @@ Tools: `character.presets`, `character.create`, `character.inspect`, `character.
   target; the head is NOT matched to the torso width, user correction 2026-11-29). `balanced_wide` (the earlier
   torso) exists only for comparison sheets; **slim** (larger head, 2026-11-28), **slender** (young-adult variant) and **chibi**
   (legacy v1.1) stay selectable. Production `character_proportions: balanced|slim|slender|chibi`, per cast member
-  `look: {proportions: chibi}`. `qc.geometry` measures them per character (`proportions`); a big curly/bun hairdo
+  `look: {proportions: chibi}`. Every rig also draws three in-between turn drawings (yaw 25 / 50 / 75 % between
+  front and 3/4: body, head, hair, ears, beard, hat, face features; front and 3/4 stay pixel-identical) used by the
+  camera-aware turn; `look: {putar: squash}` keeps the legacy squash turn. `qc.geometry` measures them per character (`proportions`); a big curly/bun hairdo
   can push head % up (WARN) -- report it, do not shrink the hair. Same face/hair/wardrobe drawings in both, so identities stay; anchors (mouth, eyes,
   hands, seat line) follow the profile automatically. Do not mix profiles in one scene unless the story asks for it.
 - Limbs (balanced/slim/slender): Style 01 default is **curve**: each arm/leg is ONE continuous Bezier ink stroke

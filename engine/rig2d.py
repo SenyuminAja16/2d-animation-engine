@@ -48,6 +48,15 @@ ELBOW = (16, 116)                    # siku relatif bahu (x dikali sisi)
 TURN_PX = 70                         # tampak 3/4: fitur wajah bergeser sekian px ke arah hadap
 PROFILE_SQUASH = 0.66                # tampak profil (Phase 4.1-B): badan lebih ramping lagi
 Q_SQUASH = 0.88                      # tampak 3/4: badan sedikit lebih ramping
+# Directional turn drawings (2026-11-29): intermediate yaws between front (0) and 3/4 (1). A turn plays these real
+# drawings (head, hair, ears, face, eyes, brows, mouth, body) in order instead of squashing a flat card through an
+# edge-on sliver. The ladder is generic: side (profile, 2) and rear drawings can be added as further steps.
+YAW_STEPS = (0.25, 0.5, 0.75)
+
+
+def yaw_sfx(t):
+    """layer suffix of an intermediate directional drawing (0.25 -> '_y25')"""
+    return f"_y{int(round(t * 100))}"
 SHOULDER_Q = {-1: (382, 760), 1: (610, 760)}
 SHOULDER_S = {-1: (452, 760), 1: (560, 760)}   # tampak profil (Phase 4.1-B): kedua bahu mendekati garis tengah badan ramping   # bahu pada tampak 3/4 (menghadap kanan layar; kiri = cermin)
 LOOK_PX = 30                         # geseran mata saat melirik
@@ -526,6 +535,30 @@ def draw_layers(sp):
         c = Canvas(); _face_part(c, brows=b, yo=yo, turn=1); L[f"alis_{b}_q"] = c
     for m in MOUTHS:
         c = Canvas(); _face_part(c, mouth=m, mustache=sp["kumis"], yo=yo, turn=1); L[f"mulut_{m}_q"] = c
+    # intermediate directional drawings front -> 3/4 (turn transitions): body narrows and shifts continuously
+    # toward the 3/4 body, head / hair / ears / face / hat are drawn at the yaw (chars.view_turn), every expression
+    # part exists at every step so a turn never changes eye size or expression at once
+    for t in YAW_STEPS:
+        k = yaw_sfx(t)
+        b_ = Canvas(); w = int(round(body.width * (1 - (1 - Q_SQUASH) * t)))
+        b_.im.paste(body.resize((w, body.height), C.Image.LANCZOS), ((body.width - w) // 2 + int(round(12 * t * C.S)), 0))
+        L["badan" + k] = b_
+        c = Canvas(); C.hair_and_head(c, sp, t)
+        if sp["hijab"] and t < 0.5:
+            c.shade(mask_fn=lambda d: (d.ellipse(C.P(HX - C.HR - 40, C.HY + 10 - C.HR - 45, HX + C.HR + 40, C.HY + 10 + C.HR + 45), fill=255),
+                                       d.polygon([(x * C.S, y * C.S) for x, y in [(230, 600), (770, 600), (800, 900), (200, 900)]], fill=255)),
+                    dx=int(round(70 - 130 * t)), dy=60, k=0.74, blur=16, light=0.15)
+        else:
+            c.shade(mask_fn=lambda d: d.ellipse(C.P(HX - C.HR, C.HY - C.HR, HX + C.HR, C.HY + C.HR), fill=255),
+                    dx=int(round(75 - 135 * t)), dy=70, k=0.72, blur=18, light=0.15)
+        C.hat(c, sp, turn=t); L["kepala" + k] = c
+        c = Canvas(); _face_part(c, blush=False, glasses=sp["kacamata"], yo=yo, detail={"kulit": sp["kulit"], "tua": sp["tua"], "skin_mask": C.skin_mask(sp, t)}, turn=t); L["wajah" + k] = c
+        for e in EYES:
+            c = Canvas(); _face_part(c, eyes=e, yo=yo, turn=t); L[f"mata_{e}{k}"] = c
+        for b in BROWS:
+            c = Canvas(); _face_part(c, brows=b, yo=yo, turn=t); L[f"alis_{b}{k}"] = c
+        for m in MOUTHS:
+            c = Canvas(); _face_part(c, mouth=m, mustache=sp["kumis"], yo=yo, turn=t); L[f"mulut_{m}{k}"] = c
     # tampak PROFIL (Phase 4.1-B, menghadap kanan layar): badan ramping, kepala & wajah profil; lengan = jalur 3/4
     s_ = Canvas(); w = int(body.width * PROFILE_SQUASH)
     s_.im.paste(body.resize((w, body.height), C.Image.LANCZOS), ((body.width - w) // 2 + 18 * C.S, 0)); L["badan_s"] = s_
@@ -711,12 +744,51 @@ def write(sp, out_dir):
             WRIST, HAND, ELBOW, SHOULDER, SHOULDER_Q, SHOULDER_S = keep
 
 
+TURN_DRAWINGS = ("", *(yaw_sfx(t) for t in YAW_STEPS), "_q", "_s")
+
+
+def _feature_metrics(im, blobs):
+    """drawing-frame metrics of one layer (canvas px, before the silhouette ring): alpha box [x0, y0, x1, y1] and, for
+    an eye layer, each eye blob [cx, cy, w, h] left to right (column runs of the alpha)"""
+    import numpy as np
+    a = np.asarray(im.getchannel("A")) > 128
+    if not a.any():
+        return None
+    S = C.S
+    ys, xs = np.nonzero(a)
+    out = {"box": [round(float(xs.min()) / S, 1), round(float(ys.min()) / S, 1), round(float(xs.max() + 1) / S, 1),
+                   round(float(ys.max() + 1) / S, 1)]}
+    if blobs:
+        cols = a.any(axis=0)
+        runs, x = [], 0
+        while x < len(cols):
+            if cols[x]:
+                x0 = x
+                while x < len(cols) and cols[x]:
+                    x += 1
+                runs.append([x0, x])
+            x += 1
+        merged = []
+        for r in runs:                                             # gaps < 6 canvas px belong to the same eye
+            if merged and r[0] - merged[-1][1] < 6 * S:
+                merged[-1][1] = r[1]
+            else:
+                merged.append(r)
+        eyes = []
+        for x0, x1 in merged:
+            rows = np.nonzero(a[:, x0:x1].any(axis=1))[0]
+            eyes.append([round((x0 + x1) / 2 / S, 1), round(float(rows.min() + rows.max() + 1) / 2 / S, 1),
+                         round((x1 - x0) / S, 1), round(float(rows.max() + 1 - rows.min()) / S, 1)])
+        out["eyes"] = eyes
+    return out
+
+
 def _write(sp, out_dir):
     out_dir.mkdir(parents=True, exist_ok=True)
     for old in out_dir.glob("*.png"):
         old.unlink()
     layers = draw_layers(sp)
-    crops = {}
+    crops, tm = {}, {}
     for n, c in layers.items():
         big = c.im if RES == C.S else c.im.resize((C.W * RES, C.H * RES), C.Image.LANCZOS)
         sil = (SIL.get(n) or next((v for k, v in SIL.items() if n.startswith(k + "_")), 0)) * (PROF or {}).get("sil", 1.0)
@@ -730,6 +802,9 @@ def _write(sp, out_dir):
         x1, y1 = min(big.width, bb[2] + pad), min(big.height, bb[3] + pad)
         x1, y1 = x0 + -(-(x1 - x0) // RES) * RES, y0 + -(-(y1 - y0) // RES) * RES
         big.crop((x0, y0, x1, y1)).save(out_dir / f"{n}.png", optimize=False, compress_level=3)
+        for key in TURN_DRAWINGS:                                  # per-drawing feature metrics (turn QC)
+            if n in (f"badan{key}", f"kepala{key}", f"mata_open{key}"):
+                tm.setdefault(key.lstrip("_") or "front", {})[n.split("_")[0]] = _feature_metrics(c.im, n.startswith("mata"))
         crops[n] = [x0 / RES, y0 / RES, x1 / RES, y1 / RES]
     meta = {"canvas": [C.W, C.H], "res": RES, "crops": crops, "elbow": ELBOW, "arm2": True, "turn_px": TURN_PX,
             "shoulder_q": {str(k): v for k, v in SHOULDER_Q.items()}, "shoulder_s": {str(k): v for k, v in SHOULDER_S.items()}, "shoulder": {str(k): v for k, v in SHOULDER.items()}, "neck": NECK, "hand": HAND,
@@ -738,6 +813,7 @@ def _write(sp, out_dir):
             "arm_width": [round(v * ARM_W, 1) for v in ARM_TAPER],
             "legs": {str(sd): {k: [round(v, 1) for v in pt] for k, pt in zip(("hip", "knee", "ankle"), _leg_geom(sd))}
                      for sd in (-1, 1)}, "leg_width": [round(v, 1) for v in _leg_w()], "leg3": True,
+            "yaw_steps": list(YAW_STEPS), "turn_metrics": tm,
             "look_px": LOOK_PX, "profile_px": _hk(C.PROFILE_EYE_X), "profile_mouth_px": _hk(C.PROFILE_MOUTH_X),
             "mouth": list(head_pt(MOUTH[0], MOUTH[1] + (30 if sp["hijab"] else 0))),
             "eye": list(head_pt(EYE[0], EYE[1] + (30 if sp["hijab"] else 0))), "sit_drop": SIT_DROP,
@@ -881,7 +957,7 @@ def _xf_taper(c):
 
 def _reshape(L):
     for n, c in L.items():
-        if n in ("badan", "badan_q", "badan_s"):
+        if n == "badan" or n.startswith("badan_"):                  # every view / directional drawing
             _xf(c, "body")
         elif n.startswith(("kepala", "wajah", "mata_", "alis_", "mulut_", "fx_peluit")):
             _xf(c, "head")

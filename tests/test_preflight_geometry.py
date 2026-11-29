@@ -111,7 +111,11 @@ class HistoricalRegressions(unittest.TestCase):
 
     def test_known_good_window(self):
         r = run(fixture("curve_good_idle"))
-        self.assertFalse([f for f in r["findings"] if f["status"] == "FAIL"], r["findings"])
+        # the window was "known-good" for the checks of its time; the extended pointing arm of that engine sagged into
+        # a U (independent review, f94-99 / f114), which arm_sag (2026-11-29) now detects -- the only FAIL allowed
+        fails = [f for f in r["findings"] if f["status"] == "FAIL"]
+        self.assertEqual({f["check"] for f in fails}, {"arm_sag"}, fails)
+        self.assertTrue(covers(fails, 114))
         for c in ("angular_limb", "joint_flip", "hyperflex", "limb_length", "foot_sliding", "turn_pop"):
             self.assertEqual(r["summary"][c], "PASS", c)
 

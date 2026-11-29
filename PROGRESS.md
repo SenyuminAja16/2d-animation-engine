@@ -1,54 +1,33 @@
-# PROGRESS: Targeted correction -- silhouette, motion and QC (stopped before the final render)
+# PROGRESS: directional turns, multi-angle cameras, mobile safe areas (stopped before the final render)
 
-Branch `studio-visual-overhaul`. Updated 2026-11-29. Continues the curved-character pass (same day) on top of
-9e429a4. Studio mode: development (engine baseline 658e6a35e622). Backup of the pre-correction tree:
-`output/checkpoints/curved_pre_torso_1730/`.
+Branch `studio-visual-overhaul`, on top of checkpoint 40af821. Updated 2026-11-29.
 - Free Coffee Tomorrow final render: **NOT STARTED**. 0 Colab minutes, no VM, no full video.
+- Details: docs/studio/DIRECTIONS_AND_DEVICES.md. Limits: docs/studio/KNOWN_LIMITATIONS.md (last section).
+- Evidence: output/turn_fix/README.md, output/safe_area/, projects/motion_check/output/multiangle/.
 
-## Done (measured on motion_check, build P4-04c5db2bec)
-- **Torso:** `balanced` ~79 % of the earlier width (`body_w` 0.95), 9 % taper toward the hem; head size, height,
-  torso height, legs, faces, hair, clothes unchanged; anchors recalculated. Head/torso width 1.35 (Omar), 1.43 (Sam).
-  The proportion check targets 1.2-1.5 (not 1:1).
-- **Limbs:** warm charcoal 76,64,60 (L* ~14 on the darkest set vs ~4.5 for the old ink), continuous curves, one
-  colour, no outline.
-- **Motion root causes fixed:**
-  - one-frame turns -> 5-frame squash at every mirror flip;
-  - arm swing-out f235 -> canvas arm channels swapped at the flip (NOT the Director): per-arm steps at the flip;
-  - flap during the rise -> gestures pause during sit/stand/walk transitions; eases span to the next changing key;
-  - standing inside the chair -> rise glide over planted feet, 14 cm past the seat front edge, then the step;
-  - walk foot slide / scissor -> world-planted feet projected through the camera, adaptive cadence, both-feet hip
-    solve, last step under the stop point, one hip-spacing formula for keys and planting.
-- **QC false negatives fixed:** `step_clear` on the real seat footprint (detects the old f232-247 at -22 cm),
-  `seat_clearance`, world foot lock (`foot_sliding`; screen px now supplementary), `foot_mismatch`, per-joint walk
-  `limb_pop`, depth-reprojected `qc.flicker --window` (camera motion is not flicker).
-- **Preflight:** 12 FAIL / 43 WARN -> 0 FAIL / 21 WARN on the motion checks (every frame, zero render); the new
-  `turn_edge_on` check then FAILs the two edge-on turns (see the review).
-- **Flicker:** f150-152 graded full-res: tile shift FAIL 12.0 % -> depth reprojection **PASS 5.3 %**. The island
-  residual is per-frame anti-aliasing jitter on high-contrast edges (no setting tested changes it; same-frame
-  repeat = 0). Filter 1.5 + clamp 3 kept; no threshold changed.
-- **Tests:** tests/test_motion_silhouette.py (11) + 3 new preflight tests + fixtures
-  (`curve_standing_in_chair`, `curve_edge_on_turn`, `plan/standup`).
+## Done
+1. **Directional turns** replace the squash/paper turn: yaw 25/50/75 % in-between drawings (front and 3/4
+   unchanged), a camera-independent physical heading, a camera-relative drawing ladder (one step per frame, flips
+   only on the symmetric front drawing), physical-limb identity across flips, pointing by body side, settle step.
+   Gesture fixes: no U-sag, slower pointing with clearance from the target, walk arm swing. The crouched walk is
+   NOT fixed (2 attempts, reverted).
+2. **Multi-angle**: `qc.multiangle` (13 diagnostic cameras). The physical heading, positions and prop paths are
+   identical across cameras. Direction support: front / front-3/4 supported, side partial (profile), rear-3/4
+   NOT_SUPPORTED, elevation > 35 deg WARN.
+3. **Mobile safe areas**: platforms/devices.yaml (9:16..9:21, fit + fill, protect up to 9:20),
+   platforms/youtube_shorts.yaml (3 app variants), safe-band framing in the camera director (pan -> tilt -> lens),
+   platform-safe subtitles, `qc.safe_area` + device-preview sheets. Fixed: `subtitles.position: 0.72` truncated to
+   0 px (Free Coffee Tomorrow subtitles sat under the platform UI).
+4. QC: 10 directional checks; false positives corrected (crossing hands, canvas-keyed feet, rear-3/4 profile);
+   regression fixtures from real defective builds; tests/test_directional_turns.py, tests/test_safe_area.py.
 
-## Remaining WARNs (see docs/studio/KNOWN_LIMITATIONS.md)
-- Turn squash moves planted feet 2-4 cm/frame for 3 frames (Omar f232-235).
-- Slightly crouched walk (stance knee 30-45 deg) and a knee re-flex at heel strike (Sam f30/49/68).
-- Walk arms mostly still in 3/4; hip-spacing ramp after a stop moves feet 1.25 cm once (Sam f78).
-
-## Independent review (qc-reviewer, recorded with qc.review): NOT ready for approval
-- **MAJOR / FAIL: edge-on card turns.** The 5-frame squash through 0.4 width reads as a paper flip (Omar f145-148,
-  f230-235). `turn_pop` missed it; the new `turn_edge_on` check FAILs it (fixture + test). Not repaired: needs your
-  choice of turn design (see the completion report).
-- PASS: torso (79 %); walk and planted feet (f13-30, stop f72-78); chair cleared in the top view (from f237).
-- WARN / MINOR: limb contrast moderate on the dark island; extended-arm U-sag (f94-99); fast gesture f90-95 and the
-  hand landing on the plant; Sam's turn f76-79 eye-size jump; front view f245 still reads ambiguous against the
-  chair; flicker not judged by eye.
-- `qc.geometry` on build P4-04c5db2bec: **FAIL** (turn_edge_on f147, f233), otherwise 0 FAIL / 21 WARN.
-
-## Evidence
-`output/motion_fix/` (README.md indexes it), `output/torso/silhouette_current_vs_corrected.png`.
-
-## Resources (this correction)
-- Local only, sequential Blender: 7 scene builds (107 s), 7 preflight extractions (~30 s), 2 solid previews
-  (131 s), 3 full-res stills (33 s), 4 Eevee border crops (22 s), 8 static island lab runs (~85 s), 5 Workbench
-  depth passes (~20 s), 2 review-camera solid runs (~30 s). About 8 minutes of local Blender in total.
-- Colab: 0. Remote CU: 0. Budgets unchanged.
+## Open (reported, not fixed)
+- Orbit through the front axis during a gesture: arm-ease hand jump (2 attempts used).
+- Free Coffee Tomorrow preflight FAIL: Sam f47 heel-strike limb_pop, Sam f228 hand jump 6.7 cm (limit 6).
+- Free Coffee Tomorrow safe area: Sam's pointing hand under the action rail in the custom shot 3 (f191-223), Priya's
+  held cup under the rail on 9:19.5/9:20 fill (f241-266), Sam's face 3-5 % cut at f81 on 9:18-9:20 fill.
+- Independent review (qc-reviewer, 6 verdicts, all WARN): turns much better than the squash (no paper card, no
+  ghosting); MAJOR: Priya profile -> 3/4 one-frame switch (Free Coffee Tomorrow f226 -> f227, no 3/4-profile
+  in-betweens); MAJOR: side views show a profile head on a front torso (pre-existing profile body); MINOR: Omar's
+  pocket flips at a front mirror flip, beard step f147 -> f148, seated feet slide, phone framing looks zoomed out.
+- Post-rise settle step slide (2 cm production, up to 13 cm from the side); seated turns move the feet.

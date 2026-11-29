@@ -493,7 +493,7 @@ GEO = {
     "speed_warn": 20.0, "speed_fail": 30.0, "accel_warn": 15.0,   # joint deg / frame, deg / frame^2
     # walking legs: a human knee peaks ~13 deg/frame at 30 fps; a stylised walk may double that -> pop above
     "walk_leg_speed_warn": 30.0, "walk_leg_speed_fail": 40.0, "walk_leg_accel_warn": 35.0,
-    "contact_r": {"pelvis": 0.14, "chest": 0.14, "head": 0.10}, "penetrate_frac": 0.6,   # < 60 % of the radius = inside
+    "contact_r": {"pelvis": 0.14, "chest": 0.14, "head": 0.10, "hand-1": 0.04, "hand+1": 0.04}, "penetrate_frac": 0.6,   # < 60 % of the radius = inside
     "pop_spike_m": 0.03,                                   # curve walk legs: joint speed above its neighbours' mean
     "pop_m": 0.06,                                         # leg silhouette jump in the drawing frame (m / frame)
     "float_warn": 0.025, "float_fail": 0.05,               # lowest sole above / below the ground (m)
@@ -509,6 +509,16 @@ GEO = {
     "slide_m_warn": 0.012, "slide_m_fail": 0.025,          # planted foot, world floor point per frame (m)
     "clear_m": 0.05,                                       # standing: feet at least 5 cm outside the seat footprint
     "foot_mismatch_warn": 0.03, "foot_mismatch_fail": 0.06,   # drawn stance foot vs declared plant point (m)
+    # camera-aware directional checks (2026-11-29)
+    "face_shift_warn": 0.25, "face_shift_fail": 0.40,     # eye centre jump per frame / front inter-eye distance
+    "face_size_warn": 0.10, "face_size_fail": 0.20,       # eye width / height change per frame (relative)
+    "elev_warn": 35.0, "elev_fail": 55.0,                 # camera elevation over the head (deg): card foreshortening
+    "turn_drift_warn": 0.03, "turn_drift_fail": 0.06,     # planted foot drift across a drawing change (m, +-4 frames)
+    "swap_m": 0.04,                                       # both hands moved > 2x this and the crossed match is 2x better
+    "limb_jump_m": 0.06,                                  # hand jump (minus root travel) on a drawing change (m / frame)
+    "sag_frac": 0.06, "reach_frac": 0.8,                  # extended arm: elbow below the shoulder-hand line (x arm length)
+    "prop_hold_m": 0.12, "prop_jump_m": 0.04,             # held prop leaves the hand by > 4 cm in one frame
+    "hand_deep_frac": 0.25,                               # hand proxy deeper than 25 % of its radius = penetration FAIL
 }
 SEV_GEO = {"FAIL": "MAJOR", "WARN": "MINOR"}
 
@@ -619,6 +629,51 @@ def ranges(frames, gap=1):
         else:
             out.append([f, f])
     return out
+
+
+DRAWING_LADDER = {"front": 0, "y25": 1, "y50": 2, "y75": 3, "q": 4, "s": 5}    # directional drawings in yaw order
+
+
+def drawing_index(rec):
+    """signed ladder index of the visible drawing (mirror sign), None for back / hidden / unknown"""
+    d = rec.get("drawing")
+    if d not in DRAWING_LADDER:
+        return None
+    return DRAWING_LADDER[d] * (1 if rec.get("mirror", 1) >= 0 else -1)
+
+
+def eye_marks(rec, tm):
+    """screen-oriented eye blobs [x, y, w, h] of the visible drawing (canvas px, mirror applied), left to right"""
+    d = rec.get("drawing")
+    e = ((tm or {}).get(d) or {}).get("mata") or {}
+    m = rec.get("mirror", 1)
+    out = [[500 + (x - 500) * m, y, w * abs(m), h] for x, y, w, h in e.get("eyes") or []]
+    return sorted(out)
+
+
+def phys_soles(r, directional):
+    """soles keyed by PHYSICAL leg on camera-aware rigs (canvas side x mirror sign; after a mirror flip canvas leg -1
+    draws the other physical leg, a relabel, not a slide); legacy rigs keep canvas keys"""
+    so = r.get("soles") or {}
+    if not directional:
+        return so
+    sg = 1 if r.get("mirror", 1) >= 0 else -1
+    return {str(int(k) * sg): v for k, v in so.items()}
+
+
+def arm_sag(J, sag_frac=0.06, reach_frac=0.8):
+    """extended, raised arm whose elbow hangs below the shoulder-hand line (U shape) -> sag / arm length, else 0"""
+    import math
+    S, E, W = J[0], J[1], J[2]
+    L = math.dist(S, E) + math.dist(E, W)
+    if L < 1e-9 or math.dist(S, W) < reach_frac * L or W[1] < S[1] - 0.35 * L:
+        return 0.0
+    dx, dz = W[0] - S[0], W[1] - S[1]
+    n = math.hypot(dx, dz) or 1.0
+    t = ((E[0] - S[0]) * dx + (E[1] - S[1]) * dz) / (n * n)
+    lz = S[1] + dz * t                                   # line height at the elbow's projection
+    below = lz - E[1]
+    return below / L if (below > 0 and E[1] < min(S[1], W[1])) else 0.0
 
 
 def geometry_findings(samples, ctx, limits=None):
@@ -777,7 +832,9 @@ def geometry_findings(samples, ctx, limits=None):
             # arms and legs all change at once) was never tested. A turn must pass through the squash (|mirror| small)
             # or spread over frames; a sign flip while both sides are >= turn_wide wide is a pop.
             if prev is not None and not cut and (prev["mirror"] > 0) != (r["mirror"] > 0) \
-                    and min(abs(prev["mirror"]), abs(r["mirror"])) >= G["turn_wide"]:
+                    and min(abs(prev["mirror"]), abs(r["mirror"])) >= G["turn_wide"] \
+                    and not (cx.get("directional") and prev.get("drawing") == r.get("drawing") == "front"):
+                # (directional rigs: a sign change ON the symmetric front drawing is invisible -- arm channels step)
                 pj = 0.0
                 for key in ("arm-1", "arm+1", "leg-1", "leg+1"):
                     a0, a1 = prev["ang"].get(key), r["ang"].get(key)
@@ -798,6 +855,112 @@ def geometry_findings(samples, ctx, limits=None):
                     v("turn_edge_on", ch, "body", f, round(w_min, 2), "FAIL" if w_min < G["turn_edge_fail"] else "WARN",
                       act, "card turns edge-on (paper flip): the character reads as a thin sliver during the turn",
                       kind="heuristic", limit=G["turn_edge_warn"])
+            # ---- camera-aware directional checks (2026-11-29)
+            if cx.get("directional"):
+                # sprite pop: the drawing must move through the directional ladder one step per frame at most
+                i0, i1 = (drawing_index(prev), drawing_index(r)) if prev is not None else (None, None)
+                if prev is not None and not cut and i0 is not None and i1 is not None and abs(i1 - i0) > 1:
+                    v("sprite_pop", ch, "drawing", f, f"{prev.get('drawing')}{'-' if prev['mirror'] < 0 else '+'} -> "
+                      f"{r.get('drawing')}{'-' if r['mirror'] < 0 else '+'}", "FAIL", act,
+                      "drawing switch skips the intermediate directional drawings (turn / camera move too fast)", limit=1)
+                if prev is not None and not cut and (prev.get("drawing") == "back") != (r.get("drawing") == "back") \
+                        and prev.get("drawing") and r.get("drawing"):
+                    v("sprite_pop", ch, "drawing", f, f"{prev.get('drawing')} -> {r.get('drawing')}", "WARN", act,
+                      "switch to / from the back drawing: no rear-3/4 drawing (NOT_SUPPORTED direction)", kind="heuristic")
+                # abrupt facial-feature change between consecutive frames (same eye expression)
+                tm = cx.get("turn_metrics")
+                if prev is not None and not cut and tm and prev.get("eyes") and r.get("eyes") \
+                        and prev["eyes"].split("_")[1] == r["eyes"].split("_")[1] \
+                        and (prev.get("drawing"), prev["mirror"]) != (r.get("drawing"), r["mirror"]):
+                    e0, e1 = eye_marks(prev, tm), eye_marks(r, tm)
+                    fe = eye_marks({"drawing": "front", "mirror": 1}, tm)
+                    ref = abs(fe[-1][0] - fe[0][0]) if len(fe) == 2 else 200.0
+                    if e0 and e1 and len(e0) != len(e1):
+                        v("face_feature_jump", ch, "eyes", f, f"{len(e0)} -> {len(e1)} eyes", "WARN", act,
+                          "eye count changes in one frame (3/4 <-> profile drawing switch)", kind="heuristic")
+                    elif e0 and e1:
+                        sh = max(abs(a[0] - b[0]) for a, b in zip(e0, e1)) / ref
+                        sz = max(max(abs(a[2] - b[2]) / max(a[2], 1e-6), abs(a[3] - b[3]) / max(a[3], 1e-6)) for a, b in zip(e0, e1))
+                        if sh > G["face_shift_warn"]:
+                            v("face_feature_jump", ch, "eye position", f, round(sh, 3), "FAIL" if sh > G["face_shift_fail"] else "WARN",
+                              act, "eyes jump across the face in one frame (drawing change without intermediates)",
+                              limit=G["face_shift_warn"])
+                        if sz > G["face_size_warn"]:
+                            v("face_feature_jump", ch, "eye size", f, round(sz, 3), "FAIL" if sz > G["face_size_fail"] else "WARN",
+                              act, "eye size changes in one frame (drawing change / card squash)", limit=G["face_size_warn"])
+                # physical orientation vs the drawing shown (engine 'orient': heading, rel angle, class, drawing)
+                o = r.get("orient")
+                if o and o[1] is not None and r.get("drawing"):
+                    cls, dr = o[2], r["drawing"]
+                    if cls in ("rear_3q", "back") and dr not in ("back", "s"):
+                        v("view_orientation", ch, "drawing", f, f"{cls} shown as {dr}", "FAIL", act,
+                          "forced front-facing: the body faces away but a face drawing is shown")
+                    elif cls == "back" and dr == "s":
+                        v("view_orientation", ch, "drawing", f, f"{cls} shown as {dr}", "FAIL", act,
+                          "the body faces away but the profile drawing is shown")
+                    # (rear_3q shown as the profile: the NEAREST existing drawing -- no rear-3/4 drawing exists; it is
+                    # reported as view_unsupported below, never as PASS)
+                    elif cls in ("front", "front_3q") and dr == "back":
+                        v("view_orientation", ch, "drawing", f, f"{cls} shown as back", "FAIL", act,
+                          "the body faces the camera but the back drawing is shown")
+                    elif dr not in ("front", "back") and abs(o[1]) > 15 and (o[1] > 0) != (r["mirror"] > 0):
+                        v("view_orientation", ch, "drawing", f, round(o[1], 1), "FAIL", act,
+                          "mirrored: the drawing faces the other side of the screen than the body")
+                    sup = (cx.get("orient_support") or {}).get(cls, "")
+                    if not sup.startswith("supported"):
+                        v("view_unsupported", ch, cls, f, round(o[1], 1), "WARN", act,
+                          f"direction '{cls}' has no own drawing: {sup or 'unknown'}", kind="heuristic")
+                # silhouette width of the drawing actually shown (directional drawings narrow by design, never edge-on)
+                if tm and r.get("drawing") in tm and "front" in tm:
+                    bw = lambda d: (tm[d].get("badan") or {}).get("box")                          # noqa: E731
+                    if bw(r["drawing"]) and bw("front"):
+                        w_eff = (bw(r["drawing"])[2] - bw(r["drawing"])[0]) / (bw("front")[2] - bw("front")[0]) * abs(r["mirror"])
+                        if w_eff < G["turn_edge_warn"]:
+                            v("turn_edge_on", ch, "body", f, round(w_eff, 2), "FAIL" if w_eff < G["turn_edge_fail"] else "WARN",
+                              act, "silhouette collapses (drawing width x card scale)", kind="heuristic", limit=G["turn_edge_warn"])
+            if r.get("cam_elev") is not None and abs(r["cam_elev"]) > G["elev_warn"]:
+                ev = abs(r["cam_elev"])
+                v("camera_elevation", ch, "card", f, round(r["cam_elev"], 1), "FAIL" if ev > G["elev_fail"] else "WARN", act,
+                  "steep high / low camera: the vertical card foreshortens (paper-thin from above / below; NOT_SUPPORTED "
+                  "beyond the fail angle)", limit=G["elev_warn"])
+            # limb swap / discontinuity (world hands): hands trading places, or a hand jumping on a drawing change
+            # keyed by PHYSICAL arm (canvas side x mirror sign): after a mirror flip canvas arm -1 draws the other physical
+            # arm, which is a relabel, not a swap
+            phys_arms = lambda rr: {f"arm{int(k[3:]) * (1 if rr['mirror'] >= 0 else -1):+d}": v_ for k, v_ in (rr.get("jw") or {}).items()}  # noqa: E731
+            jw0, jw1 = phys_arms(prev) if prev else {}, phys_arms(r)
+            if prev is not None and not cut and all(k in jw0 and k in jw1 for k in ("arm-1", "arm+1")):
+                A0, B0, A1, B1 = jw0["arm-1"][-1], jw0["arm+1"][-1], jw1["arm-1"][-1], jw1["arm+1"][-1]
+                straight = math.dist(A0, A1) + math.dist(B0, B1)
+                crossed = math.dist(A0, B1) + math.dist(B0, A1)
+                # hands that are close together in both frames (crossing in a profile walk) can't be told apart by
+                # position: a swap is two SEPARATED hands trading places
+                apart = min(math.dist(A0, B0), math.dist(A1, B1)) > 2 * G["swap_m"]
+                if apart and straight > 2 * G["swap_m"] and crossed < 0.5 * straight:
+                    v("limb_swap", ch, "hands", f, round(straight, 3), "FAIL", act,
+                      "the two hands trade places in one frame (arm channels swapped)", limit=2 * G["swap_m"])
+                if not same:
+                    rt = math.dist(prev["root"][:3], r["root"][:3]) if prev.get("root") and r.get("root") else 0.0
+                    for k in ("arm-1", "arm+1"):
+                        jmp = math.dist(jw0[k][-1], jw1[k][-1]) - rt
+                        if jmp > G["limb_jump_m"]:
+                            v("limb_discontinuity", ch, k, f, round(jmp, 3), "FAIL", act,
+                              "hand jumps when the drawing / mirror changes", limit=G["limb_jump_m"])
+            # unnatural curvature: extended raised arm sagging into a U
+            if r["view"] != "back" and cx.get("limbs") == "curve":
+                for key, lname in (("arm-1", "lengan_utuh_kiri"), ("arm+1", "lengan_utuh_kanan")):
+                    J = r["j"].get(key)
+                    if J and None not in J[:3] and r["limb_vis"].get(lname):
+                        sg = arm_sag(J, G["sag_frac"], G["reach_frac"])
+                        if sg > G["sag_frac"]:
+                            v("arm_sag", ch, lname, f, round(sg, 3), "FAIL" if sg > 2 * G["sag_frac"] else "WARN", act,
+                              "extended arm sags into a U (elbow below the shoulder-hand line)", limit=G["sag_frac"])
+            # held prop detaching from the hand
+            if prev is not None and not cut:
+                for pn, d1 in (r.get("prop_d") or {}).items():
+                    d0 = (prev.get("prop_d") or {}).get(pn)
+                    if d0 is not None and d0 < G["prop_hold_m"] and d1 - d0 > G["prop_jump_m"]:
+                        v("prop_detach", ch, pn, f, round(d1 - d0, 3), "FAIL", act,
+                          "held prop leaves the hand in one frame", limit=G["prop_jump_m"])
             # ---- ground contact and sliding (standing / walking; feet visible)
             soles = r.get("soles") or {}
             declared = any(len(s) > 5 and s[5] is not None for s in soles.values())
@@ -824,8 +987,9 @@ def geometry_findings(samples, ctx, limits=None):
             # never mistaken for sliding. Needs samples with the ground point (soles[...][4]).
             if prev is not None and not cut and act in ("stand", "walk") and soles and prev.get("soles") and r["view"] != "back":
                 turning = abs(abs(prev["mirror"]) - abs(r["mirror"])) > 0.02 or (prev["mirror"] > 0) != (r["mirror"] > 0)
-                for sd, s in soles.items():
-                    p = prev["soles"].get(sd)
+                psol = phys_soles(prev, cx.get("directional"))
+                for sd, s in phys_soles(r, cx.get("directional")).items():
+                    p = psol.get(sd)
                     if not p or len(s) < 5 or len(p) < 5 or s[4] is None or p[4] is None:
                         continue
                     if not (planted(s, G["planted_z"]) and planted(p, G["planted_z"])):
@@ -834,7 +998,7 @@ def geometry_findings(samples, ctx, limits=None):
                     m["max_slide_world_m"] = max(m.get("max_slide_world_m", 0.0), dm)
                     if dm > G["slide_m_warn"]:
                         v("foot_sliding", ch, f"foot{sd}", f, round(dm, 4),
-                          "WARN" if (turning or dm <= G["slide_m_fail"]) else "FAIL", act,
+                          "WARN" if ((turning and not cx.get("directional")) or dm <= G["slide_m_fail"]) else "FAIL", act,
                           "turn squash moves a planted foot" if turning else "planted foot moves on the floor (world foot lock broken)",
                           limit=G["slide_m_warn"])
             # screen-space slide (supplementary evidence, heuristic: px depend on distance to camera)
@@ -854,7 +1018,8 @@ def geometry_findings(samples, ctx, limits=None):
             # ---- environment contact (physical proxy) and swept tunnelling
             for part, obj, dist in r.get("env") or []:
                 seat = next((s for s in sits if s["f0"] - SIT_DOWN <= f < s["f1"] + STAND_UP), None)
-                intended = seat and obj in (seat.get("seat_objects") or []) and part in ("pelvis", "knee-1", "knee+1", "foot-1", "foot+1")
+                intended = seat and obj in (seat.get("seat_objects") or []) and part in ("pelvis", "knee-1", "knee+1", "foot-1", "foot+1",
+                                                                         "hand-1", "hand+1")   # hands resting on the own seat
                 if intended:
                     continue
                 if dist < 0:
@@ -862,8 +1027,9 @@ def geometry_findings(samples, ctx, limits=None):
                 else:
                     r_ = G["contact_r"].get(part, 0.05)
                     inside = dist < G["penetrate_frac"] * r_
+                    deep = part.startswith("hand") and dist < G["hand_deep_frac"] * r_
                     v("env_penetration" if inside else "env_contact", ch, f"{part} -> {obj}", f, dist,
-                      "FAIL" if (inside and part in ("pelvis", "chest", "head")) else "WARN", act,
+                      "FAIL" if (inside and (part in ("pelvis", "chest", "head") or deep)) else "WARN", act,
                       "body proxy inside an environment object" if inside else "body touching an environment object (no clearance)",
                       limit=round(G["penetrate_frac"] * r_, 3) if inside else r_)
             for other, d in (r.get("near") or {}).items():
@@ -961,6 +1127,26 @@ def geometry_findings(samples, ctx, limits=None):
                         for f in inside:
                             v("step_clear", ch, s.get("seat_name") or "seat", f, len(inside), "WARN", "stand_up",
                               "standing inside the chair footprint after the rise (no step clear)", limit=G["clear_frames"])
+        # ---- planted feet across a drawing change (turn / camera move while standing): +-4 frames around the change
+        for f, r in by_f.items():
+            p = by_f.get(f - 1)
+            if not p or r["hidden"] or p["hidden"] or f in cuts or action(f) != "stand" or not cx.get("directional"):
+                continue
+            if (p.get("drawing"), p["mirror"] > 0) == (r.get("drawing"), r["mirror"] > 0):
+                continue
+            a_, b_ = by_f.get(f - 4), by_f.get(f + 4)
+            if not a_ or not b_ or any(c in cuts for c in range(f - 3, f + 5)):
+                continue
+            pa = phys_soles(a_, True)
+            for sd, so in phys_soles(b_, True).items():
+                sa = pa.get(sd)
+                if not sa or len(so) < 5 or len(sa) < 5 or so[4] is None or sa[4] is None:
+                    continue
+                if planted(so, G["planted_z"]) and planted(sa, G["planted_z"]):
+                    dd = math.dist(sa[4], so[4])
+                    if dd > G["turn_drift_warn"]:
+                        v("turn_foot_drift", ch, f"foot{sd}", f, round(dd, 3), "FAIL" if dd > G["turn_drift_fail"] else "WARN",
+                          "stand", "planted foot drifts while the body turns / the drawing changes", limit=G["turn_drift_warn"])
         # ---- action-aware: walk
         for w0, w1 in walks:
             wr = [by_f[f] for f in range(w0, w1) if f in by_f and not by_f[f]["hidden"] and by_f[f]["view"] != "back"]
@@ -1004,7 +1190,9 @@ def geometry_findings(samples, ctx, limits=None):
     checks = ("proportions", "limb_length", "hyperflex", "angular_limb", "joint_flip", "joint_speed", "joint_accel",
               "drawing_swap", "limb_pop", "turn_pop", "turn_edge_on", "floating", "foot_sliding_screen", "seat_clearance", "foot_mismatch", "sinking", "foot_sliding", "env_penetration", "env_contact", "tunnelling",
               "char_overlap", "seat_contact", "pelvis_pop", "rise_phase", "rise_support", "knee_reversal", "step_clear",
-              "swing_clearance", "arm_swing", "scissor_walk")
+              "swing_clearance", "arm_swing", "scissor_walk", "sprite_pop", "face_feature_jump", "view_orientation",
+              "view_unsupported", "camera_elevation", "limb_swap", "limb_discontinuity", "turn_foot_drift", "arm_sag",
+              "prop_detach")
     summary = {c: worst_qc([x["status"] for x in findings if x["check"] == c] or ["PASS"]) for c in checks}
     summary["status"] = worst_qc(list(summary.values()))
     not_tested = [

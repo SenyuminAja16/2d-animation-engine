@@ -13,8 +13,16 @@ Tools: `camera.suggest`, `camera.compose`, `camera.set_lens`, `camera.set_focus`
   line). Override with angle/distance/height/lens or `camera.reframe` bands.
 - `camera.compare --shot N` builds each candidate exactly (temp workspace) and renders one still per candidate:
   look at the sheet, then `--apply <index>`. Cost: one scene build + still per candidate (local, minutes).
-- Unsupported: orbit (2D cards reveal flatness), split screen.
-- Validate: `qc.framing`, `qc.occlusion`, `qc.camera_clipping`, `qc.continuity`.
+- Unsupported: orbit (2D cards reveal flatness), split screen. Directions: front and front-3/4 supported, side via
+  the profile drawing, rear-3/4 NOT_SUPPORTED; steep cameras > 35 deg WARN, > 55 deg NOT_SUPPORTED. `qc.multiangle`
+  reports which camera angles a scene can survive before you pick them.
+- Mobile safe areas (style default `platform: youtube_shorts`; `platform: false` in production.yaml = legacy): the
+  master stays 1080x1920; the composition pass keeps faces (pointing hands + target too) inside the centre crop of
+  every protected phone ratio and clear of the platform UI -- pan first, then tilt (heads above the action rail),
+  wider lens last. mcu / closeup protect the eyes only; `custom` cameras are never reframed (qc.safe_area reports
+  them: move the camera yourself). A two-shot with heads near the frame edges needs ~20 % more width on 9:20 fill --
+  set `protect_up_to` in platforms/devices.yaml to trade that off deliberately.
+- Validate: `qc.framing`, `qc.occlusion`, `qc.camera_clipping`, `qc.continuity`, `qc.safe_area`, `qc.multiangle`.
 
 ## Objectives (v1.1)
 - Choose the camera from the shot's objective, not by stacking setters: `camera.suggest` proposes per-beat

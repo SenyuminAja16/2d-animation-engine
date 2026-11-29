@@ -38,7 +38,9 @@ def _chars(plan):
         u = c["height"] / meta["canvas"][1]
         sits = [(a["f0"], a.get("f1", 10 ** 9)) for a in c.get("rig_acts", []) if a["type"] == "sit"]
         out.append({"name": c["name"], "loc": c["loc"], "u": u, "meta": meta, "sits": sits, "facing": c.get("facing") or [],
-                    "events": c.get("events") or []})
+                    "events": c.get("events") or [],
+                    "points": [(a["f0"], a.get("f1", a["f0"] + 48), a["ke"]) for a in c.get("rig_acts", [])
+                               if a["type"] == "point" and a.get("ke")]})
     return out
 
 
@@ -302,6 +304,43 @@ X_SAFE = 0.86                                    # tepi kepala kelompok harus di
 DOLLY_MIN = 1.3                                  # dolly maju berhenti sekian meter dari subjek terdekat
 
 
+def _safe_x(plan, ys, hr=0.0):
+    """horizontal safe band (NDC) for heads whose centres sit at NDC heights ys (mobile adaptive composition,
+    2026-11-29): the centre crop of the tallest PROTECTED phone (fill mode) and, for heads at the height of a side
+    overlay (YouTube Shorts right rail), its inner edge. Without a platform: the classic symmetric X_SAFE."""
+    sa = plan.get("safe_area")
+    if not sa:
+        return -X_SAFE, X_SAFE
+    u0, u1 = sa.get("crop", [0.0, 1.0])
+    xl, xr = max(-X_SAFE, 2 * u0 - 1), min(X_SAFE, 2 * u1 - 1)
+    for kind, (a, b, c, d) in sa.get("zones") or []:
+        y_lo, y_hi = 1 - 2 * d, 1 - 2 * b                       # zone height band in NDC
+        if kind == "top_nav":                                   # full-width bands are vertical limits (_safe_top)
+            continue
+        if any(y_lo - hr <= y <= y_hi + hr for y in ys):
+            if a > 0.5:
+                xr = min(xr, 2 * a - 1)
+            elif c < 0.5:
+                xl = max(xl, 2 * c - 1)
+    return xl, xr
+
+
+def _rail_top(plan):
+    """highest NDC y reached by a side overlay (YouTube Shorts action rail); None without platform"""
+    sa = plan.get("safe_area")
+    ys = [1 - 2 * r[1] for kind, r in (sa or {}).get("zones") or [] if kind != "top_nav"]
+    return max(ys) if ys else None
+
+
+def _safe_top(plan):
+    """highest NDC y a head top may reach (below the top navigation of every protected view); None without platform"""
+    sa = plan.get("safe_area")
+    if not sa:
+        return None
+    v0 = max([r[3] for kind, r in sa.get("zones") or [] if kind == "top_nav"] or [0.0])
+    return 1 - 2 * v0
+
+
 def _group_pts(chars, f, bawah):
     """titik ekstrem kelompok subjek di dunia: puncak kepala, mata (pusat kepala), bawah sesuai tipe shot"""
     out = []
@@ -347,6 +386,19 @@ def frame_shots(plan, cam, sc, solved_report=None):
             spec_k = sp_k
             P, T = Vector(pos), Vector(tgt)
             pts = _group_pts([c for c in grp if _visible(c, f)] or grp, f, spec_k["bawah"])
+            if plan.get("safe_area"):                            # mobile safe areas: a pointing hand (and what it
+                for ch in grp:                                   # points at) is protected like a face
+                    for a0, a1, ke in ch.get("points", []):
+                        if a0 <= f < a1:
+                            hc, hr, base, sh_z = _head(ch, f)
+                            S = Vector((hc.x, hc.y, base.z + sh_z))
+                            T_ = Vector(ke)
+                            dv = T_ - S
+                            E_, Hd_ = ch["meta"]["elbow"], ch["meta"]["hand"]       # arm reach (bl_rig._point_at)
+                            reach = 0.95 * (math.hypot(E_[0], E_[1]) + math.hypot(Hd_[0] - E_[0], Hd_[1] - E_[1])) * ch["u"]
+                            hand = S + dv.normalized() * min(reach, max(0.0, dv.length - 0.12)) if dv.length > 1e-6 else S
+                            for q_ in (hand, T_):
+                                pts.append({"top": q_.copy(), "eye": q_.copy(), "low": q_.copy(), "c": q_.copy()})
             if s.get("ke_arah_titik"):                           # the object the shot is about stays in frame
                 ox, oy, oz = s["ke_arah_titik"]
                 lo = {"kaki": 0.0, "pinggang": oz * 0.45, "dada": oz * 0.7}[spec_k["bawah"]]
@@ -365,7 +417,7 @@ def frame_shots(plan, cam, sc, solved_report=None):
                                  - pr(q["c"])[0]) for q in pts)
                 return {"hr_ndc": hr_ndc, "tinggi": (yt - yb) / 2, "pusat_y": (yt + yb) / 2, "kepala_y": yt,
                         "mata_y": sum(v[1] for v in eyes) / len(eyes),
-                        "x": [round(v[0], 3) for v in eyes],
+                        "x": [round(v[0], 3) for v in eyes], "y": [round(v[1], 3) for v in eyes],
                         "kosong_atas": round((1 - yt) / 2, 3), "kosong_bawah": round((yb + 1) / 2, 3)}
             def others_x(lens_, T_):
                 if typ in ("mcu", "closeup"):                       # closeup: kepala lain di tepi = bingkai depan (sah)
@@ -404,16 +456,32 @@ def frame_shots(plan, cam, sc, solved_report=None):
                     lens1 = max(LENS_RANGE[0], min(LENS_RANGE[1], lens * max(1 / ZOOM_MAX, hi / m0["tinggi"])))
             # 2) SEMUA kepala kelompok di dalam bingkai (keterlihatan multi-tokoh): bila terlalu lebar -> lensa dilebarkan
             #    (aman, tanpa memindah kamera), lalu pan titik bidik agar kelompok di tengah pita horizontal
-            for _ in range(4):
+            tilted = False
+            for _ in range(5):
                 mh = measure(lens1, T1)
                 if mh is None:
                     break
-                hw = mh["hr_ndc"]
+                # intentional close-ups (mcu / closeup) protect the EYES only; wider shots the whole head
+                hw = 0.0 if typ in ("mcu", "closeup") else mh["hr_ndc"]
                 xs = mh["x"] + [x_ for x_ in others_x(lens1, T1) if abs(x_) < 1.0 + hw]   # kepala tokoh lain terpotong tepi
                 xs_l, xs_r = min(xs) - hw, max(xs) + hw
                 width = xs_r - xs_l
-                if width > 2 * X_SAFE:
-                    want_l = lens1 * (2 * X_SAFE) / width
+                sxl, sxr = _safe_x(plan, mh["y"], mh["hr_ndc"])
+                yr = _rail_top(plan)
+                if width > sxr - sxl and yr is not None and not tilted and typ not in ("mcu", "closeup"):
+                    # composition before zoom: raise the heads above the side overlay (tilt, within the shot's head
+                    # band and below the top navigation) when that alone frees the width; never zoom out first
+                    need = yr + mh["hr_ndc"] + 0.02 - min(mh["y"])
+                    hi = min(spec_k.get("kepala_y", (0, 0.84))[1], _safe_top(plan) or 1.0)
+                    tilted = True
+                    if 0 < need and mh["kepala_y"] + need <= hi:
+                        fx = lens1 / cam.data.sensor_width * 2
+                        D = (T1 - P).length
+                        up = (_cam_mat(P, T1).to_3x3() @ Vector((0, 1, 0))).normalized()
+                        T1 = T1 - up * need * D / fx
+                        continue
+                if width > sxr - sxl:
+                    want_l = lens1 * (sxr - sxl) / width
                     if want_l < LENS_RANGE[0] and (P - P0).length > 1e-3:
                         # lensa sudah minimum -> batalkan sebagian dolly (tidak melewati posisi solver asli = bebas oklusi)
                         Dn, D0 = (P - T1).length, (P0 - T1).length
@@ -421,14 +489,15 @@ def frame_shots(plan, cam, sc, solved_report=None):
                         want_l = LENS_RANGE[0]
                     lens1 = max(LENS_RANGE[0], want_l)
                     mh = measure(lens1, T1)
-                    hw = mh["hr_ndc"]
+                    hw = 0.0 if typ in ("mcu", "closeup") else mh["hr_ndc"]
                     xs = mh["x"] + [x_ for x_ in others_x(lens1, T1) if abs(x_) < 1.0 + hw]
                     xs_l, xs_r = min(xs) - hw, max(xs) + hw
-                shift = 0.0
-                if xs_l < -X_SAFE:
-                    shift = xs_l + X_SAFE
-                elif xs_r > X_SAFE:
-                    shift = xs_r - X_SAFE
+                    sxl, sxr = _safe_x(plan, mh["y"], mh["hr_ndc"])
+                shift = 0.0                                      # pan first (composition kept), never zoom-out first
+                if xs_l < sxl:
+                    shift = xs_l - sxl
+                elif xs_r > sxr:
+                    shift = xs_r - sxr
                 if abs(shift) < 1e-3:
                     break
                 fx = lens1 / cam.data.sensor_width * 2
@@ -438,6 +507,13 @@ def frame_shots(plan, cam, sc, solved_report=None):
                 T1 = T1 + right * shift * aspect * D / fx
             # 3) letak vertikal lewat tilt (geser titik bidik sepanjang sumbu atas kamera)
             m1 = measure(lens1, T1)
+            top = _safe_top(plan)                            # head tops below the platform's top navigation
+            if top is not None and m1 is not None and typ not in ("mcu", "closeup") and m1["kepala_y"] > top:
+                fx = lens1 / cam.data.sensor_width * 2
+                D = (T1 - P).length
+                up = (_cam_mat(P, T1).to_3x3() @ Vector((0, 1, 0))).normalized()
+                T1 = T1 + up * (m1["kepala_y"] - top) * D / fx
+                m1 = measure(lens1, T1)
             lebar_total = None
             if m1 is not None:                               # lebar kelompok + kepala tokoh lain yang ikut dibingkai
                 xs_ = m1["x"] + [x_ for x_ in others_x(lens1, T1) if abs(x_) < 1.0 + m1["hr_ndc"]]

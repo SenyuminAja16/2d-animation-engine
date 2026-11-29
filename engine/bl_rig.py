@@ -36,7 +36,7 @@ MIN_SEG = 8                                 # tampak tidak berganti lebih cepat 
 SEAT_TURN = 60.0                          # max body turn away from the seat's forward direction (deg)
 
 
-def _ik(meta, side, target, shoulder, hint=None):
+def _ik(meta, side, target, shoulder, hint=None, up=False):
     """IK dua ruas di kanvas (sama dengan rig2d.ik) -> [sudut_bahu, tekuk_siku] konvensi Blender (derajat).
     hint: solusi frame sebelumnya -> cabang siku yang sama dipertahankan (Phase 4.1: tanpa loncatan siku saat lengan
     melipat penuh, mis. gelas ke mulut). Tanpa hint: target below the shoulder -> elbow hangs down; above -> out."""
@@ -58,7 +58,9 @@ def _ik(meta, side, target, shoulder, hint=None):
         r1 = a1 - math.atan2(e0[1], e0[0])
         r2 = (a2 - a1) - (math.atan2(f0[1], f0[0]) - math.atan2(e0[1], e0[0]))
         ang = [-math.degrees(w(r1)), -math.degrees(w(r2))]
-        if hint is not None:
+        if up:                                           # extended arm (point): elbow ABOVE the shoulder-hand line,
+            sc = ez                                      # a slight convex arc -- the other branch sags into a U
+        elif hint is not None:
             sc = -sum(abs(math.degrees(w(math.radians(x - y)))) for x, y in zip(ang, hint))
         elif tz < 0:                                     # hand below the shoulder (hold, carry, rest): the elbow
             sc = -ez + 0.35 * side * ex                  # hangs (down, slightly out) -- no raised "chicken wing"
@@ -426,11 +428,12 @@ class Rig:
         (one formula for the hip keys AND the walk's foot planting, so a hip-spacing ramp never drags a planted foot)"""
         st = self._state_at(f)
         hx = self.hip_rest_x[sd]
-        if st.get("view") != "q" or st.get("hidden"):
+        y = self.side_weight(f, st)                     # directional: continuous in the relative angle
+        if y <= 0.0:
             return hx
         wks = self.c.get("walking", [])
         ww = sum(1.0 for g in range(f - 3, f + 4) if any(a <= g < b for a, b in wks)) / 7.0
-        return hx * self.Q_HIP * (1.0 - ww)
+        return hx * (1.0 - (1.0 - self.Q_HIP) * y) * (1.0 - ww * y)
 
     def _walk_period(self, a, b, Lt):
         """frames per walk cycle for this walk: WALK_P unless the cruise speed needs a longer half stride than the leg
@@ -630,7 +633,170 @@ class Rig:
         return (_eval(self.cam, "location", 0, f, self.cam.location.x), _eval(self.cam, "location", 1, f, self.cam.location.y))
 
     def views(self, end):
-        """-> {frame: (tampak, cermin, lirik)} hanya pada frame perubahan"""
+        """-> {frame: (view, mirror, autolook, profile, yaw)} on change frames only. Directional rigs (rig.json
+        yaw_steps): camera-aware selection from the physical heading (views_directional); legacy rigs: the original
+        three-drawing thresholds (views_legacy)."""
+        if self.directional:
+            return self.views_directional(end)
+        return {f: (*v, None) for f, v in self.views_legacy(end).items()}
+
+    # Camera-aware 2.5D directional model (2026-11-29). The PHYSICAL heading (world yaw the body faces) comes from the
+    # story only (facing targets, seat limits) and turns at a finite rate; the camera never changes it. The drawing is
+    # a REPRESENTATION chosen per frame from the heading relative to the camera, so a character turn and a camera
+    # orbit / pan / track / dolly use the same ladder of drawings. Eight horizontal directions (relative angle |a|):
+    DIRECTIONS = (("front", 22.5), ("front_3q", 67.5), ("side", 112.5), ("rear_3q", 157.5), ("back", 180.01))
+    YAW_DEG = {0.0: 0.0, 0.25: 11.0, 0.5: 22.0, 0.75: 33.0, 1.0: 45.0}    # drawing yaw -> represented angle (deg)
+    VIEW_BACK_DIR = 120.0              # directional rigs: rear-3/4 and beyond -> back drawing (face never shown)
+    TURN_RATE = 10.0                   # deg / frame at the middle of an eased body turn (90 deg ~ 10 frames)
+    HYST = 3.0                         # deg hysteresis on every drawing boundary (no flicker at an edge)
+
+    @classmethod
+    def direction_class(cls, a):
+        """|relative angle| (deg) -> one of the eight-direction classes (left/right from the sign)"""
+        x = abs(a)
+        for name, lim in cls.DIRECTIONS:
+            if x < lim:
+                return name
+        return "back"
+
+    def direction_support(self):
+        """which direction classes have their own drawings on this rig (reported by QC before production)"""
+        return {"front": "supported", "front_3q": "supported (y25 / y50 / y75 / 3/4 drawings)",
+                "side": "supported (profile drawing)" if self.has_profile else "approximate: 3/4 drawing (no profile)",
+                "rear_3q": "NOT_SUPPORTED: back drawing used (no rear-3/4 drawing)", "back": "supported (back drawing)"}
+
+    def _target_heading(self, f, fac, seats):
+        """story heading at frame f (deg, world): direction to the facing target, limited to +-SEAT_TURN about the
+        seat's forward direction while seated. No target (facing None = 'face the audience') -> toward the AUDIENCE
+        point, a fixed world point (plan 'audience', default the first plan camera position): physical, so a camera
+        move never turns the body. None only without any audience point (legacy callers)."""
+        tgt = None
+        for kf, t in fac:
+            if kf <= f:
+                tgt = t
+        if tgt is None:
+            tgt = getattr(self, "audience", None)
+            if tgt is None:
+                return None
+        px, py = self._xy(f)
+        dx, dy = tgt[0] - px, tgt[1] - py
+        if math.hypot(dx, dy) < 1e-3:
+            return None
+        h = math.atan2(dy, dx)
+        for s0, s1, mj in seats:
+            if s0 <= f < s1:
+                am = math.atan2(mj[1], mj[0])
+                da = math.atan2(math.sin(h - am), math.cos(h - am))
+                h = am + max(-math.radians(SEAT_TURN), min(math.radians(SEAT_TURN), da))
+        return math.degrees(h)
+
+    def headings(self, end):
+        """physical heading per frame {f: deg | None}: the story heading with every jump (a new facing target) turned
+        as an eased body rotation centred on the change, TURN_RATE deg/frame at its middle (shortest way). Camera
+        independent by construction (QC qc.multiangle compares it across diagnostic cameras)."""
+        if getattr(self, "_head_cache", None) and self._head_cache[0] == end:
+            return self._head_cache[1]
+        fac = sorted(self.c.get("facing") or [], key=lambda k: k[0])
+        seats = [(a["f0"], a.get("f1", end + 1) + self.STAND_UP, a["kursi_jangkar"]["maju"])
+                 for a in self._sit_acts() if (a.get("kursi_jangkar") or {}).get("maju")]
+        raw = {f: self._target_heading(f, fac, seats) for f in range(1, end + 1)}
+        off = {f: 0.0 for f in raw}
+        for f in range(2, end + 1):
+            h0, h1 = raw[f - 1], raw[f]
+            if h0 is None or h1 is None:
+                continue
+            d = (h1 - h0 + 180.0) % 360.0 - 180.0
+            if abs(d) < 6.0:                                  # continuous drift (walking past a target): follow it
+                continue
+            T = max(6, int(round(abs(d) / self.TURN_RATE * 1.5)))
+            a = f - T // 2
+            for g in range(max(1, a), min(end, a + T) + 1):
+                k = (g - a) / T
+                e = k * k * (3 - 2 * k)                       # smoothstep ease in / out
+                off[g] += (-d * (1 - e)) if g >= f else (d * e)
+        out = {f: (None if raw[f] is None else raw[f] + off[f]) for f in raw}
+        self._head_cache = (end, out)
+        return out
+
+    def rel_angle(self, f, heading):
+        """signed angle (deg) between the physical heading and the direction to the camera at frame f: 0 = faces the
+        camera, + = faces screen right, +-180 = faces away"""
+        px, py = self._xy(f); cx, cy = self._cam_xy(f)
+        vx, vy = cx - px, cy - py
+        dx, dy = math.cos(math.radians(heading)), math.sin(math.radians(heading))
+        ang = math.degrees(math.atan2(vx * dy - vy * dx, vx * dx + vy * dy))
+        right = dx * (-vy) + dy * vx
+        return abs(ang) if right >= 0 else -abs(ang)
+
+    def views_directional(self, end):
+        steps = sorted(float(t) for t in self.meta["yaw_steps"])
+        ladder = [0.0] + steps + [1.0]
+        cent = [self.YAW_DEG.get(y, 45.0 * y) for y in ladder]
+        edges = [(cent[i] + cent[i + 1]) / 2 for i in range(len(cent) - 1)]
+        prof_lo, prof_hi = PROFILE_BAND
+        H = self.headings(end)
+        self.orient = {}
+        per, cur = {}, None
+        # frames where a pointing arm rises / is held / lowers: a mirror flip on the (symmetric) front drawing is
+        # deferred there -- the canvas arm channels step at a flip, which would cut an ease in progress (multi-angle
+        # orbit: Sam f219 hand jump). Leaving the front drawing still forces the flip (one frame before).
+        busy = {g for a_ in self.c.get("rig_acts", []) if a_["type"] == "point"
+                for g in range(a_["f0"] - 2, a_.get("f1", a_["f0"]) + self.POINT_SETTLE)}
+        for f in range(1, end + 1):
+            if H[f] is None:
+                v = ("front", 1, 0, 0, 0.0)
+                self.orient[f] = [None, None, "front", "front"]
+                per[f] = v; cur = v
+                continue
+            a = self.rel_angle(f, H[f])
+            x = abs(a)
+            m = 1 if a >= 0 else -1
+            was_back = bool(cur and cur[0] == "back")
+            was_prof = bool(cur and cur[0] == "q" and cur[3])
+            if x >= self.VIEW_BACK_DIR + (-self.HYST if was_back else self.HYST):
+                v = ("back", 1, 0, 0, None)
+            elif self.has_profile and (prof_lo - (self.HYST if was_prof else -self.HYST)) <= x:
+                v = ("q", m, 0, 1, 1.0)                               # side: profile drawing (up to the back band)
+            else:
+                k = sum(1 for e in edges if x >= e)
+                py_ = cur[4] if (cur and cur[0] in ("front", "q") and not cur[3]) else None
+                if cur and cur[0] == "q" and cur[3]:                  # leaving the profile: re-enter the ladder at the
+                    py_ = 1.0                                         # 3/4 drawing, then one step per frame (review:
+                    cur = ("q", cur[1], 0, 0, 1.0)                    # Free Coffee Tomorrow Priya f226 -> f227 pop)
+                if py_ in ladder:                                     # hysteresis: a neighbouring drawing is kept
+                    j = ladder.index(py_)                             # until HYST past the boundary between them
+                    if k == j + 1 and x < edges[j] + self.HYST or k == j - 1 and x >= edges[k] - self.HYST:
+                        k = j
+                    k = max(j - 1, min(j + 1, k))                     # ONE drawing step per frame (never skips)
+                    if cur[1] != m and j > 0:                         # sign change: only through the front drawing
+                        k = j - 1
+                        m = cur[1]
+                    elif cur[1] != m and j == 0 and k > 0:            # leave the front drawing only on the side its
+                        k = 0                                         # mirror already shows: flip ON front first
+                y = ladder[k]
+                if y == 0.0:                                          # front: symmetric drawing, the mirror sign
+                    pm = cur[1] if (cur and cur[0] == "front") else m  # follows the side with hysteresis (arm
+                    leaving = k < sum(1 for e in edges if x >= e)
+                    fm = m if (leaving or (x > self.HYST and f not in busy)) else pm   # (channels step here)
+                    v = ("front", fm, m if x > 3 else 0, 0, 0.0)
+                else:
+                    v = ("q", m, 0, 0, y)
+            per[f] = v; cur = v
+            dname = "back" if v[0] == "back" else ("profile" if v[3] else ("front" if v[4] == 0 else f"yaw{int(v[4] * 100)}"))
+            self.orient[f] = [round(H[f], 2), round(a, 2), self.direction_class(a), dname]
+        # a 1-2 frame excursion that returns to the same drawing is noise (hysteresis normally prevents it)
+        fr = sorted(per)
+        for i in range(1, len(fr) - 2):
+            if per[fr[i]] != per[fr[i - 1]] and per[fr[i + 1]] == per[fr[i - 1]]:
+                per[fr[i]] = per[fr[i - 1]]
+        out, last = {}, None
+        for f in fr:
+            if per[f] != last:
+                out[f] = per[f]; last = per[f]
+        return out
+
+    def views_legacy(self, end):
+        """legacy rigs (no directional drawings): -> {frame: (tampak, cermin, lirik, profil)} hanya pada frame perubahan"""
         fac = sorted(self.c.get("facing") or [], key=lambda k: k[0])
         # a seated body faces along its seat (+- SEAT_TURN): talking to someone behind the chair turns the head, not
         # the hips -- otherwise the character is drawn sitting backwards with the legs over the seat back / cushion
@@ -707,7 +873,7 @@ class Rig:
             extra |= {g0, g1}
         cuts = sorted({f for f, _ in ev} | {a["f0"] for a in acts} | {a["f1"] for a in acts if a.get("f1")} | set(self.view_keys)
                       | {f for f in eat_cuts | extra if 1 <= f <= end})
-        out, cur, view = [], "none", ("front", 1, 0, 0)
+        out, cur, view = [], "none", ("front", 1, 0, 0, None)
         evi = dict(ev)
         for f in cuts:
             cur = evi.get(f, cur)
@@ -717,7 +883,9 @@ class Rig:
             else:
                 st = dict(V[cur]); st["hidden"] = False
             if not st["hidden"] and st.get("view") == "front":
-                st["view"], st["mirror"], st["autolook"], st["profil"] = view
+                st["view"], st["mirror"], st["autolook"], st["profil"], yw = view
+                if yw is not None and st["view"] != "back":
+                    st["yaw"] = yw
             if not st["hidden"] and st.get("view") != "back":             # kanal performa (Phase 4C)
                 ov = PF.override_at(perf.get("mata", []), f)
                 if ov == "closed" and st.get("eyes") in ("open", "wide", "happy"):
@@ -763,6 +931,56 @@ class Rig:
             out.append((f, st))
         self.state_list = out
         return out
+
+    # ---------------------------------------------------------- directional turns (2026-11-29)
+    @property
+    def directional(self):
+        """intermediate directional drawings available (rig.json yaw_steps) and not opted out (look putar: squash)"""
+        return bool(self.meta.get("yaw_steps")) and self.c.get("putar") != "squash"
+
+    def layer_sfx(self, st):
+        """(arm/leg/sit group suffix, head/face/body layer suffix) for a state: '' front, '_q' 3/4, '_s' profile,
+        '_yNN' an intermediate directional drawing (group '_q' from yaw 0.5 on)"""
+        y = st.get("yaw")
+        if y is not None and 0.0 < y < 1.0:
+            return ("_q" if y >= 0.5 else ""), f"_y{int(round(y * 100))}"
+        sfx = "_q" if st.get("view") == "q" else ""
+        return sfx, ("_s" if (sfx and st.get("profil")) else sfx)
+
+    def yaw_of_state(self, st):
+        """0 front .. 1 3/4 (profile counts as 1)"""
+        if st.get("yaw") is not None:
+            return float(st["yaw"])
+        return 1.0 if st.get("view") == "q" else 0.0
+
+    def yaw_at(self, f):
+        return self.yaw_of_state(self._state_at(f))
+
+    def shoulder_for(self, st, side):
+        """canvas shoulder of canvas arm 'side': front / 3/4 / profile table, interpolated by the drawing yaw during a
+        directional turn (the shoulder slides with the body drawing instead of jumping)"""
+        sfx, fs = self.layer_sfx(st)
+        y = st.get("yaw")
+        if y is not None and 0.0 < y < 1.0:
+            a, b = self.meta["shoulder"][str(side)], self.meta["shoulder_q"][str(side)]
+            return (a[0] + (b[0] - a[0]) * y, a[1] + (b[1] - a[1]) * y)
+        key = ("shoulder_s" if (fs == "_s" and "shoulder_s" in self.meta) else "shoulder_q") if sfx else "shoulder"
+        return tuple(self.meta[key][str(side)])
+
+    def shoulder_at(self, f, side):
+        return self.shoulder_for(self._state_at(f), side)
+
+    def side_weight(self, f, st=None):
+        """0 = body square to the camera .. 1 = side-on (3/4 or more), CONTINUOUS in the relative angle for directional
+        rigs (|rel| / 45 deg), so hip spacing and the seated-leg solve never step when the drawing changes; legacy
+        rigs: 1 in the 3/4 view, else 0"""
+        st = st if st is not None else self._state_at(f)
+        if st.get("hidden") or st.get("view") == "back":
+            return 0.0
+        o = (getattr(self, "orient", None) or {}).get(f)
+        if self.directional and o and o[1] is not None:
+            return min(1.0, abs(o[1]) / 45.0)
+        return 1.0 if st.get("view") == "q" else 0.0
 
     # ---------------------------------------------------------- kueri per frame (dipakai bl_interact)
     def _state_at(self, f):
@@ -846,8 +1064,7 @@ class Rig:
                     show.add(st["sprite"])
                     self._key_const(self.mirror, "scale", 0, f, 1)
                 else:
-                    sfx = "_q" if st["view"] == "q" else ""
-                    fs = "_s" if (sfx and st.get("profil")) else sfx      # lapisan kepala/wajah/badan profil (lengan tetap 3/4)
+                    sfx, fs = self.layer_sfx(st)                          # '' / _q / _s (profil) / _yNN (turn drawing)
                     if st["legs"] == "sit" and not self.curve_limbs:
                         show |= {"lutut_sit_q"} if sfx else {"kaki_sit", "lutut_sit"}
                     elif self.hips:                                      # continuous rigged legs (stand / walk)
@@ -863,7 +1080,10 @@ class Rig:
                     if pt:
                         st["look"] = pt[0]                               # eyes follow the pointing hand
                     for side, nm in ((-1, "kiri"), (1, "kanan")):
-                        pose = st["left" if side < 0 else "right"]
+                        # directional rigs: the variant's left/right poses belong to PHYSICAL arms (canvas side x
+                        # mirror sign), so a mirror flip on the front drawing never trades poses between the arms
+                        ps = side * (1 if st.get("mirror", 1) >= 0 else -1) if self.directional else side
+                        pose = st["left" if ps < 0 else "right"]
                         if pose == "point":                              # legacy fixed point -> relaxed (see act)
                             pose = "down"
                         act = st.get("arm_" + str(side))
@@ -874,9 +1094,10 @@ class Rig:
                             pose = gest                                  # gestur dialog pada tangan bebas
                         styles = D.grip_styles(self, f) if D else {}
                         sty = styles.get(side * st.get("mirror", 1))
+                        kside = side
                         if pt and pt[0] == side and not act and not sty:
                             show |= {f"lengan_utuh_{nm}", f"tangan_point_{nm}_b"}
-                            arm_keys[side].append((f, [*pt[1], 0.0]))
+                            arm_keys[kside].append((f, [*pt[1], 0.0]))
                         else:
                             if sty and f"tangan_{sty}_{nm}_b" in self.L:      # tangan genggam berlapis (Phase 4B)
                                 hand = f"tangan_{sty}_{nm}_b"
@@ -884,11 +1105,10 @@ class Rig:
                                 shape = (self.meta.get("pose_hand", {}).get(act or pose) or ["relaxed", 0])[0]
                                 hand = f"tangan_{'half' if sty else shape}_{nm}_b"
                             show |= {f"lengan_utuh_{nm}", hand}
-                            arm_keys[side] += [(k[0], [*k[1], self._wrist_for(side, act or pose, k[1])], *k[2:])
-                                               for k in self.arm_motion(side, act or pose, f, f_next, st, P)]
+                            arm_keys[kside] += [(k[0], [*k[1], self._wrist_for(side, act or pose, k[1])], *k[2:])
+                                                for k in self.arm_motion(side, act or pose, f, f_next, st, P)]
                         # bahu: posisi depan vs 3/4; lengan sisi jauh di belakang badan
-                        S = self.meta[("shoulder_s" if (fs == "_s" and "shoulder_s" in self.meta) else "shoulder_q") if sfx else "shoulder"][str(side)]
-                        sx, sz = self.to_local(*S)
+                        sx, sz = self.to_local(*self.shoulder_for(st, side))
                         far = sfx and side == 1
                         for idx, val in ((0, sx), (1, FAR_ARM if far else DEPTH[f"lengan_{nm}"])):
                             self._key_const(self.arms[side], "location", idx, f, val)
@@ -915,7 +1135,8 @@ class Rig:
         self.face.location.z = self.base_z
         self._seat(end)
         self._body_motion(end, states)                                # legs, walk, pelvis, waist lean
-        self._turn_squash(states)
+        if not self.directional:                                      # legacy rigs / look putar: squash
+            self._turn_squash(states)
         tilt = (self.c.get("perf") or {}).get("kepala_miring", [])
         last = 0.0
         for f, deg in tilt:                                           # miring kepala: transisi 8 frame
@@ -955,13 +1176,16 @@ class Rig:
         - overlap: elbow starts 1 frame after the shoulder, wrist 2 frames after and overshoots the most
         - Bezier (auto-clamped) easing; holds stay still (no idle jitter)."""
         segs, dense = [], set()
+        brk_set = set(getattr(self, "arm_breaks", ()))
         for k_ in sorted(keys, key=lambda k: k[0]):
             f, v = max(1, k_[0]), k_[1]
             if len(k_) > 2 and k_[2]:
                 dense.add(f)
             if segs and f == segs[-1][0]:
                 segs[-1] = (f, v); continue
-            if segs and all(abs(a - b) < 0.05 for a, b in zip(v, segs[-1][1])) and f not in dense:
+            # a key ON a mirror-flip frame is never dropped as a duplicate: without it the channel step at the flip
+            # jumped to the NEXT different pose (a gesture 70 frames later; preflight limb_discontinuity Omar f82)
+            if segs and all(abs(a - b) < 0.05 for a, b in zip(v, segs[-1][1])) and f not in dense and f not in brk_set:
                 continue
             segs.append((f, v))
         if not segs:
@@ -989,7 +1213,8 @@ class Rig:
                 T = int(min(16, max(7, 5 + size / 9)))                     # large swings (150 deg) get 16 frames
                 # time available = until the next key that CHANGES this channel: a state change that keeps the same
                 # target (eyes, mouth, look) used to cut a 90 deg point to 2-3 frames (review: Sam f105 -> f108)
-                nxt = next((g for g, w in segs[i + 1:] if abs(w[k] - tgt) > 0.5), None)
+                # (a re-aim within RE_AIM deg -- pointing while the shoulder slides through a turn -- is not a new move)
+                nxt = next((g for g, w in segs[i + 1:] if abs(w[k] - tgt) > (self.RE_AIM if size > 30 else 0.5)), None)
                 span = (nxt - f) if nxt is not None else 10 ** 6
                 T = max(2, min(T, span - delay - 1))
                 f0 = f + delay
@@ -1014,6 +1239,8 @@ class Rig:
                     kp.handle_left_type = kp.handle_right_type = "AUTO_CLAMPED"
                 fc.update()
 
+    RE_AIM = 6.0                                          # deg: smaller follow-up changes do not shorten a large move
+
     def _point_at(self, f, st, sfx, fs):
         """'point' act -> (canvas arm side, [shoulder, elbow]) aimed at the target ('ke': [x, y, z]) or a screen
         direction ('dir' +1 = screen right). The arm on the target's side of the screen points; the arm rises/drops
@@ -1027,24 +1254,51 @@ class Rig:
         n = math.hypot(ax, ay) or 1.0
         X = (ay / n, -ax / n)                                         # screen-right direction at the character
         u = self.u
-        Skey = ("shoulder_s" if (fs == "_s" and "shoulder_s" in self.meta) else "shoulder_q") if sfx else "shoulder"
         if a.get("ke"):
             tx, ty, tz = a["ke"]
             lx = (tx - px) * X[0] + (ty - py) * X[1]
             pz = _eval(self.root, "location", 2, f, self.root.location.z)
-            sz = pz + self.base_z + (self.H - self.meta[Skey]["1"][1]) * u
+            sz = pz + self.base_z + (self.H - self.shoulder_for(st, 1)[1]) * u
             dz = tz - sz
         else:
             lx, dz = float(a.get("dir", 1)), 0.25
         side = 1 if lx * m >= 0 else -1
-        S = self.meta[Skey][str(side)]
+        if self.directional and a.get("ke") and getattr(self, "_head_cache", None):
+            # camera-aware rigs: the PHYSICAL arm on the target's side of the BODY points, chosen once per act, so a
+            # moving camera (orbit, mirror flip mid-gesture) never hands the gesture to the other arm. Physical +1 =
+            # canvas +1 at mirror +1 = the character's own left.
+            key = (a["f0"], tuple(a["ke"]))
+            cache = self.__dict__.setdefault("_point_phys", {})
+            ps = cache.get(key)
+            if ps is None:
+                H = self._head_cache[1]
+                g = min(max(a["f0"], 1), max(H))
+                h = H.get(g)
+                if h is None:
+                    ps = side * m
+                else:
+                    qx, qy = self._xy(g)
+                    lb = (tx - qx) * -math.sin(math.radians(h)) + (ty - qy) * math.cos(math.radians(h))
+                    ps = 1 if lb >= 0 else -1
+                cache[key] = ps
+            side = ps * (1 if m >= 0 else -1)
+        S = self.shoulder_for(st, side)
         e = max(-0.55, min(0.7, math.atan2(dz, max(0.35, abs(lx)))))
         E, Hd = self.meta["elbow"], self.meta["hand"]
-        L = (math.hypot(E[0], E[1]) + math.hypot(Hd[0] - E[0], Hd[1] - E[1])) * 0.95
+        Lf = math.hypot(E[0], E[1]) + math.hypot(Hd[0] - E[0], Hd[1] - E[1])
+        L = Lf * 0.95
+        if a.get("ke"):                                   # never INTO the pointed-at object (review: hand on the
+            d_px = math.hypot(lx, dz) / u                 # plant f95-99): the hand stops POINT_CLEAR short of it
+            L = max(0.55 * Lf, min(L, d_px - self.POINT_CLEAR / u))
         tgt = (S[0] + side * math.cos(e) * L, S[1] - math.sin(e) * L)
-        return side, _ik(self.meta, side, tgt, S)
+        return side, _ik(self.meta, side, tgt, S, up=True)
+
+    POINT_CLEAR = 0.12                                    # m: pointing hand stops this far from its target
+    POINT_SETTLE = 16                                     # frames after a point act while the arm still eases down
 
     WALK_P = 26                                                       # frames per walk cycle (2 steps)
+    ARM_SWING, ARM_SWING_DEPTH = 22.0, 9.0                            # walk arm swing amplitude (deg)
+    WALK_DROP = 0.012                                                 # pelvis drop below reach while walking (x Lt)
     STANCE = 0.6                                                      # stance share of the cycle per foot
 
     def _leg_dims(self):
@@ -1061,7 +1315,7 @@ class Rig:
             return None
         wr = next(((a, b) for a, b in self.c.get("walking", []) if a <= f < b), None)
         if not wr:
-            return None
+            return self._settle_at(f)
         st = self._state_at(f)
         if st.get("hidden") or st.get("view") == "back" or st.get("legs") == "sit":
             return None
@@ -1102,32 +1356,40 @@ class Rig:
             nn_ = math.hypot(ax_, ay_) or 1.0
             return Vector((ay_ / nn_, -ax_ / nn_, 0.0)) * (1 if self._state_at(g).get("mirror", 1) >= 0 else -1)
 
+        msign = lambda g: 1 if self._state_at(g).get("mirror", 1) >= 0 else -1          # noqa: E731
+        phys = self.directional                          # legs / phases by PHYSICAL leg (survive a mirror flip)
+
+        def hip_off(g, sd):                              # this leg's hip offset in world at frame g
+            return card_x(g) * self._hip_x(sd * msign(g) if phys else sd, g)
+
         def plant(g, sd):
             """touchdown point of side sd's step landing at frame g: half a stride ahead of the root plus this leg's hip
             offset. A step whose stance would outlast the walk is the LAST step: it lands under the stop point at
-            the standing hip spacing (the stance pose then needs no slide or fade)."""
+            the standing hip spacing (the stance pose then needs no slide or fade). Directional rigs: sd is the
+            PHYSICAL leg (canvas side x mirror sign), so a mirror flip on the front drawing keeps every foot."""
             if g + self.STANCE * P >= b - 1:
-                return rootw(b) + card_x(b) * self._hip_x(sd, b + 3)
+                return rootw(b) + card_x(b) * self._hip_x(sd * msign(b) if phys else sd, b + 3)
             g = max(a, min(b, g))
             dv = rootw(g + 1) - rootw(g - 1)
             dv.z = 0.0
             sp = dv.length / 2
             half = min(sp * self.STANCE * P / 2, half_max)
             return (rootw(g) + (dv.normalized() * half if dv.length > 1e-6 else Vector((0, 0, 0)))
-                    + card_x(g) * self._hip_x(sd, g))
+                    + hip_off(g, sd))
 
         feet, qd = {}, {}
         for sd in (-1, 1):
-            q = (p + (0.0 if sd == -1 else 0.5)) % 1.0
+            ps = sd * msign(f) if phys else sd           # physical leg drawn by canvas leg sd at this frame
+            q = (p + (0.0 if ps == -1 else 0.5)) % 1.0
             qd[sd] = q
             if q < self.STANCE:
-                W_ = plant(f - round(q * P), sd)
+                W_ = plant(f - round(q * P), ps)
                 lift = 0.0
             else:
                 t = (q - self.STANCE) / (1 - self.STANCE)
                 flo = f - round((q - self.STANCE) * P)
-                P0 = plant(flo - round(self.STANCE * P), sd)
-                P1 = plant(flo + round((1 - self.STANCE) * P), sd)
+                P0 = plant(flo - round(self.STANCE * P), ps)
+                P1 = plant(flo + round((1 - self.STANCE) * P), ps)
                 W_ = P0.lerp(P1, t * t * (3 - 2 * t))
                 lift = math.sin(math.pi * t) * (0.15 if lateral else 0.12) * Lt * ramp
             W_.z = rootw(f).z
@@ -1140,6 +1402,61 @@ class Rig:
         stride = abs(feet[-1][0] - feet[1][0]) if lateral else 0.0
         return {"feet": feet, "stride": stride, "lateral": lateral, "fwd": 1 if v >= 0 else -1, "ramp": ramp,
                 "p": p, "q": qd, "Lt": Lt}
+
+    SETTLE = 12                        # frames after a walk: each foot steps from its last plant to the standing pose
+
+    def _settle_at(self, f):
+        """Settle step after a walk (2026-11-29): the walk ends with the feet where the last strides put them; the
+        standing pose wants them at the hip spacing of the CURRENT view (which may be mid-turn). Instead of snapping
+        (a 3-4 cm one-frame slide, preflight Sam f77), each foot that is > 1 cm from its standing point lifts and steps
+        there: the larger move over frames 0-8, the other over 4-12, in the walk's own leg mode (side-on IK or
+        front-on depth stride; switching mode mid-step popped the knee, preflight Omar f259). Feet are world points projected onto the card
+        (same model as the walk), so a camera move never slides them. None outside a settle window."""
+        wk = sorted(self.c.get("walking", []))
+        end_w = next((b for a, b in wk if b <= f < b + self.SETTLE and not any(a2 <= f < b2 + 1 for a2, b2 in wk if a2 > b - 1 and a2 <= f)), None)
+        if end_w is None or not self.hips:
+            return None
+        st = self._state_at(f)
+        if st.get("hidden") or st.get("view") == "back" or st.get("legs") == "sit" or any(
+                a["type"] == "sit" and a["f0"] - self.SIT_DOWN <= f for a in self._sit_acts() if a["f0"] >= end_w):
+            return None
+        fs = getattr(self, "foot_state", {}).get(end_w - 1)
+        if fs is None:
+            self._walk_at(end_w - 1)
+            fs = self.foot_state.get(end_w - 1)
+        if not fs:
+            return None
+        u, m = self.u, st.get("mirror", 1)
+        L1, L2 = self._leg_dims()
+        Lt = L1 + L2
+        x_, y_ = self._xy(f)
+        R = Vector((x_, y_, _eval(self.root, "location", 2, f, self.root.location.z)))
+        cxg, cyg = self._cam_xy(f)
+        nn_ = math.hypot(R.x - cxg, R.y - cyg) or 1.0
+        cx_ = Vector(((R.y - cyg) / nn_, -(R.x - cxg) / nn_, 0.0)) * (1 if m >= 0 else -1)
+        tgt = {sd: R + cx_ * self._hip_x(sd, end_w + self.SETTLE) for sd in (-1, 1)}
+        mf = (1 if m >= 0 else -1) * (1 if self._state_at(end_w - 1).get("mirror", 1) >= 0 else -1)
+        start = {sd: Vector((fs[sd * mf][1], fs[sd * mf][2], R.z)) for sd in (-1, 1)}   # same physical foot
+        dist = {sd: (tgt[sd] - start[sd]).xy.length for sd in (-1, 1)}
+        first = max((-1, 1), key=lambda sd: dist[sd])
+        k = f - end_w
+        feet = {}
+        for sd in (-1, 1):
+            a0 = 0 if sd == first else 4
+            t = max(0.0, min(1.0, (k - a0) / 8.0))
+            e = t * t * (3 - 2 * t)
+            moving = dist[sd] > 0.01 and 0.0 < t < 1.0
+            W_ = start[sd].lerp(tgt[sd], e) if dist[sd] > 0.01 else tgt[sd]
+            W_.z = R.z
+            lift = math.sin(math.pi * t) * 0.05 * Lt if dist[sd] > 0.01 else 0.0
+            self.__dict__.setdefault("foot_state", {}).setdefault(f, {})[sd] = [0 if moving else 1, round(W_.x, 4), round(W_.y, 4)]
+            x, yup = self._card_point(W_, f)
+            x -= self._hip_x(sd, f) / u * abs(m)
+            feet[sd] = (x, lift + yup)
+        lw = self._walk_at(end_w - 1)
+        lateral = bool(lw and lw["lateral"])
+        return {"feet": feet, "stride": abs(feet[-1][0] - feet[1][0]) if lateral else 0.0, "lateral": lateral,
+                "fwd": 1 if m >= 0 else -1, "ramp": 0.0, "p": 0.0, "q": {-1: 0.0, 1: 0.0}, "Lt": Lt, "settle": True}
 
     SIT_DOWN, STAND_UP, SIT_LEAN, SIT_FEET, SIT_FLEX = 12, 18, 13.0, 0.22, 0.16
     SIT_UNLOCK = 0.7                   # sit/stand: above this fraction of standing the leg eases to straight by angle
@@ -1180,8 +1497,17 @@ class Rig:
                 lean += self.SIT_LEAN * ((0.6 + 0.4 * math.sin(math.pi / 2 * sv / 0.3)) if sv < 0.3 else 1 - sm((sv - 0.3) / 0.7))
             if st.get("hidden") or st.get("view") == "back":
                 continue
+            wv = self.side_weight(f, st)                                      # 0 front .. 1 side-on (continuous)
             for sd in (-1, 1):
-                if lateral:                                                   # planted feet, knees forward
+                fr_vals = None
+                if wv < 1.0:                                                  # front: shorten + slight outward bow
+                    hs_f = min(hsc[sd][f], max(0.35, (Lt * u - dd - flex * u) / (Lt * u)))
+                    bow = 16.0 * dd / max(1e-6, sit_d) + 40.0 * flex / Lt
+                    fr_vals = (-sd * bow, sd * 2 * bow, -sd * bow, hs_f)
+                if wv <= 0.0:
+                    hip[sd][f], knee[sd][f], ank[sd][f], hsc[sd][f] = fr_vals
+                    continue
+                if True:                                                      # side-on: planted feet, knees forward
                     # first frame matches the seated 3/4 drawing (thigh level, shin down, feet a thigh-length forward);
                     # the feet then tuck in under the knees over the first 30 % before the weight comes over them
                     ty0 = Lt - sit_d / u
@@ -1216,12 +1542,13 @@ class Rig:
                     if sv > self.SIT_UNLOCK:
                         e_ = 1.0 - sm((sv - self.SIT_UNLOCK) / (1.0 - self.SIT_UNLOCK))
                         h, k = h * e_, k * e_
-                    hip[sd][f], knee[sd][f], ank[sd][f] = h, k, -(h + k)
-                    hsc[sd][f] = sl
-                else:                                                         # front: shorten + slight outward bow
-                    hsc[sd][f] = min(hsc[sd][f], max(0.35, (Lt * u - dd - flex * u) / (Lt * u)))
-                    bow = 16.0 * dd / max(1e-6, sit_d) + 40.0 * flex / Lt
-                    hip[sd][f], knee[sd][f], ank[sd][f] = -sd * bow, sd * 2 * bow, -sd * bow
+                    lat_vals = (h, k, -(h + k), sl)
+                    if fr_vals is None:
+                        hip[sd][f], knee[sd][f], ank[sd][f], hsc[sd][f] = lat_vals
+                    else:                                                     # blend through a turn (directional)
+                        hip[sd][f], knee[sd][f], ank[sd][f], hsc[sd][f] = (fv_ + (lv_ - fv_) * wv for fv_, lv_ in zip(fr_vals, lat_vals))
+        if self.directional:
+            return lean * self.side_weight(f, st)
         return lean if lateral else 0.0
 
     @staticmethod
@@ -1261,7 +1588,10 @@ class Rig:
                 for sd in (-1, 1):                                   # BOTH feet: a swing foot about to strike is
                     x, lift = w["feet"][sd]                          # out ahead with little lift; leaving it out
                     r_ = max(r_, Lt - lift - math.sqrt(max(1.0, Lt * Lt - x * x)))   # clamped the knee straight (pop)
-                req[f] = r_ + 0.012 * Lt * w["ramp"]
+                req[f] = r_ + self.WALK_DROP * Lt * w["ramp"]
+        # 2026-11-29 (review: crouched walk, stance knee median 43 deg): two repairs failed and were reverted -- a +-1
+        # window and a 0.6 % margin both brought the heel-strike knee pops back (limb_pop Sam f10/29/48/67) for 2 deg
+        # less flex. The crouch is reported (KNOWN_LIMITATIONS); a fix needs a different stride / bob model.
         wmax = {f: max(req.get(g, 0.0) for g in range(f - 2, f + 3)) for f in req}
         drop_s = {f: sum(wmax.get(g, req[f]) for g in range(f - 2, f + 3)) / 5.0 for f in req}
         for f in F:
@@ -1306,8 +1636,7 @@ class Rig:
             for f0, f1 in sits:                                          # sit down before f0 / stand up after f1
                 lz += self._sit_transition(f, f0, f1, st, sit_d, L1, L2, pel_z, hip, knee, ank, hsc)
             if not st.get("hidden") and st.get("view") != "back":
-                sfx = "_q" if st.get("view") == "q" else ""
-                fs = "_s" if (sfx and st.get("profil")) else sfx
+                sfx, fs = self.layer_sfx(st)
                 pt = self._point_at(f, st, sfx, fs)
                 if pt:
                     lz += 3.0 * pt[0]                                    # lean into the point
@@ -1363,8 +1692,11 @@ class Rig:
         for sd in (-1, 1):
             dense(self.hips[sd], "location", 0, {f: self._hip_x(sd, f) for f in fr}, float)
         # declared foot state for QC (preflight): {frame: {side: [stance 0/1, world x, world y]}}
+        if getattr(self, "orient", None):                             # {f: [heading, rel angle, class, drawing]}
+            self.root["orient"] = json.dumps({str(k): v for k, v in self.orient.items()})
+            self.root["orient_support"] = json.dumps(self.direction_support())
         self.root["walk_feet"] = json.dumps({str(f): {str(k): v for k, v in d.items()} for f, d in self.foot_state.items()})
-        self.body_report = {"walk_frames": sum(1 for f in fr if self._walk_at(f)),
+        self.body_report = {"walk_frames": sum(1 for f in fr if (w_ := self._walk_at(f)) and not w_.get("settle")),
                             "lean_max_deg": round(max((abs(v) for v in ls.values()), default=0), 2)}
 
     def _mirror_flips(self, states):
@@ -1436,7 +1768,10 @@ class Rig:
         if pose == "hold":
             return [(f0, T["pegang"])]
         legs = st.get("legs", "stand")
-        if legs.startswith("walk") and pose == "down":
+        # rigged legs walk from the plan's walking ranges, whatever the expression variant's legs say (an expression
+        # change during a walk kept legs 'stand' -> no arm swing at all, preflight arm_swing Omar f235)
+        rig_walk = self.hips and any(a < f1 and f0 < b for a, b in self.c.get("walking", []))
+        if (legs.startswith("walk") or rig_walk) and pose == "down":
             if self.hips:                                             # counter-swing to the same-side leg (dense)
                 ks = []
                 for f in range(f0, max(f0 + 1, f1)):
@@ -1446,8 +1781,9 @@ class Rig:
                         x, _ = w["feet"][side]
                         # side-on: counter-swing follows the same-side foot's card x over a FIXED half stride (the old
                         # x / (stride/2) ratio blew up and flipped sign at the passing pose: 32 deg/frame arm pops)
-                        sw = (16.0 * max(-1.0, min(1.0, x / (0.375 * w["Lt"]))) if w["lateral"]
-                              else 4.0 * side * w["ramp"] * math.sin(2 * math.pi * w["q"][side]))   # front: small, symmetric
+                        # amplitudes 2026-11-29 (review: arms barely swing): side-on 22 deg, toward / away 9 deg
+                        sw = (self.ARM_SWING * max(-1.0, min(1.0, x / (0.375 * w["Lt"]))) if w["lateral"]
+                              else self.ARM_SWING_DEPTH * side * w["ramp"] * math.sin(2 * math.pi * w["q"][side]))
                     ks.append((f, [T["down"][0] + sw, T["down"][1] + side * abs(sw) * 0.35], True))
                 return ks
             swing = {"walkA": 12, "walkB": 0, "walkC": -12, "walkD": 0}[legs] * side

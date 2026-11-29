@@ -34,6 +34,7 @@ character_limb_options: [curve, stick, sleeve]
 # camera composition bands (engine/bl_camsolve): balanced = characters, story objects and environment share the frame
 # (establishing 20-36 % of frame height, two-shot 50-70 %), three-quarter preset angles. true = legacy bands.
 camera_composition: balanced
+platform: youtube_shorts                # mobile safe areas (platforms/youtube_shorts.yaml); production.yaml platform: false = off
 qc_profile: qc/profile.yaml
 art_direction: ART_DIRECTION.md
 shared_assets: assets/catalog/assets.yaml (entries with styles containing hybrid_cartoon or '*')

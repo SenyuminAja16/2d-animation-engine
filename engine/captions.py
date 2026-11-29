@@ -19,7 +19,13 @@ def run(story, log=print):
         log("  subtitle: nonaktif"); return
     size = int(cfg.get("ukuran", 116))                           # 110-125: terbaca di layar ponsel
     outline = int(cfg.get("garis", 8))                           # tebal garis tepi 7-9
-    margin = int(cfg.get("posisi", 640))                         # jarak dari bawah layar (px, dari 1920)
+    pos = float(cfg.get("posisi", 640))                          # px from the bottom (of 1920); a value <= 1 is a
+    margin = int(round((1 - pos) * 1920)) if pos <= 1 else int(pos)   # screen fraction: the subtitle's bottom edge
+    #   measured from the top (production 'position: 0.72' was truncated to 0 px = under the platform UI, 2026-11-29)
+    ml, mr = 70, 70
+    if story.data.get("platform"):                               # platform safe area (platforms/<id>.yaml): above the
+        from . import safe_area                                  # bottom UI, left of the action rail, inside the
+        ml, mr, margin = safe_area.subtitle_margins(safe_area.load(story.data["platform"]), margin)  # crop of tall phones
     max_words = int(cfg.get("maks_kata", 3))
     hl = ass_color(cfg.get("warna_sorot", "#FFD400"))
     font = cfg.get("font", "Poppins")
@@ -59,7 +65,7 @@ WrapStyle: 0
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Cap,{font},{size},&H00FFFFFF,&H00FFFFFF,&H00101010,&H90000000,-1,0,0,0,100,100,0,0,1,{outline},4,2,70,70,{margin},1
+Style: Cap,{font},{size},&H00FFFFFF,&H00FFFFFF,&H00101010,&H90000000,-1,0,0,0,100,100,0,0,1,{outline},4,2,{ml},{mr},{margin},1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text

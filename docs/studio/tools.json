@@ -3711,6 +3711,63 @@
   "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
  },
  {
+  "id": "qc.multiangle",
+  "purpose": "Multi-angle preflight (camera-aware 2.5D characters): rebuild the scene under diagnostic cameras (8 eye-level azimuths, high and low angle, a full orbit, a dolly and an over-the-shoulder, all tracking the cast) and run the zero-render geometric preflight on each, then check what must NOT depend on the camera (physical heading, positions, interaction paths, standing feet) and list every direction / elevation that has no supported drawing BEFORE production rendering. CPU builds only (nothing rendered unless --preview)",
+  "status": "implemented",
+  "cost": "cpu_heavy",
+  "tier": "specialist",
+  "stages": [
+   "preflight",
+   "delivery"
+  ],
+  "alias_of": null,
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "cameras": {
+    "type": "str",
+    "required": false,
+    "default": null,
+    "help": "comma list of diagnostic camera names (default all)"
+   },
+   "preview": {
+    "type": "str",
+    "required": false,
+    "default": null,
+    "help": "camera name: also write a Workbench solid preview of that build"
+   },
+   "pct": {
+    "type": "int",
+    "required": false,
+    "default": 25,
+    "help": ""
+   },
+   "step": {
+    "type": "int",
+    "required": false,
+    "default": 3,
+    "help": ""
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [
+   "output/multiangle/report.json",
+   "output/multiangle/report.md"
+  ],
+  "example": "python -m studio tools run qc.multiangle --project ep1 --preview orbit",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
   "id": "qc.occlusion",
   "purpose": "Subject faces hidden by objects/characters/effects (ray cast + sprite alpha) and face-away checks",
   "status": "implemented",
@@ -3934,6 +3991,57 @@
   "outputs": "ToolResult",
   "artifacts": [],
   "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "qc.safe_area",
+  "purpose": "Mobile adaptive composition: evaluate EVERY frame of the current build on every device viewport (9:16 .. 9:21, fit and centre-crop fill) against the platform overlay profile (platforms/<id>.yaml, all app variants): faces, working hands (point / hold / give ...), hero objects (moving props) and subtitles vs the visible crop and the UI zones, plus subjects leaving the safe area during a shot. Reuses the zero-render preflight's screen-space projection (no render). Optional device-preview overlay sheet from existing stills",
+  "status": "implemented",
+  "cost": "cpu_light",
+  "tier": "specialist",
+  "stages": [
+   "preflight",
+   "delivery"
+  ],
+  "alias_of": null,
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "platform": {
+    "type": "str",
+    "required": false,
+    "default": null,
+    "help": "platform profile id (default: the plan's)"
+   },
+   "images": {
+    "type": "str",
+    "required": false,
+    "default": null,
+    "help": "glob of existing stills / solid frames named *_NNNN.png for the device-preview sheet (e.g. 'build/still_raw/*.png'); none = no sheet"
+   },
+   "preflight": {
+    "type": "str",
+    "required": false,
+    "default": null,
+    "help": "use this preflight json instead of the current build's"
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [
+   "output/safe_area/report.json",
+   "output/safe_area/device_preview.png"
+  ],
+  "example": "python -m studio tools run qc.safe_area --project ep1 --images 'build/still_raw/*.png'",
   "limits": "",
   "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
  },
