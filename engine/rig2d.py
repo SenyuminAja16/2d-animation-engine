@@ -97,13 +97,15 @@ ELBOW_FRAC = 0.54                    # elbow position along shoulder->wrist for 
 # in a simple mitten hand / small rounded shoe. The joints, anchors, IK and grip hands are unchanged, so every pose,
 # walk and interaction solver keeps working. 'sleeve' (look.limbs) = the previous Slim Hybrid construction (legacy).
 STICK = False                        # active while drawing a character whose look asks for stick limbs (write())
-STICK_ARM, STICK_LEG = 15, 17        # stroke width (canvas px; the outline weight is 12)
+STICK_ARM, STICK_LEG = 18, 20        # stroke width (canvas px; the outline weight is 12) -- 2026-11-29 refinement +20 %
+STICK_EDGE, STICK_EDGE_COL = 2.0, (172, 164, 154, 255)   # thin mid-tone edge: the dark stroke stays readable on dark sets
+STICK_SHOULDER = (9, 10)             # arm root moved inward / down (canvas px): the stroke starts inside the torso
 STICK_BEND = 0.36                    # soft bend zone, fraction of the shorter segment (rounded elbow / knee)
 STICK_HANG = 18                      # rest wrist/hand moved outward (canvas px): the arm hangs clear of the torso
 
 
-def _stroke(c, pts, w, col=None, smooth=3):
-    """one ink stroke through pts: Chaikin-rounded corners, round caps, constant width"""
+def _stroke(c, pts, w, col=None, smooth=3, edge=True):
+    """one ink stroke through pts: Chaikin-rounded corners, round caps, constant width, thin light edge"""
     col = col or C.INK
     for _ in range(smooth if len(pts) > 2 else 0):
         q = [pts[0]]
@@ -111,6 +113,8 @@ def _stroke(c, pts, w, col=None, smooth=3):
             q += [(0.75 * a[0] + 0.25 * b[0], 0.75 * a[1] + 0.25 * b[1]), (0.25 * a[0] + 0.75 * b[0], 0.25 * a[1] + 0.75 * b[1])]
         q.append(pts[-1])
         pts = q
+    if edge:
+        _blob(c, [("l", pts, w + 2 * STICK_EDGE)], STICK_EDGE_COL, 0)
     _blob(c, [("l", pts, w)], col, 0)
 
 
@@ -223,9 +227,10 @@ def _stick_hand(c, side, skin, shape):
     wx, wy = sx + side * WRIST[0], sy + WRIST[1]
     X = lambda dx: wx + side * dx                                   # noqa: E731  (dx > 0: outer side)
     ow = 0.45 * C.OL
-    e = lambda x, y, rx, ry: ("e", X(x), wy + y, rx, ry)             # noqa: E731
-    r = lambda x0, y0, x1, y1, rad: ("r", X(x0), wy + y0, X(x1), wy + y1, rad)   # noqa: E731
-    ln = lambda pts, wd: ("l", [(X(x), wy + y) for x, y in pts], wd)  # noqa: E731
+    K = 1.1                                                          # mitten scale (balances the thicker stroke)
+    e = lambda x, y, rx, ry: ("e", X(x * K), wy + y * K, rx * K, ry * K)             # noqa: E731
+    r = lambda x0, y0, x1, y1, rad: ("r", X(x0 * K), wy + y0 * K, X(x1 * K), wy + y1 * K, rad * K)   # noqa: E731
+    ln = lambda pts, wd: ("l", [(X(x * K), wy + y * K) for x, y in pts], wd * K)  # noqa: E731
     sh = C.darker(skin, 0.7)
     fingers = lambda spec, wd=7.5: [ln([(x0, 20), (x1, y1)], wd) for x0, x1, y1 in spec]   # noqa: E731
     prims = {
@@ -356,7 +361,7 @@ def _arm(c, side, sleeve, skin, finger=False):
     sx, sy = SHOULDER[side]
     hx, hy = sx + side * HAND[0], sy + HAND[1]
     if STICK:                                                         # back view: stroke + mitten seen from behind
-        _stroke(c, [(sx, sy), (sx + side * 10, sy + ELBOW[1]), (hx, hy - 22)], STICK_ARM)
+        _stroke(c, [(sx, sy), (sx + side * 10, sy + ELBOW[1]), (hx, hy - 22)], STICK_ARM, edge=False)
         _blob(c, [("e", hx, hy - 8, 18, 20)], skin, 0.45 * C.OL)
         return
     c.limb([(sx, sy), (sx + side * 18, sy + ELBOW[1] + 4), (hx, hy - 5)], 44 * ARM_W, sleeve)
@@ -682,18 +687,21 @@ def _silhouette(im, px):
 
 def write(sp, out_dir):
     """Tiap lapisan disimpan resolusi tinggi (RES x kanvas) dan dipotong sesuai isinya; 'crops' = kotak (kanvas px)."""
-    global STICK, WRIST, HAND, ELBOW
+    global STICK, WRIST, HAND, ELBOW, SHOULDER, SHOULDER_Q, SHOULDER_S
     with proportions(sp.get("proporsi")):
         STICK = bool(PROF) and sp.get("tungkai") == "stick"
-        keep = (WRIST, HAND, ELBOW)
+        keep = (WRIST, HAND, ELBOW, SHOULDER, SHOULDER_Q, SHOULDER_S)
         try:
             if STICK:                       # a thin arm hangs clear of the torso outline (otherwise it merges into it)
                 WRIST, HAND, ELBOW = ((WRIST[0] + STICK_HANG, WRIST[1]), (HAND[0] + STICK_HANG, HAND[1]),
                                       (ELBOW[0] + STICK_HANG // 2, ELBOW[1]))
+                dx, dy = STICK_SHOULDER     # ... and grows out of the torso side, not from its outer corner
+                SHOULDER, SHOULDER_Q, SHOULDER_S = ({k: (v[0] - k * dx, v[1] + dy) for k, v in t.items()}
+                                                    for t in (SHOULDER, SHOULDER_Q, SHOULDER_S))
             _write(sp, out_dir)
         finally:
             STICK = False
-            WRIST, HAND, ELBOW = keep
+            WRIST, HAND, ELBOW, SHOULDER, SHOULDER_Q, SHOULDER_S = keep
 
 
 def _write(sp, out_dir):
@@ -705,6 +713,8 @@ def _write(sp, out_dir):
     for n, c in layers.items():
         big = c.im if RES == C.S else c.im.resize((C.W * RES, C.H * RES), C.Image.LANCZOS)
         sil = (SIL.get(n) or next((v for k, v in SIL.items() if n.startswith(k + "_")), 0)) * (PROF or {}).get("sil", 1.0)
+        if sil and STICK and n.startswith(("kaki", "lutut")):
+            sil = 0                     # stick legs: the stroke + its light edge is the silhouette (no dark outer ring)
         if sil:
             big = _silhouette(big, sil)
         bb = big.getchannel("A").getbbox() or (0, 0, 2, 2)
@@ -868,7 +878,7 @@ def _legs_stick(c, kind, X, Y, G, col, shoes, kw):
         (xs, lifts) = C.LEGS[kind]
         for (x0, x1), up in zip(xs, lifts):
             sd = 1 if x1 >= 500 else -1
-            _stroke(c, [(X(x0), Y(1040) - 30), (X(x1), FOOT_Y - 26 - up)], STICK_LEG)
+            _stroke(c, [(X(x0), Y(1040) - 30), (X(x1), FOOT_Y - 26 - up)], STICK_LEG, edge=False)
             _blob(c, [("e", X(x1) + sd * 6, FOOT_Y - 16 - up, 26, 16)], shoes, 0.75 * C.OL)
     elif kind == "sit":                                                                   # calves: knee -> floor
         for s in (-1, 1):
@@ -876,10 +886,11 @@ def _legs_stick(c, kind, X, Y, G, col, shoes, kw):
             _stick_foot(c, X(500 + s * 102), G, s, shoes)
     elif kind == "lutut_sit":                                                             # thighs toward the camera
         for s in (-1, 1):
-            _stroke(c, [(X(500 + s * 44), Y(1072)), (X(500 + s * 72), Y(1074)), (X(500 + s * 98), Y(1066))], STICK_LEG)
+            _stroke(c, [(X(500 + s * 44), Y(1072)), (X(500 + s * 72), Y(1074)), (X(500 + s * 98), Y(1066))], STICK_LEG,
+                    edge=False)                                                       # over the body: no edge seam
     elif kind == "lutut_sit_q":                                                           # 3/4: thigh forward, calf down
         th = 148 * 1.4
-        for dx, dy in ((16, -12), (0, 0)):                                                # far leg, then near leg
+        for dx, dy in ((34, -14), (0, 0)):                                                # far leg, then near leg
             hip, knee = (500 + dx, Y(1058) + dy), (500 + th + dx, Y(1050) + dy)
             ankle = (knee[0] + 6, G - 26 + dy)
             _stroke(c, [(hip[0] - 40, hip[1] - 6), hip, knee, ankle], STICK_LEG, smooth=4)   # starts under the hem

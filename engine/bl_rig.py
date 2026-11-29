@@ -32,6 +32,9 @@ STOOL_GAP = 0.04                            # jarak tepi dudukan ke bidang sprit
 MIN_SEG = 8                                 # tampak tidak berganti lebih cepat dari ini (frame)
 
 
+SEAT_TURN = 60.0                          # max body turn away from the seat's forward direction (deg)
+
+
 def _ik(meta, side, target, shoulder, hint=None):
     """IK dua ruas di kanvas (sama dengan rig2d.ik) -> [sudut_bahu, tekuk_siku] konvensi Blender (derajat).
     hint: solusi frame sebelumnya -> cabang siku yang sama dipertahankan (Phase 4.1: tanpa loncatan siku saat lengan
@@ -427,6 +430,10 @@ class Rig:
     def views(self, end):
         """-> {frame: (tampak, cermin, lirik)} hanya pada frame perubahan"""
         fac = sorted(self.c.get("facing") or [], key=lambda k: k[0])
+        # a seated body faces along its seat (+- SEAT_TURN): talking to someone behind the chair turns the head, not
+        # the hips -- otherwise the character is drawn sitting backwards with the legs over the seat back / cushion
+        seats = [(a["f0"], a.get("f1", end + 1) + self.STAND_UP, a["kursi_jangkar"]["maju"])
+                 for a in self._sit_acts() if (a.get("kursi_jangkar") or {}).get("maju")]
         raw = []
         for f in range(1, end + 1):
             tgt = None
@@ -437,6 +444,12 @@ class Rig:
                 raw.append(("front", 1, 0, 0)); continue
             px, py = self._xy(f); cx, cy = self._cam_xy(f)
             dx, dy = tgt[0] - px, tgt[1] - py
+            for s0, s1, mj in seats:
+                if s0 <= f < s1 and math.hypot(dx, dy) > 1e-3:
+                    am = math.atan2(mj[1], mj[0])
+                    da = math.atan2(math.sin(math.atan2(dy, dx) - am), math.cos(math.atan2(dy, dx) - am))
+                    a2 = am + max(-math.radians(SEAT_TURN), min(math.radians(SEAT_TURN), da))
+                    dx, dy = math.cos(a2), math.sin(a2)
             vx, vy = cx - px, cy - py
             if math.hypot(dx, dy) < 1e-3:
                 raw.append(("front", 1, 0, 0)); continue
@@ -460,8 +473,8 @@ class Rig:
         clean = []
         for i, (f, v) in enumerate(segs):
             nxt = segs[i + 1][0] if i + 1 < len(segs) else end + 1
-            if clean and nxt - f < MIN_SEG and v[0] != clean[-1][1][0]:
-                continue
+            if clean and ((nxt - f < MIN_SEG and v[0] != clean[-1][1][0]) or nxt - f < 3):
+                continue                                               # also no 1-2 frame mirror / profile flashes
             if clean and clean[-1][1] == v:
                 continue
             clean.append([f, v])
@@ -757,16 +770,16 @@ class Rig:
                 if f in dense and segs[i - 1][0] in dense:                 # continuous cycle (walk): key as is
                     pts.append((f + delay, tgt)); continue
                 size = max(abs(v[j] - segs[i - 1][1][j]) for j in range(3))
-                T = int(min(12, max(5, 5 + size / 14)))
+                T = int(min(16, max(7, 5 + size / 9)))                     # large swings (150 deg) get 16 frames
                 span = (segs[i + 1][0] - f) if i + 1 < len(segs) else 10 ** 6
                 T = max(2, min(T, span - delay - 1))
                 f0 = f + delay
                 dv = tgt - prev
                 pts.append((f0, prev))
                 if size > 30 and T >= 8 and abs(dv) > 3:
-                    pts.append((f0 + round(T * 0.22), prev - 0.07 * dv))       # anticipation
+                    pts.append((f0 + round(T * 0.15), prev - 0.07 * dv))       # anticipation (short: keeps the main travel long)
                 if abs(dv) > 4 and T >= 6:
-                    pts.append((f0 + round(T * 0.72), tgt + ovs * dv))         # overshoot
+                    pts.append((f0 + round(T * 0.8), tgt + ovs * dv))          # overshoot (late: <= ~20 deg/frame on 150 deg)
                 pts.append((f0 + T, tgt))
             fc_last = None
             for f, val in pts:
@@ -864,6 +877,7 @@ class Rig:
                 "p": p, "q": qd, "Lt": Lt}
 
     SIT_DOWN, STAND_UP, SIT_LEAN, SIT_FEET, SIT_FLEX = 12, 18, 13.0, 0.22, 0.16
+    Q_HIP = 0.3                                                        # 3/4-view hip spacing (fraction of front)
 
     def _sit_transition(self, f, f0, f1, st, sit_d, L1, L2, pel_z, hip, knee, ank, hsc):
         """Coordinated sit-down (f0 - SIT_DOWN .. f0) and stand-up (f1 .. f1 + STAND_UP) on the rigged legs; returns the
@@ -896,18 +910,28 @@ class Rig:
                 continue
             for sd in (-1, 1):
                 if lateral:                                                   # planted feet, knees forward
-                    tx = self.SIT_FEET * Lt * (1 - sm(sv / 0.6)) + 0.06 * Lt
+                    # first frame matches the seated 3/4 drawing (thigh level, shin down, feet a thigh-length forward);
+                    # the feet then tuck in under the knees over the first 30 % before the weight comes over them
+                    ty0 = Lt - sit_d / u
+                    tx_seat = L1 + math.sqrt(max(0.0, L2 * L2 - ty0 * ty0))
+                    tx = (self.SIT_FEET * Lt * (1 - sm(sv / 0.6)) + 0.06 * Lt
+                          + (tx_seat - (self.SIT_FEET + 0.06) * Lt) * (1 - sm(sv / 0.3)))
                     ty = Lt - dd / u - flex
-                    d = max(1e-3, min(math.hypot(tx, ty), Lt - 1e-3))
+                    # the seated drawing stretches the shins to the seat height: when the planted foot is out of reach the
+                    # leg lengthens the same way (hsc, ankle counter-scaled) and keeps a slight knee bend instead of
+                    # locking straight and snapping into a bend once the target comes within reach
+                    sl = 1.0 + max(0.0, math.hypot(tx, ty) / (0.96 * Lt) - 1.0) * (1 - sm(sv / 0.3))   # tuck phase only
+                    l1, l2 = L1 * sl, L2 * sl
+                    d = max(1e-3, min(math.hypot(tx, ty), l1 + l2 - 1e-3))
                     base = math.atan2(ty, tx)
-                    ca = max(-1.0, min(1.0, (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d)))
+                    ca = max(-1.0, min(1.0, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d)))
                     cands = [(base + sg * math.acos(ca)) for sg in (1, -1)]
                     a1 = max(cands, key=lambda a: math.cos(a))                # knee toward the facing (+x)
-                    kx, ky = L1 * math.cos(a1), L1 * math.sin(a1)
+                    kx, ky = l1 * math.cos(a1), l1 * math.sin(a1)
                     h = self._rot_from_down(kx, ky)
                     k = self._rot_from_down(tx - kx, ty - ky) - h
                     hip[sd][f], knee[sd][f], ank[sd][f] = h, k, -(h + k)
-                    hsc[sd][f] = 1.0
+                    hsc[sd][f] = sl
                 else:                                                         # front: shorten + slight outward bow
                     hsc[sd][f] = min(hsc[sd][f], max(0.35, (Lt * u - dd - flex * u) / (Lt * u)))
                     bow = 16.0 * dd / max(1e-6, sit_d) + 40.0 * flex / Lt
@@ -1026,10 +1050,23 @@ class Rig:
         dense(self.waist, "rotation_euler", 1, ls, rad)
         dense(self.waist, "location", 0, {f: -zw * math.sin(rad(ls[f])) for f in fr})
         dense(self.waist, "location", 2, {f: zw * (1 - math.cos(rad(ls[f]))) for f in fr})
-        # 3/4 view: far leg behind the near leg
-        for f, st in states:
-            far = st.get("view") == "q" and not st.get("hidden")
-            self._key_const(self.hips[1], "location", 1, f, DEPTH["kaki"] + (0.0012 if far else 0.0))
+        # 3/4 view: far leg behind the near leg, and the hips drawn close together (seen from the side the two hip
+        # joints nearly overlap; at the front-view spacing the striding legs cross low and read as a scissor)
+        # While WALKING in 3/4 the two hips share one pivot (inverted-V stride: two pivots any distance apart cross
+        # into an X mid-stride); the spacing ramps over ~7 frames at walk start/stop so the legs never pop.
+        hx_rest = {sd: self.hips[sd].location.x for sd in (-1, 1)}
+        far_at, cur = {}, False
+        sts = dict(states)
+        for f in fr:
+            if f in sts:
+                cur = sts[f].get("view") == "q" and not sts[f].get("hidden")
+                self._key_const(self.hips[1], "location", 1, f, DEPTH["kaki"] + (0.0012 if cur else 0.0))
+            far_at[f] = cur
+        wk = {f: 1.0 if self._walk_at(f) else 0.0 for f in fr}
+        ww = {f: sum(wk.get(g, wk[f]) for g in range(f - 3, f + 4)) / 7.0 for f in fr}
+        for sd in (-1, 1):
+            dense(self.hips[sd], "location", 0,
+                  {f: hx_rest[sd] * (self.Q_HIP * (1.0 - ww[f]) if far_at[f] else 1.0) for f in fr}, float)
         self.body_report = {"walk_frames": sum(1 for f in fr if self._walk_at(f)),
                             "lean_max_deg": round(max((abs(v) for v in ls.values()), default=0), 2)}
 
@@ -1042,8 +1079,10 @@ class Rig:
             cur = None if (st.get("hidden") or st.get("view") == "back") else (st.get("view"), st.get("mirror", 1))
             if prev and cur and cur != prev and f > 3 and not any(c in cuts for c in range(f - 2, f + 3)):
                 m0, m1 = prev[1], cur[1]
+                # only a 3/4 -> 3/4 turn passes through the profile; the front drawing is symmetric, so 3/4 <-> front
+                # (whose mirror sign may differ) eases like a same-side swap instead of thinning to an edge-on sliver
                 seq = ([(f - 2, 0.72 * m0), (f - 1, 0.4 * m0), (f, 0.4 * m1), (f + 1, 0.72 * m1), (f + 2, float(m1))]
-                       if m0 != m1 else [(f - 1, 0.9 * m0), (f, 0.9 * m1), (f + 1, float(m1))])
+                       if (m0 != m1 and prev[0] == cur[0] == "q") else [(f - 1, 0.9 * m0), (f, 0.9 * m1), (f + 1, float(m1))])
                 for ff, val in seq:
                     self._key_const(self.mirror, "scale", 0, ff, val)
             prev = cur
@@ -1181,7 +1220,11 @@ class Rig:
                     lx, ly = vx * math.cos(ra) + vy * math.sin(ra), -vx * math.sin(ra) + vy * math.cos(ra)
                     gap = abs(lx) * box[0] + abs(ly) * box[1] + STOOL_GAP
                 self.seat_gap = max(self.seat_gap, gap) if sitting else self.seat_gap
-                k = max(0.5, 1 - gap / dh) if (sitting and dh > gap * 1.5) else 1.0
+                # seen from behind, the body is BEYOND the seat (the cushion, apron and back occlude the hips and legs):
+                # the plane goes just past the seat's far side (k > 1, screen-identical) instead of in front of it
+                vk = [kf for kf in self.view_keys if kf <= f]
+                back = bool(vk) and self.view_keys[max(vk)][0] == "back"
+                k = ((1 + gap / dh) if back else max(0.5, 1 - gap / dh)) if (sitting and dh > gap * 1.5) else 1.0
                 if rel and f >= rel[0]:                                    # clear of the seat: ease back over 8 frames
                     e_ = min(1.0, (f - rel[0] + 1) / 8)
                     k = rel[1] + (1.0 - rel[1]) * e_ * e_ * (3 - 2 * e_)

@@ -15,4 +15,7 @@ Tools: `motion.apply`, `motion.inspect`, `character.set_expression`, `character.
   FAILs them with the fallback. Tell the user and restage (cut away, imply off-screen, use a composed beat).
   Never claim the engine performed an unsupported action.
 - Walk: straight line, no walk-then-sit; `qc.foot_sliding` flags translation without a walk cycle.
+- Sit -> stand is automatic when an anchored seat ends: lean, planted feet, knee flex, rise, then a short step
+  out along the seat's facing and a turn back. Check it in stills from more than one camera; the chair is never
+  hidden or pushed behind the character to mask an intersection.
 - Lip-sync: mouth on TTS word timestamps only; `qc.lip_sync` checks timing; perceptual lip-sync is NOT_TESTED.

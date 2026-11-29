@@ -32,7 +32,10 @@ class StickLimbs(unittest.TestCase):
             self.assertEqual((s["limbs"], v["limbs"]), ("stick", "sleeve"))
             self.assertGreater(s["limb_bend"], 0.2)
             self.assertEqual(sorted(s["layers"]), sorted(v["layers"]))               # same rig, same layer set
-            self.assertEqual(s["shoulder"], v["shoulder"])
+            for k in ("-1", "1"):                                                  # arm root inset into the torso
+                self.assertLess(abs(s["shoulder"][k][0] - 500), abs(v["shoulder"][k][0] - 500))
+                self.assertGreater(s["shoulder"][k][1], v["shoulder"][k][1])
+            self.assertEqual(R.SHOULDER, R._CLASSIC["SHOULDER"])                    # globals restored
             self.assertGreater(s["wrist"][0], v["wrist"][0])                        # arm hangs clear of the torso
             self.assertEqual(R.WRIST, R._CLASSIC["WRIST"])                          # globals restored
             self.assertFalse(R.STICK)

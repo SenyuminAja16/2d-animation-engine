@@ -1662,9 +1662,40 @@ class Director:
         fc.update()
         r.arms[side].location.z = sz
 
+    ROLL_ON, ROLL_OFF = -0.3, 0.3
+
+    def _free_roll(self, ang, wrist, sup_w):
+        """Free (non-grip) hands are drawn for a hanging arm, thumb toward the body. When the forearm rises past
+        horizontal the rigid rotation turns the thumb downward (reads as a reversed / twisted hand). Roll the forearm
+        instead: the hand is mirrored on its axis (the same gradual 4-frame roll as grip supination) while the drawn
+        thumb side would face down, with hysteresis; reset at camera cuts. Grip frames keep their own supination."""
+        cuts = set(self.cuts)
+        for r, sides in ang.items():
+            for side, fr in sides.items():
+                sw = sup_w.setdefault(r, {}).setdefault(side, {})
+                grip = set(sw)
+                flag = False
+                for f in sorted(fr):
+                    if f in grip:
+                        flag = False
+                        continue
+                    if f in cuts:
+                        flag = False
+                    th = math.radians(fr[f][0] + fr[f][1])
+                    v = math.cos(th) + side * math.sin(th)                   # thumb-side normal . (inward, up)
+                    if not flag and v < self.ROLL_ON:
+                        flag = True
+                    elif flag and v > self.ROLL_OFF:
+                        flag = False
+                    sw[f] = flag
+                    if flag and f in wrist.get(r, {}).get(side, {}):
+                        wrist[r][side][f] = -wrist[r][side][f]              # flexion stays toward the palm
+
     def _write(self, ang, wrist, over, depth_arm, gaze, nod, hidden, mats, sup_w=None):
         import bl_rig
         end = self.end
+        sup_w = sup_w if sup_w is not None else {}
+        self._free_roll(ang, wrist, sup_w)
         mirror_x = {r: {s_: self._mirror_track((sup_w or {}).get(r, {}).get(s_, {}), r, s_) for s_ in (-1, 1)}
                     for r in ang}
         for r, sides in ang.items():

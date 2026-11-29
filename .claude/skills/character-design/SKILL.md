@@ -17,6 +17,10 @@ Tools: `character.presets`, `character.create`, `character.inspect`, `character.
   **chibi** is the legacy v1.1 look. Production `character_proportions: slim|slender|chibi`, per cast member
   `look: {proportions: chibi}`. Same face/hair/wardrobe drawings in both, so identities stay; anchors (mouth, eyes,
   hands, seat line) follow the profile automatically. Do not mix profiles in one scene unless the story asks for it.
+- Limbs (slim/slender): Style 01 default is **stick** (one constant-width ink stroke per arm/leg with a thin
+  mid-tone edge so it reads on dark sets, mitten hands, small shoes, no cheek blush); **sleeve** is the legacy
+  Slim Hybrid drawing. Production `character_limbs: stick|sleeve`, per cast member `look: {limbs: sleeve}`.
+  Chibi always keeps its own limbs.
 - Limits: one body silhouette per profile (no weight/body-shape control), no custom drawn outfits, no image-to-character
   (`character.create_from_image` unsupported). Species: human, cat.
 - Consistency is automatic: the same look hash -> identical sprites across shots and projects.
