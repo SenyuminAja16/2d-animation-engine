@@ -9,6 +9,10 @@ from . import locations, performance, schedule, seats
 from .common import FPS, Cues, StoryError, frame, to_ms
 
 STEP_OUT = (21, 24, 0.30)   # after an anchored sit: step starts f1+21 (after the 18-frame rise), lasts 24 frames, clears the seat by 0.30 m
+# Stand-up (2026-11-29): the hips travel forward over the feet WHILE rising (a non-walking glide over the 18-frame rise),
+# ending RISE_CLEAR m past the seat's front edge; before, the root stayed at the seat centre until the step-out
+# (standing inside the chair footprint for ~13 frames, review f233-245).
+RISE_FRAMES, RISE_CLEAR = 18, 0.14
 from .locations import PROP_ANCHOR_Z, PROP_SIZE
 
 # --------------------------------------------------------------- nama-nama yang boleh dipakai di story.yaml
@@ -93,13 +97,14 @@ class Char:
         self.rig = uses_rig(cdef)
         self.idle = "walkB" if self.cat else DO.get(cdef.get("diam", "neutral"), cdef.get("diam", "neutral"))
         self.walks, self.events, self.pops, self.shakes, self.rig_acts = [], [], [], [], []
+        self.glides = []                                    # non-walking root moves (the stand-up rise)
         # arah badan (dunia): [(frame, target)]; target = nama tokoh/properti, [x, y], sudut (derajat), atau 'kamera'
         self.facing = [(1, cdef["hadap"])] if "hadap" in cdef else []
 
         self.frame_k = 1.0
         hh, mh = (0.33, 0.2) if self.cat else ((0.645, 0.41) if self.rig else (0.69, 0.45))   # rig: kaki menapak tanah
         prof = (cdef.get("rupa") or {}).get("proporsi")
-        if self.rig and not self.cat and prof in ("slim", "slender"):     # rig2d.PROFILES: the head sits higher
+        if self.rig and not self.cat and prof in ("slim", "slender", "balanced"):     # rig2d.PROFILES: the head sits higher
             from .rig2d import subject_heights, PROFILES
             hh, mh = subject_heights(prof)
             self.frame_k = PROFILES[prof]["head"]             # face shots: smaller head -> camera proportionally closer
@@ -108,7 +113,7 @@ class Char:
 
     def pos(self, f):
         cur = self.base
-        for f0, f1, a, b in self.walks:
+        for f0, f1, a, b in sorted(self.walks + self.glides):
             if f < f0:
                 return cur
             if f <= f1:
@@ -205,9 +210,12 @@ def build_plan(story, mode="full", seed=7):
                     # stand up = rise, then step forward out of the seat footprint along the seat's facing vector
                     # (bl_rig keeps the character presented in front of the seat until it is clear)
                     step_d = float(seat.get("lebar") or 0.2) + STEP_OUT[2]
-                    a0 = tuple(seat["pos"][:2])
+                    a00 = tuple(seat["pos"][:2])
+                    rise_d = min(step_d, float(seat.get("lebar") or 0.2) + RISE_CLEAR)   # 'lebar' = seat half-depth
+                    a0 = (a00[0] + seat["maju"][0] * rise_d, a00[1] + seat["maju"][1] * rise_d)
+                    ch.glides.append((f1, f1 + RISE_FRAMES, a00, a0))
                     ch.walks.append((f1 + STEP_OUT[0], f1 + STEP_OUT[0] + STEP_OUT[1], a0,
-                                     (a0[0] + seat["maju"][0] * step_d, a0[1] + seat["maju"][1] * step_d)))
+                                     (a00[0] + seat["maju"][0] * step_d, a00[1] + seat["maju"][1] * step_d)))
                     ch.walks.sort()
                     ra["langkah_keluar"] = [f1 + STEP_OUT[0], f1 + STEP_OUT[0] + STEP_OUT[1]]
                     e1 = next(w[3] for w in ch.walks if w[0] == f1 + STEP_OUT[0])
@@ -350,12 +358,13 @@ def build_plan(story, mode="full", seed=7):
                 raise StoryError(f"menunjuk 'ke' '{t}' untuk '{ch.name}' tidak dikenal (nama tokoh/properti atau [x, y])")
             ra["ke"] = [round(x, 3), round(y, 3), round(z, 3)]
         loc_keys = [(1, *ch.base)]
-        for f0, f1, a, b in ch.walks:
+        for f0, f1, a, b in sorted(ch.walks + ch.glides):
             loc_keys += [(f0, *a), (f1, *b)]
         out_chars.append({"name": ch.name, "height": ch.height, "cat": ch.cat, "rig": ch.rig, "rig_acts": ch.rig_acts,
                           "variants": sorted({v for v in final.values() if v != "none"}),
                           "events": sorted(final.items()), "loc": [(f, x, y, ground_z(x)) for f, x, y in loc_keys],
                           "pops": ch.pops, "shakes": ch.shakes, "walking": [(f0, f1) for f0, f1, _, _ in ch.walks],
+                          "glides": [(f0, f1) for f0, f1, _, _ in ch.glides],
                           "facing": resolve_facing(ch) if ch.rig else []})
         ch.subject.facing = out_chars[-1]["facing"]
 

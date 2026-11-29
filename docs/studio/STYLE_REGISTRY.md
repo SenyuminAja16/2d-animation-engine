@@ -10,7 +10,7 @@
 
 Flat outlined 2D cartoon characters built as layered rigs (front, 3/4, profile, back views), presented as camera-facing planes inside stylized semi-realistic 3D environments rendered with Blender Eevee. Cinematic camera presets with a composition solver; physically meaningful hand/prop interactions where supported.
 
-- actions: 25, compositions/fallbacks: 19, cameras: 17, props: 37, locations: 7 supported
+- actions: 25, compositions/fallbacks: 19, cameras: 17, props: 42, locations: 7 supported
 - character presets: urban_creative, young_professional, office_blazer, business_casual, student, healthcare_worker, barista, hijab_casual, grandparent, bearded_dad, child, teen_ponytail
 
 ## stickman -- Expressive stickman characters in 3D environments

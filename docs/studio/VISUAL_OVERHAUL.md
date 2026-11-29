@@ -64,3 +64,40 @@ Build with probe bake: about 60 s. 1080x1920 still at 64 samples: about 9 s. Eev
   (linear between loc keys, was: where the walk started); `camera_solver`/`camera_composition` now reach the build.
 * Evidence: `output/visual_slim/compare_ABC.png` (chibi / slim same cameras / slim + presets), `rig_check_sheet.png`
   (hold, give, drink, MCU, seated). Known: `point` always uses the same arm (no direction control).
+
+## Balanced proportions, continuous curved limbs and pre-render gates (2026-11-29)
+- **Proportions:** `balanced` is the new default (`rig2d.PROFILES["balanced"]`): head about 29 % of height, torso
+  about 33 %, legs about 37 %, head width about the torso width. Height, identity, hair, clothes and expressions
+  are kept, and there is no blush. Anchors follow the profile. Cameras were not moved to compensate.
+  - Evidence: `output/curved/proportions/proportion_comparison.png`.
+- **Curve limbs:** `curve` is the new default (`bl_rig._limb_curve`). Each arm or leg is one cubic Bezier ink stroke,
+  P0 behind the shoulder or hip and P3 beyond the wrist or ankle, with both inner handles hooked to the elbow or knee
+  (HOOK modifiers, live, no baking). Bones and IK are unchanged. The curve is monotonic with exact end tangents.
+  - The stroke keeps about 0.9 of the bone length at a 90° bend, with no hinge and no cable outline.
+  - Round caps; a flat-normal ink material.
+  - Seated poses use the same curves; the seated drawings are hidden.
+- **Flicker root cause** (one-variable A/B lab, `output/flicker_lab`): Eevee's per-frame sampling seed, plus a
+  narrow 0.9 px film filter, plus the unsharp mask in the grade. Fix: filter 1.5 px and an indirect clamp of 3.0.
+  - Moving-camera curtain hp 5.34 → 3.74; graded local sparkle 16.8 % → 5.9 %.
+  - Same render time; more samples is not the fix.
+- **Motion:**
+  - The knee eases straight over the last 30 % of a rise (`SIT_UNLOCK`).
+  - The body eases in and out over 6 frames at walk starts and stops (`_ease_walks`).
+  - A walk's side-on versus front-on style is decided by its cruise speed.
+- **Gates:** `qc.geometry`, `render.solid_preview`, local temporal windows and the gate order are described in
+  QC_AUDIT.md and `styles/hybrid_cartoon/qc/profile.yaml`.
+
+## Targeted correction: silhouette, motion and QC (2026-11-29, same day)
+- **Torso:** `balanced` is ~79 % of the first balanced width (`body_w` 1.22 -> 0.95) with a 9 % taper from the
+  shoulders (canvas y 760) to the hips (`rig2d.body_kx`, per-row resample of the body layers). Head size, height,
+  torso height, legs, faces, hair and clothes unchanged; shoulder, hip, arm, seat and interaction anchors follow
+  `body_pt`. Measured: torso 400 -> 315 px, head/torso width 1.35 (Omar) / 1.43 (Sam, curly hair). The earlier torso
+  stays as `balanced_wide` for comparison only. Evidence: `output/torso/silhouette_current_vs_corrected.png`.
+- **Limbs:** curve strokes in a slightly lighter warm charcoal (`rig2d.CURVE_INK` 76,64,60; chars VERSION 25).
+- **Motion:** 5-frame turn squash at every mirror flip with per-arm channel steps; gesture suppression during
+  sit/stand/walk transitions; arm eases span to the next changing key; stand-up rise glide (`plan.RISE_FRAMES`,
+  `RISE_CLEAR`) over planted feet; world-planted walk feet projected through the camera, adaptive cadence,
+  both-feet hip solve, last step under the stop point, one hip-spacing formula for keys and planting.
+- **QC:** world foot lock, real seat footprint `step_clear` + `seat_clearance`, `foot_mismatch`, per-joint walk
+  `limb_pop`, depth-reprojected `qc.flicker --window` (`studio/backends/bl_depth.py`).
+- Evidence: `output/motion_fix/` (README.md indexes it).

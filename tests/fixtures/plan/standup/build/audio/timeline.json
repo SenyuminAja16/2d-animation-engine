@@ -1,0 +1,115 @@
+{
+ "total": 8.814,
+ "total_ms": 8814,
+ "time_unit": "ms",
+ "lines": [
+  {
+   "id": "n1",
+   "text": "Sam came home after a long day.",
+   "start": 0.0,
+   "dur": 2.538,
+   "start_ms": 0,
+   "end_ms": 2538,
+   "audio": "/home/ahmad-mafaza-afnani/Documents/2d-animation/projects/motion_check/build/audio/n1.mp3",
+   "words": [
+    {
+     "w": "Sam",
+     "t0": 0.25,
+     "t1": 0.55
+    },
+    {
+     "w": "came",
+     "t0": 0.562,
+     "t1": 0.75
+    },
+    {
+     "w": "home",
+     "t0": 0.762,
+     "t1": 0.95
+    },
+    {
+     "w": "after",
+     "t0": 0.962,
+     "t1": 1.2
+    },
+    {
+     "w": "a",
+     "t0": 1.212,
+     "t1": 1.275
+    },
+    {
+     "w": "long",
+     "t0": 1.288,
+     "t1": 1.562
+    },
+    {
+     "w": "day",
+     "t0": 1.575,
+     "t1": 1.862
+    }
+   ]
+  },
+  {
+   "id": "n2",
+   "text": "Hey, that's my chair!",
+   "start": 2.538,
+   "dur": 2.322,
+   "start_ms": 2538,
+   "end_ms": 4860,
+   "audio": "/home/ahmad-mafaza-afnani/Documents/2d-animation/projects/motion_check/build/audio/n2.mp3",
+   "words": [
+    {
+     "w": "Hey",
+     "t0": 2.788,
+     "t1": 3.088
+    },
+    {
+     "w": "that's",
+     "t0": 3.112,
+     "t1": 3.305
+    },
+    {
+     "w": "my",
+     "t0": 3.317,
+     "t1": 3.449
+    },
+    {
+     "w": "chair",
+     "t0": 3.461,
+     "t1": 3.822
+    }
+   ]
+  },
+  {
+   "id": "n3",
+   "text": "Relax. It's all yours.",
+   "start": 4.86,
+   "dur": 3.954,
+   "start_ms": 4860,
+   "end_ms": 8814,
+   "audio": "/home/ahmad-mafaza-afnani/Documents/2d-animation/projects/motion_check/build/audio/n3.mp3",
+   "words": [
+    {
+     "w": "Relax",
+     "t0": 5.108,
+     "t1": 5.865
+    },
+    {
+     "w": "It's",
+     "t0": 6.681,
+     "t1": 6.861
+    },
+    {
+     "w": "all",
+     "t0": 6.873,
+     "t1": 7.089
+    },
+    {
+     "w": "yours",
+     "t0": 7.101,
+     "t1": 7.678
+    }
+   ]
+  }
+ ]
+}

@@ -96,6 +96,12 @@ ELBOW_FRAC = 0.54                    # elbow position along shoulder->wrist for 
 # outline or joint shape), bent by Blender as a soft rubber-hose curve (bl_rig: wide skinning zone 'limb_bend'), ending
 # in a simple mitten hand / small rounded shoe. The joints, anchors, IK and grip hands are unchanged, so every pose,
 # walk and interaction solver keeps working. 'sleeve' (look.limbs) = the previous Slim Hybrid construction (legacy).
+# Curve-limb colour (2026-11-29 user choice "option 1"): a warm charcoal slightly lighter than the outline ink. The
+# character shading multiplies albedo by ambient 0.5 .. lit 1.0, so the old ink (38,30,32) rendered at ~19-38 luma and
+# vanished on dark sets (floating hands); this renders at ~38-76: readable on dark sets, still a dark line on bright
+# ones. One colour for every frame (no per-frame switching), no outline.
+CURVE_INK = (76, 64, 60, 255)
+CURVE = False                        # curve limbs: Blender builds the front/3-4 limbs as Bezier strokes (bl_rig)
 STICK = False                        # active while drawing a character whose look asks for stick limbs (write())
 STICK_ARM, STICK_LEG = 18, 20        # stroke width (canvas px; the outline weight is 12) -- 2026-11-29 refinement +20 %
 STICK_EDGE, STICK_EDGE_COL = 2.0, (172, 164, 154, 255)   # thin mid-tone edge: the dark stroke stays readable on dark sets
@@ -113,7 +119,7 @@ def _stroke(c, pts, w, col=None, smooth=3, edge=True):
             q += [(0.75 * a[0] + 0.25 * b[0], 0.75 * a[1] + 0.25 * b[1]), (0.25 * a[0] + 0.75 * b[0], 0.25 * a[1] + 0.75 * b[1])]
         q.append(pts[-1])
         pts = q
-    if edge:
+    if edge and not CURVE:              # curve limbs: no light edge (it read as a grey cable outline)
         _blob(c, [("l", pts, w + 2 * STICK_EDGE)], STICK_EDGE_COL, 0)
     _blob(c, [("l", pts, w)], col, 0)
 
@@ -687,9 +693,10 @@ def _silhouette(im, px):
 
 def write(sp, out_dir):
     """Tiap lapisan disimpan resolusi tinggi (RES x kanvas) dan dipotong sesuai isinya; 'crops' = kotak (kanvas px)."""
-    global STICK, WRIST, HAND, ELBOW, SHOULDER, SHOULDER_Q, SHOULDER_S
+    global STICK, CURVE, WRIST, HAND, ELBOW, SHOULDER, SHOULDER_Q, SHOULDER_S
     with proportions(sp.get("proporsi")):
-        STICK = bool(PROF) and sp.get("tungkai") == "stick"
+        STICK = bool(PROF) and sp.get("tungkai") in ("stick", "curve")
+        CURVE = STICK and sp.get("tungkai") == "curve"
         keep = (WRIST, HAND, ELBOW, SHOULDER, SHOULDER_Q, SHOULDER_S)
         try:
             if STICK:                       # a thin arm hangs clear of the torso outline (otherwise it merges into it)
@@ -700,7 +707,7 @@ def write(sp, out_dir):
                                                     for t in (SHOULDER, SHOULDER_Q, SHOULDER_S))
             _write(sp, out_dir)
         finally:
-            STICK = False
+            STICK = CURVE = False
             WRIST, HAND, ELBOW, SHOULDER, SHOULDER_Q, SHOULDER_S = keep
 
 
@@ -735,7 +742,8 @@ def _write(sp, out_dir):
             "mouth": list(head_pt(MOUTH[0], MOUTH[1] + (30 if sp["hijab"] else 0))),
             "eye": list(head_pt(EYE[0], EYE[1] + (30 if sp["hijab"] else 0))), "sit_drop": SIT_DROP,
             "proportions": (sp.get("proporsi") or "classic") if PROF else "classic",
-            "limbs": "stick" if STICK else "sleeve", "limb_bend": STICK_BEND if STICK else None,
+            "limbs": ("curve" if CURVE else "stick") if STICK else "sleeve", "limb_bend": STICK_BEND if STICK else None,
+            "limb_stroke": {"arm": STICK_ARM, "leg": STICK_LEG, "ink": list((CURVE_INK if CURVE else C.INK)[:3])} if STICK else None,
             "sit_knee_y": round(body_pt(500, 1066)[1]) if STICK else None,
             "head": [*head_pt(C.HX, C.HY), C.HR * (PROF["head"] if PROF else 1.0)],
             "shoulder_y": round(body_pt(500, 760)[1]), "torso_map": [HIP_Y, (PROF or {}).get("lift", 0), (PROF or {}).get("torso", 1.0)], "seat_y": SEAT_Y, "foot_y": FOOT_Y, "poses": pose_table(sp), "variants": decode_variants(sp), "layers": sorted(layers)}
@@ -753,8 +761,19 @@ def _write(sp, out_dir):
 # joint/anchor in rig.json (shoulders, elbow, wrist, hand, neck, eye, mouth, seat line, pose IK) is moved with it.
 PROFILES = {"slim": {"head": 0.8, "body_w": 0.86, "torso": 1.1, "lift": 130, "arm": 1.55, "arm_w": 0.84, "leg_w": 0.86,
                      "leg_t": 0.85, "ol": 0.86, "sil": 0.75},
+            # 'balanced' (Style 01 default since 2026-11-29, curved-character direction): head 29 % of the height,
+            # torso 33 %, legs 37 %, hands at the upper thigh; the drawing's top stays where slim's is (same height).
+            # Torso width (user correction, same day): the first balanced torso (body_w 1.22, head width ~ torso
+            # width) read wide and bulky. Now ~78 % of that width and slightly tapered: body_w is the width at the
+            # shoulder line, `taper` the fraction narrower at the hem (classic y 760 -> 1050). The head is NOT matched
+            # to the torso width any more.
+            "balanced": {"head": 0.613, "body_w": 0.95, "taper": 0.09, "torso": 1.29, "lift": 165, "arm": 2.1,
+                         "arm_w": 0.9, "leg_w": 0.86, "leg_t": 0.85, "ol": 0.86, "sil": 0.75},
+            "balanced_wide": {"head": 0.613, "body_w": 1.22, "torso": 1.29, "lift": 165, "arm": 2.1, "arm_w": 0.9,
+                              "leg_w": 0.86, "leg_t": 0.85, "ol": 0.86, "sil": 0.75},   # first balanced (comparison only)
             "slender": {"head": 0.64, "body_w": 0.84, "torso": 1.25, "lift": 185, "arm": 2.45, "arm_w": 0.82,
                         "leg_w": 0.86, "leg_t": 0.85, "ol": 0.86, "sil": 0.75}}
+COMPARISON_ONLY = {"balanced_wide"}  # drawable for evidence sheets, never selectable in a production / look
 HIP_Y = 1050                         # classic hip line (torso bottom): the torso is lengthened upward from here
 PROF = None
 ARM_W = 1.0
@@ -763,11 +782,20 @@ _CLASSIC = {"SHOULDER": SHOULDER, "SHOULDER_Q": SHOULDER_Q, "SHOULDER_S": SHOULD
 _ARM_BREAK = 185                     # px below the shoulder: above = sleeve (stretched), below = cuff + hand (moved)
 
 
+TAPER_Y = (760, HIP_Y)               # classic shoulder line -> hem: the torso narrows by PROF["taper"] between them
+
+
+def body_kx(y):
+    """horizontal torso scale at classic canvas row y (shoulder width body_w, tapering to the hem)"""
+    t = min(1.0, max(0.0, (y - TAPER_Y[0]) / (TAPER_Y[1] - TAPER_Y[0])))
+    return PROF["body_w"] * (1.0 - PROF.get("taper", 0.0) * t)
+
+
 def body_pt(x, y):
     """classic canvas point on the torso -> active profile"""
     if not PROF:
         return (x, y)
-    return (500 + (x - 500) * PROF["body_w"], HIP_Y - PROF["lift"] + (y - HIP_Y) * PROF["torso"])
+    return (500 + (x - 500) * body_kx(y), HIP_Y - PROF["lift"] + (y - HIP_Y) * PROF["torso"])
 
 
 def head_pt(x, y):
@@ -815,11 +843,39 @@ def _xf(c, kind):
     if kind == "head":
         k, nx, ny, ty = PROF["head"], 500 * S, 720 * S, body_pt(500, 720)[1] * S
         co = (1 / k, 0, nx - nx / k, 0, 1 / k, ny - ty / k)
+    elif PROF.get("taper"):
+        _xf_taper(c)
+        return
     else:
         k, cx, kt = PROF["body_w"], 500 * S, PROF["torso"]
         hy, hy2 = HIP_Y * S, (HIP_Y - PROF["lift"]) * S
         co = (1 / k, 0, cx - cx / k, 0, 1 / kt, hy - hy2 / kt)
     c.im = c.im.convert("RGBa").transform(c.im.size, C.Image.AFFINE, co, resample=C.Image.BICUBIC).convert("RGBA")
+    c.d = ImageDraw.Draw(c.im)
+
+
+def _xf_taper(c):
+    """torso: lengthen + lift (as the affine) and scale each row horizontally by body_kx (bilinear, premultiplied)"""
+    import numpy as np
+    S, kt, lift = C.S, PROF["torso"], PROF["lift"]
+    src = np.asarray(c.im.convert("RGBa"), dtype=np.float32)
+    H, W = src.shape[:2]
+    Y = np.arange(H, dtype=np.float32)
+    yc = HIP_Y + (Y / S - HIP_Y + lift) / kt                   # classic row shown at each output row
+    sy = yc * S
+    kx = np.array([body_kx(v) for v in yc], np.float32)
+    cx = 500 * S
+    X = np.arange(W, dtype=np.float32)
+    sx = cx + (X[None, :] - cx) / kx[:, None]                  # (H, W)
+    syy = np.broadcast_to(sy[:, None], sx.shape)
+    x0, y0 = np.floor(sx).astype(int), np.floor(syy).astype(int)
+    fx, fy = (sx - x0)[..., None], (syy - y0)[..., None]
+    ok = ((x0 >= 0) & (x0 + 1 < W) & (y0 >= 0) & (y0 + 1 < H))[..., None]
+    x0c, y0c = np.clip(x0, 0, W - 2), np.clip(y0, 0, H - 2)
+    a, b = src[y0c, x0c], src[y0c, x0c + 1]
+    cc, d = src[y0c + 1, x0c], src[y0c + 1, x0c + 1]
+    out = ((a * (1 - fx) + b * fx) * (1 - fy) + (cc * (1 - fx) + d * fx) * fy) * ok
+    c.im = C.Image.fromarray(np.clip(out + 0.5, 0, 255).astype(np.uint8), "RGBa").convert("RGBA")
     c.d = ImageDraw.Draw(c.im)
 
 

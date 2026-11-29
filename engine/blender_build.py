@@ -41,7 +41,12 @@ for attr, val in (("use_raytracing", True), ("use_shadows", True), ("volumetric_
                   ("volumetric_samples", 32), ("volumetric_end", 70.0), ("use_volumetric_shadows", False)):
     if hasattr(ee, attr):
         setattr(ee, attr, val)
-sc.render.filter_size = 0.9                                     # lebih tajam (default 1.5)
+# Temporal stability (flicker root-cause lab, output/flicker_lab, 2026-11-29): Eevee re-seeds its per-pixel sampling every
+# frame (static camera + static scene, no animation: frames still differ; the SAME frame re-rendered is bit-identical),
+# so residual sampling noise "crawls" on ceilings, curtains and sunlit floors. The old 0.9 px reconstruction filter
+# (sharper than Blender's 1.5 default) passed that noise through: 1.5 px cuts the frame-to-frame noise 20-40 % in every
+# region at zero cost (64 samples at 0.9 px cost 1.8x and removed less). Ink outlines lose ~15 % of their edge step.
+sc.render.filter_size = 1.5
 # Phase 4.2: pantulan dari light probe, BUKAN pelacakan ruang-layar. Pelacakan ruang-layar (SCREEN) tidak stabil antar-
 # frame di GPU Colab: permukaan licin (meja aluminium gerobak, kaca jendela) "menyala"/berganti isi per frame -> kedip
 # FAIL di QA video (benchmark f478, uji3 shot 2), padahal di GPU lokal hanya tampak berbintik. PROBE deterministik.
@@ -54,7 +59,9 @@ if rto is not None:
             setattr(rto, attr, val)
         except (TypeError, AttributeError):
             pass
-for attr, val in (("shadow_resolution_scale", 1.0), ("use_fast_gi", True), ("fast_gi_distance", 2.0)):
+# clamp_surface_indirect 3 (was 10): bounce-light fireflies on the white ceiling (-13 % temporal noise, same look)
+for attr, val in (("shadow_resolution_scale", 1.0), ("use_fast_gi", True), ("fast_gi_distance", 2.0),
+                  ("clamp_surface_indirect", 3.0)):
     if hasattr(ee, attr):
         try:
             setattr(ee, attr, val)

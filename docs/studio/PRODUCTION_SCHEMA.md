@@ -117,6 +117,8 @@ Top-level extras: `schema`, `content_type` (fiction | dramatization | factual ->
 | `top` | atasan |
 | `tie` | dasi |
 | `hijab` | hijab |
+| `proportions` | proporsi |
+| `limbs` | tungkai |
 
 ## shot
 
@@ -142,6 +144,7 @@ Top-level extras: `schema`, `content_type` (fiction | dramatization | factual ->
 | `grade` | warna |
 | `composition` | komposisi |
 | `bloom` | bloom |
+| `foreground` | latar_depan |
 
 ## action
 

@@ -18,9 +18,19 @@ class StickLimbs(unittest.TestCase):
 
     def test_style_default(self):
         import yaml
-        st = yaml.safe_load(open("styles/hybrid_cartoon/style.yaml"))
-        self.assertEqual(st["character_limbs"], "stick")
+        st = yaml.safe_load(Path("styles/hybrid_cartoon/style.yaml").read_text())
+        self.assertEqual(st["character_limbs"], "curve")                     # 2026-11-29 default
+        self.assertIn("stick", st["character_limb_options"])
         self.assertIn("sleeve", st["character_limb_options"])
+
+    def test_curve_rig(self):
+        self.assertEqual(C.normalize({"proporsi": "balanced", "tungkai": "curve"})["tungkai"], "curve")
+        with tempfile.TemporaryDirectory() as d:
+            R.write(C.normalize({"proporsi": "balanced", "tungkai": "curve", "baju": "biru", "celana": "hitam"}), Path(d) / "c")
+            m = json.loads((Path(d) / "c" / "rig.json").read_text())
+        self.assertEqual(m["limbs"], "curve")
+        self.assertEqual(set(m["limb_stroke"]), {"arm", "leg", "ink"})           # bl_rig draws the Bezier strokes
+        self.assertFalse(R.STICK or R.CURVE)                                       # globals restored
 
     def test_rig_meta_and_layers(self):
         with tempfile.TemporaryDirectory() as d:

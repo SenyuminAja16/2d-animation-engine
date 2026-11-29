@@ -349,7 +349,7 @@ def alpha_policy(image):
     return "clip" if soft_fraction(image) < SOFT_MAX else "dithered"
 
 
-def char_mat(name, image, look, crop=None):
+def char_mat(name, image, look, crop=None, flat_normal=False):
     """Shader khusus tokoh 2D (terpisah dari sprite efek/bayangan).
     warna = gambar x clamp(ambien + gain x cahaya_datang, 0, batas)
     - cahaya_datang dibaca dari Diffuse BSDF -> Shader to RGB (ikut warna lampu & bayangan, jadi tetap menyatu)
@@ -366,6 +366,8 @@ def char_mat(name, image, look, crop=None):
     tex = N.new("ShaderNodeTexImage"); tex.image = image; image.alpha_mode = "STRAIGHT"
     tex.interpolation = "Cubic"
     dif = N.new("ShaderNodeBsdfDiffuse"); dif.inputs["Color"].default_value = (1, 1, 1, 1)
+    if flat_normal:                       # non-planar ink (curve limbs): lit like a camera-facing sprite plane
+        geo = N.new("ShaderNodeNewGeometry"); Ln.new(geo.outputs["Incoming"], dif.inputs["Normal"])
     s2r = N.new("ShaderNodeShaderToRGB"); Ln.new(dif.outputs[0], s2r.inputs[0])
     def math(op, a, b=None):
         n = N.new("ShaderNodeMath"); n.operation = op

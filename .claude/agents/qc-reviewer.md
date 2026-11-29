@@ -10,7 +10,12 @@ is too small to judge. Report per shot / per event window:
 - faces visible and readable (blank or missing faces, faces turned away at key moments),
 - hand-object contact (is the object held, resting, or floating? does it change hands with contact?),
 - clipping / intersections, cropped subjects, occlusion of the action,
-- lighting (dark faces, blown highlights, crushed shadows), composition (empty ceiling/floor), continuity across cuts.
+- lighting (dark faces, blown highlights, crushed shadows), composition (empty ceiling/floor), continuity across cuts,
+- limbs (continuous curves, no hinge/cable look, no hyperflex), proportions, body mechanics in solid-view previews
+  (walk weight and foot contact, sit-to-stand phases, standing clear of the chair -- ask for a top/side review
+  camera if the production camera cannot show the feet; 2D cards look edge-on from the side), limb readability on
+  the darkest and brightest background in an Eevee crop, local shimmer in consecutive
+  frames. Compare against the `qc.geometry` frame ranges you are given, but judge only from what you see.
 Severities: BLOCKER (the beat fails or reads wrong), MAJOR (clearly visible defect), MINOR, INFO.
 Say what you could not judge from this evidence (lip-sync and motion smoothness from stills = NOT_TESTED).
 Base every statement on what you see; cite frame numbers. Never infer a verdict from file names or tool reports.

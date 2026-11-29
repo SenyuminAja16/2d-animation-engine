@@ -79,6 +79,51 @@ def render_still(project, frames, pct, samples):
                   resource_usage={"wall_seconds": round(dt, 1), "location": "local"})
 
 
+@tool("render.solid_preview", "Cheap SOLID-VIEW motion preview (Blender Workbench, local, no Eevee lighting/GI/noise): "
+      "character cards in their drawn colours with alpha clip, environment as neutral grey volumes, so motion, contacts "
+      "and intersections are reviewed before any material render. Frames + an mp4 (no audio) in output/solid/; the mp4 "
+      "is archived as pre-render gate evidence",
+      inputs={"project": PROJECT, "start": {"type": "int", "help": "first frame (default 1)"},
+              "end": {"type": "int", "help": "last frame (default: episode end)"},
+              "pct": {"type": "int", "default": 50}, "step": {"type": "int", "default": 1}},
+      mutates=True, cost="gpu_local", artifacts=("output/solid/f_XXXX.png", "output/solid/<id>_solid_a-b.mp4"),
+      example="python -m studio tools run render.solid_preview --project ep1 --start 200 --end 260")
+def render_solid(project, start, end, pct, step):
+    pr = proj(project)
+    _need_scene(pr)
+    import make as M
+    plan = plan_of(pr)
+    a, b = start or 1, end or plan["end"]
+    out = pr.dir / "output" / "solid"
+    if out.exists():
+        for old in out.glob("f_*.png"):
+            old.unlink()
+    led = Ledger(pr)
+    est = (b - a + 1) / max(1, step) * 1.2 / 60                    # ~1 s per frame at 50 % (measured 2026-11-29)
+    try:
+        led.check("gpu_local", est, "render.solid_preview")
+    except BudgetExceeded as e:
+        return _blocked("render.solid_preview", pr, e)
+    t0 = time.time()
+    r = subprocess.run([M.blender(), "-b", str(pr.dir / "build" / "scene.blend"), "-P", str(ROOT / "studio/backends/bl_solid.py"),
+                        "--", str(out), str(a), str(b), str(pct), str(step)], capture_output=True, text=True, env=M.GPU_ENV,
+                       timeout=3600)
+    if "BL_SOLID_OK" not in r.stdout:
+        raise RuntimeError("bl_solid failed:\n" + "\n".join((r.stdout + r.stderr).splitlines()[-12:]))
+    mp4 = out / f"{pr.id}_solid_{a}-{b}.mp4"
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-framerate", str(round(plan.get("fps", 30) / max(1, step))),
+                    "-start_number", str(a), "-i", str(out / "f_%04d.png"), "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2",
+                    "-c:v", "libx264", "-crf", "23", "-pix_fmt", "yuv420p", str(mp4)], check=True)
+    dt = time.time() - t0
+    led.record("render.solid_preview", "gpu_local", dt, frames=[a, b], pct=pct)
+    from ..core import evidence as EV
+    from ._common import build_id
+    ev = EV.archive(pr, mp4, build_id(pr), "solid_preview")
+    return result("render.solid_preview", pr, summary=f"solid preview f{a}-{b} ({(b - a) // max(1, step) + 1} frames) in {dt:.0f}s",
+                  artifacts=[ev["path"], rel(mp4)], resource_usage={"wall_seconds": round(dt, 1), "location": "local",
+                                                                   "engine": "workbench"})
+
+
 @tool("render.contact_sheet", "One graded still per shot (mid frame) + labelled sheet; cheapest visual preview",
       inputs={"project": PROJECT, "pct": {"type": "int"}, "samples": {"type": "int"}},
       mutates=True, cost="gpu_local", artifacts=("output/<id>_cek.png", "build/cek/graded_NN.png"),

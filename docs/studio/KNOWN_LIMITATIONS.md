@@ -70,3 +70,42 @@ Recognise these instead of chasing them with repairs. Each lists the QC signal a
 | ~~`visible: false` passed validation and crashed the plan~~ **Fixed** (5825277): `story.validate` BLOCKER. | | `visible: [<cue>, end]` |
 | ~~Walk without `until` silently lasts to the last frame~~ **Warned** (5825277): `story.validate` MAJOR. Engine behaviour unchanged. | baseline Jo walk f389-752 | Always set `until:` on walks. |
 | ~~creative interaction_visibility always PASS~~ **Fixed** (5825277). ~~Held-prop/handover defect ids changed with the shot~~ **Fixed** (5825277): keyed by prop instance. | | |
+
+## Curved characters and pre-render gates (2026-11-29, measured with `qc.geometry` on motion_check)
+Updated after the targeted correction (silhouette, motion and QC) the same day. Build P4-04c5db2bec: 0 FAIL,
+21 WARN (before: 12 FAIL, 43 WARN on the same rules). Fixed and no longer limitations: front-on walk foot slide
+(world-planted feet), walk-start slide, arm swing-out at f235 (canvas arm channels swapped at the mirror flip; the
+Director was NOT the cause), one-frame front <-> 3/4 switches (5-frame squash), arm flap during the rise (gestures
+pause in body transitions), standing inside the chair footprint (rise glide; `step_clear` now uses the real
+footprint), the motion_check f150-152 temporal FAIL (camera parallax; depth reprojection measures 5.3 % PASS).
+Remaining:
+- **Edge-on card turns (MAJOR, independent review FAIL):** the 5-frame squash through 0.4 width that replaced the
+  one-frame switch reads as a paper flip (Omar f145-148, f230-235). `turn_edge_on` FAILs it, so the gate blocks.
+  Not repaired in this pass: the fix is a design choice (a shallower, faster squash; a cross-fade between the two
+  drawings, which needs engine work; or staging turns at cuts / off-screen). Awaiting the user's choice.
+- **Turn squash moves planted feet** 1.9-3.8 cm/frame for 3 frames (Omar f232-235, WARN, labelled turn). The card
+  narrows through 0.4 width and the feet follow the hips; a mirrored 2D card cannot keep both feet world-fixed
+  through a side swap.
+- **Walk knees:** the stance knee stays bent ~30-45 deg (a slightly crouched walk), and the knee re-flexes ~13 deg
+  in one frame at heel strike (`joint_accel` WARN, Sam f30/49/68). The hip height is smoothed for continuity, which
+  keeps it lower than a real vaulting gait.
+- **Walk arms** hang mostly still in the 3/4 walk; `arm_swing` WARN at the start of Omar's front-on walk.
+- **Hip-spacing ramp after a walk** moves the standing feet 1.25 cm in one frame (Sam f78, WARN).
+- **Head/torso width** for big curly hair: 1.43 (in range); head share 32 % (WARN against 27-31 %). The hair is not
+  shrunk to pass.
+- **Remaining frame-to-frame shimmer** on motion_check is Eevee's per-frame anti-aliasing jitter on high-contrast
+  edges (window frames, appliance outline, counter edge, chair rails): unchanged by 64 samples, raytracing, fast GI,
+  shadow rays or light threshold (static-camera lab, `output/motion_fix/island_static_variants.json`). Measured
+  below the WARN line after reprojection. No Eevee setting tested removes it.
+- **Depth reprojection** needs the scene (Workbench depth pass, ~1 s/frame). Animated, non-rigid surfaces (cloth,
+  water) and characters are not reprojected correctly: characters are excluded by their screen boxes, and animated
+  set dressing would read as change. Without a scene it falls back to the tile shift (parallax limit, says so).
+- **Sideways review cameras** see 2D cards edge-on; chair clearance from the side/top is judged from the card
+  position and contact shadow, not a body silhouette.
+- **Front-view seat depth** (feet tucked under a seat): a 2D rig has no depth there, so it is NOT_TESTED.
+- **Curve limb contrast** on the darkest set area (motion_check island): rendered L* ~14 vs ~2-4 background
+  (old ink ~4.5). Readable but modest; still check an Eevee crop of the darkest area per set.
+- **Front-3/4 rise:** the two curved legs run parallel during the rise (knock-kneed read, perceptual, unchanged).
+- **Local temporal QC** needs at least 3 consecutive full-resolution frames per shot (`render.still` plus
+  `qc.flicker --window`). Without them the gate reports `temporal_windows` NOT_TESTED and blocks. Not measured yet on
+  the Free Coffee Tomorrow set (NOT_TESTED).

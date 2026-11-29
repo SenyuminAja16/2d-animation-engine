@@ -3331,7 +3331,7 @@
  },
  {
   "id": "qc.flicker",
-  "purpose": "Temporal light flicker inside shots (2nd derivative of luma, global + tiles), from rendered frames or the final video",
+  "purpose": "Temporal flicker inside shots: GLOBAL (2nd derivative of mean luma per frame, rendered frames or the final video) + LOCAL shimmer/crawl (--window a-b: per-tile sparkle on full-res consecutive graded stills from render.still; the neighbours are reprojected into the middle frame through a Workbench depth pass so camera motion and multi-depth parallax never count as flicker (tile-shift fallback when no depth); moving characters excluded via the preflight screen boxes)",
   "status": "implemented",
   "cost": "cpu_light",
   "tier": "specialist",
@@ -3374,13 +3374,26 @@
     "required": false,
     "default": null,
     "help": ""
+   },
+   "window": {
+    "type": "str",
+    "required": false,
+    "default": null,
+    "help": "a-b: local temporal check on output/still/f_a..f_b (>= 3 consecutive, 100 %)"
+   },
+   "reproject": {
+    "type": "bool",
+    "required": false,
+    "default": true,
+    "help": "depth-aware reprojection (Workbench depth pass, ~1 s/frame local); false = tile-shift alignment"
    }
   },
   "outputs": "ToolResult",
   "artifacts": [
-   "build/studio_flicker.json"
+   "build/studio_flicker.json",
+   "build/studio_flicker_local.json"
   ],
-  "example": "",
+  "example": "python -m studio tools run render.still --project ep1 --frames 120,121,122,123,124,125 --pct 100 --samples 32 && python -m studio tools run qc.flicker --project ep1 --window 120-125",
   "limits": "",
   "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
  },
@@ -3485,6 +3498,44 @@
    "build/validasi_kamera.json"
   ],
   "example": "",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "qc.geometry",
+  "purpose": "Zero-render geometric + action-aware motion preflight on EVERY frame (Blender, nothing rendered): proportions, curved-limb length/hyperflex/hinge ('cable') shape, elbow/knee branch flips, joint speed/accel, leg silhouette pops and drawing<->rig swaps, one-frame front<->3/4 turns, ground contact, camera-compensated foot sliding, physical body proxy vs environment BVH (+ swept tunnelling), character overlap, seat contact, stand-up phases (lean lead, support, knee extension, pelvis pops, step clear), walk (swing clearance, arm swing, thigh scissor). Each finding: character, object, action, frame range, value vs limit, measured/heuristic, root cause",
+  "status": "implemented",
+  "cost": "cpu_heavy",
+  "tier": "specialist",
+  "stages": [
+   "preflight",
+   "delivery"
+  ],
+  "alias_of": null,
+  "modifies_project_state": false,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "refresh": {
+    "type": "bool",
+    "required": false,
+    "default": false,
+    "help": ""
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [
+   "build/studio_preflight.json"
+  ],
+  "example": "python -m studio tools run qc.geometry --project ep1",
   "limits": "",
   "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
  },
@@ -3765,8 +3816,8 @@
    "step": {
     "type": "int",
     "required": false,
-    "default": 2,
-    "help": "frame step for Blender validators"
+    "default": 1,
+    "help": "frame step for Blender validators (1 = every frame; a sparser step can miss one-frame defects and is reported as partial coverage)"
    }
   },
   "outputs": "ToolResult",
@@ -4444,6 +4495,63 @@
    "build/frames_penuh/f_XXXX.png"
   ],
   "example": "python -m studio tools run render.shot --project ep1 --shots 4 --colab true",
+  "limits": "",
+  "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
+ },
+ {
+  "id": "render.solid_preview",
+  "purpose": "Cheap SOLID-VIEW motion preview (Blender Workbench, local, no Eevee lighting/GI/noise): character cards in their drawn colours with alpha clip, environment as neutral grey volumes, so motion, contacts and intersections are reviewed before any material render. Frames + an mp4 (no audio) in output/solid/; the mp4 is archived as pre-render gate evidence",
+  "status": "implemented",
+  "cost": "gpu_local",
+  "tier": "specialist",
+  "stages": [
+   "preview",
+   "render"
+  ],
+  "alias_of": null,
+  "modifies_project_state": true,
+  "styles": [
+   "*"
+  ],
+  "dependencies": [],
+  "inputs": {
+   "project": {
+    "type": "str",
+    "required": true,
+    "default": null,
+    "help": "project id (projects/<id>) or legacy story path (stories/<name>)"
+   },
+   "start": {
+    "type": "int",
+    "required": false,
+    "default": null,
+    "help": "first frame (default 1)"
+   },
+   "end": {
+    "type": "int",
+    "required": false,
+    "default": null,
+    "help": "last frame (default: episode end)"
+   },
+   "pct": {
+    "type": "int",
+    "required": false,
+    "default": 50,
+    "help": ""
+   },
+   "step": {
+    "type": "int",
+    "required": false,
+    "default": 1,
+    "help": ""
+   }
+  },
+  "outputs": "ToolResult",
+  "artifacts": [
+   "output/solid/f_XXXX.png",
+   "output/solid/<id>_solid_a-b.mp4"
+  ],
+  "example": "python -m studio tools run render.solid_preview --project ep1 --start 200 --end 260",
   "limits": "",
   "error_handling": "returns status=ERROR with message; NOT_SUPPORTED when capability unavailable"
  },

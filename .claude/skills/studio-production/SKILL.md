@@ -35,6 +35,11 @@ read a tool's contract with `python -m studio tools describe <id>` before first 
    (frames before/at/after every interaction, cut and expression -- critical handovers first). LOOK at both and
    record verdicts with `qc.review --evidence <archived path> --frames ... [--window win:...]`. A self-review is
    labelled self; ask the `qc-reviewer` agent for an independent look at every critical interaction window.
+6b. Motion before materials: `tools run qc.geometry --project <id>` (every frame, nothing rendered) and
+   `tools run render.solid_preview --project <id> [--start a --end b]` for the moving ranges; LOOK at the mp4.
+   Then one small consecutive window per shot (`render.still` 3-5 frames --pct 100, `qc.flicker --window a-b`;
+   it reprojects through a depth pass so a camera move is not flicker). For sit/stand or contacts the production
+   camera cannot show, check `qc.geometry` step_clear / seat_clearance and a top or side review still.
 7. `python -m studio qc <id>` (runs every check the style QC profile requires; anything not run is NOT_TESTED in the
    coverage table) -> `repair.suggest` -> targeted-repair (max 2 attempts per defect id, then report).
 8. `python -m studio preflight <id>` must be ACCEPTED. Then ask the user for remote GPU minutes, record their words
@@ -60,6 +65,12 @@ read a tool's contract with `python -m studio tools describe <id>` before first 
 - Snapshots are automatic on every tool edit; `repair.rollback` restores.
 - Report honestly: what passed, what is NOT_TESTED (perceptual lip-sync, aesthetics), what was skipped and why.
 - Artistic acceptance comes from looking (contact sheet, event sheet, `qc-reviewer`), never from a numeric PASS.
+
+## Synchronization (mandatory; root CLAUDE.md)
+After any engine / tool / QC / style / workflow change, update the affected skills, agent instructions, QC
+validators and gates, style profiles and capabilities, schemas, registry docs (`studio/gendocs.py`), regression
+tests and docs in the same pass, and end the report with the compact sync report (engine, skills, tools, QC,
+agents, tests, compatibility, unchanged + why, limitations).
 
 ## Efficiency
 - Plan once, check the hardest shots, then build: no narration re-tuning loops for a metric, no full-episode

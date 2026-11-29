@@ -257,6 +257,56 @@ def qc_camclip(project):
     return res.finish_qc()
 
 
+def _geometry(pr, refresh=False):
+    """scripts/dev/preflight_geom.py (Blender, no render, every frame) -> build/studio_preflight.json (per build id)"""
+    out = pr.dir / "build" / "studio_preflight.json"
+    from ._common import build_id
+    bid = build_id(pr)
+    if out.exists() and not refresh:
+        d = json.loads(out.read_text())
+        if d.get("build_id") == bid:
+            return d, 0.0
+    dt = _blender_script(pr, ROOT / "scripts/dev/preflight_geom.py", [out])
+    d = json.loads(out.read_text())
+    d["build_id"] = bid
+    out.write_text(json.dumps(d, indent=1))
+    return d, dt
+
+
+@tool("qc.geometry", "Zero-render geometric + action-aware motion preflight on EVERY frame (Blender, nothing rendered): "
+      "proportions, curved-limb length/hyperflex/hinge ('cable') shape, elbow/knee branch flips, joint speed/accel, leg "
+      "silhouette pops and drawing<->rig swaps, one-frame front<->3/4 turns, ground contact, camera-compensated foot sliding, physical body proxy vs "
+      "environment BVH (+ swept tunnelling), character overlap, seat contact, stand-up phases (lean lead, support, knee "
+      "extension, pelvis pops, step clear), walk (swing clearance, arm swing, thigh scissor). Each finding: character, "
+      "object, action, frame range, value vs limit, measured/heuristic, root cause",
+      inputs={"project": PROJECT, "refresh": {"type": "bool", "default": False}},
+      cost="cpu_heavy", artifacts=("build/studio_preflight.json",),
+      example="python -m studio tools run qc.geometry --project ep1")
+def qc_geometry(project, refresh):
+    pr = proj(project)
+    plan = plan_of(pr)
+    d, dt = _geometry(pr, refresh)
+    res = result("qc.geometry", pr, artifacts=[rel(pr.dir / "build" / "studio_preflight.json")],
+                 resource_usage={"wall_seconds": round(dt, 1), "location": "local", "rendered_frames": 0})
+    res.metrics = {"summary": d.get("summary"), "per_character": d.get("metrics")}
+    for f in d.get("findings", []):
+        fr = f.get("frames") or []
+        rng = list(range(fr[0], fr[1] + 1)) if fr else []
+        res.add(Finding(f"geometry:{f['check']}", f["status"], f["severity"],
+                        f"{f['character']} {f['object']} ({f['action']}) f{fr[0]}-{fr[1] if fr else ''}: {f['check']} "
+                        f"{f['value']} (limit {f['limit']}) -- {f['root_cause']}" if fr else
+                        f"{f['character']} {f['object']}: {f['check']} {f['value']} (limit {f['limit']}) -- {f['root_cause']}",
+                        frames=fr, shot_ids=shots_for_frames(plan, rng[:: max(1, len(rng) // 8)] or []), kind=f.get("kind", "measured"),
+                        data={k: f.get(k) for k in ("character", "object", "action", "value", "limit", "root_cause")}))
+    for c, st in (d.get("summary") or {}).items():
+        if c != "status" and st == "PASS":
+            res.add(Finding(f"geometry:{c}", "PASS", "INFO", f"{c}: PASS on frames {d.get('frames')}", kind="measured"))
+    for nt in d.get("not_tested", []):
+        res.add(Finding(f"geometry:{nt['check']}", "NOT_TESTED", "INFO", nt["reason"], kind="measured"))
+    res.summary = f"geometric preflight {d.get('summary', {}).get('status')} on frames {d.get('frames')} (0 frames rendered)"
+    return res.finish_qc()
+
+
 @tool("qc.foot_sliding", "Characters translating while not in a walk cycle (sliding) or walking in place -- from plan.json",
       inputs={"project": PROJECT, "threshold_m": {"type": "float", "default": 0.05}}, cost="free")
 def qc_foot(project, threshold_m):
@@ -287,6 +337,22 @@ def qc_foot(project, threshold_m):
                         f"{c['name']}: {len(slides)} translation span(s) without walk cycle" if slides else f"{c['name']}: ok",
                         shot_ids=shots_for_frames(plan, [f for s in slides for f in s[:2]]),
                         frames=[s[0] for s in slides][:20], data={"spans": slides[:20]}, kind="heuristic"))
+    # measured (2026-11-29): planted soles on EVERY frame, camera-compensated screen px (qc.geometry samples); the plan
+    # check above only sees translation without a walk cycle and missed feet sliding inside walk cycles and turns
+    try:
+        d, _dt = _geometry(pr)
+    except (FileNotFoundError, RuntimeError) as e:
+        res.add(Finding("foot_sliding_measured", "NOT_TESTED", "INFO", f"per-frame foot slide not measured: {e}"[:200]))
+        return res.finish_qc()
+    fs = [f for f in d.get("findings", []) if f["check"] in ("foot_sliding", "foot_sliding_screen", "floating", "sinking")]
+    for f in fs:
+        fr = f["frames"]
+        res.add(Finding(f"foot_sliding_measured:{f['check']}", f["status"], f["severity"],
+                        f"{f['character']} {f['object']} ({f['action']}) f{fr[0]}-{fr[1]}: {f['value']} (limit {f['limit']}) -- "
+                        f"{f['root_cause']}", frames=fr, shot_ids=shots_for_frames(plan, list(range(fr[0], fr[1] + 1))),
+                        kind="measured"))
+    if not fs:
+        res.add(Finding("foot_sliding_measured", "PASS", "INFO", "planted feet: no slide / float / sink on any frame", kind="measured"))
     return res.finish_qc()
 
 
@@ -406,18 +472,35 @@ def qc_audio(project, frames):
     return _qa_tool("qc.audio", project, frames)
 
 
-@tool("qc.flicker", "Temporal light flicker inside shots (2nd derivative of luma, global + tiles), from rendered frames "
-      "or the final video", inputs={"project": PROJECT, "source": {"type": "str", "default": "auto", "choices": ("auto", "frames", "video")},
-                                    "start": {"type": "int"}, "end": {"type": "int"}},
-      cost="cpu_light", artifacts=("build/studio_flicker.json",))
-def qc_flicker(project, source, start, end):
+@tool("qc.flicker", "Temporal flicker inside shots: GLOBAL (2nd derivative of mean luma per frame, rendered frames or "
+      "the final video) + LOCAL shimmer/crawl (--window a-b: per-tile sparkle on full-res consecutive graded stills from "
+      "render.still; the neighbours are reprojected into the middle frame through a Workbench depth pass so camera motion "
+      "and multi-depth parallax never count as flicker (tile-shift fallback when no depth); moving characters excluded "
+      "via the preflight screen boxes)",
+      inputs={"project": PROJECT, "source": {"type": "str", "default": "auto", "choices": ("auto", "frames", "video")},
+              "start": {"type": "int"}, "end": {"type": "int"},
+              "window": {"type": "str", "help": "a-b: local temporal check on output/still/f_a..f_b (>= 3 consecutive, 100 %)"},
+              "reproject": {"type": "bool", "default": True,
+                            "help": "depth-aware reprojection (Workbench depth pass, ~1 s/frame local); false = tile-shift alignment"}},
+      cost="cpu_light", artifacts=("build/studio_flicker.json", "build/studio_flicker_local.json"),
+      example="python -m studio tools run render.still --project ep1 --frames 120,121,122,123,124,125 --pct 100 --samples 32"
+              " && python -m studio tools run qc.flicker --project ep1 --window 120-125")
+def qc_flicker(project, source, start, end, window=None, reproject=True):
     pr = proj(project)
     plan = plan_of(pr)
+    res = result("qc.flicker", pr)
+    if window:
+        _flicker_local(pr, plan, window, res, reproject=reproject)
     vid = pr.dir / "output" / f"{pr.id}.mp4"
     fr = pr.dir / "build" / "frames_penuh"
     src = vid if (source == "video" or (source == "auto" and vid.exists())) else fr
     if src == fr and not (fr.exists() and any(fr.glob("f_*.png"))):
-        return result("qc.flicker", pr, status="SKIPPED", qc_status="NOT_TESTED", summary="no rendered frames or video yet")
+        if not window:
+            return result("qc.flicker", pr, status="SKIPPED", qc_status="NOT_TESTED",
+                          summary="no rendered frames or video yet; for local shimmer render a consecutive still window "
+                                  "and pass --window a-b")
+        res.add(Finding("flicker", "NOT_TESTED", "INFO", "global flicker: no rendered frames or video yet", kind="heuristic"))
+        return res.finish_qc()
     out = pr.dir / "build" / "studio_flicker.json"
     args = [PY, str(ROOT / "scripts/dev/qa_kedip.py"), str(src), str(pr.dir / "build" / "plan.json"), str(out)]
     if start and end:
@@ -426,9 +509,10 @@ def qc_flicker(project, source, start, end):
     if not out.exists():
         raise RuntimeError("qa_kedip failed: " + (r.stdout + r.stderr)[-800:])
     d = json.loads(out.read_text())
-    res = result("qc.flicker", pr, artifacts=[rel(out)])
+    res.artifacts.append(rel(out))
     tot = d.get("total", {})
-    res.metrics = {"max": tot.get("maks"), "frame_max": tot.get("frame_maks")}
+    res.metrics = {**(res.metrics or {}), "max": tot.get("maks"), "frame_max": tot.get("frame_maks")}
+    n0 = len(res.findings)
     for n, v in sorted(d.get("per_shot", {}).items(), key=lambda kv: int(kv[0])):
         st = v.get("status", "NOT_TESTED")
         if st in ("PASS", "NOT_TESTED", "NOT_APPLICABLE"):
@@ -436,11 +520,76 @@ def qc_flicker(project, source, start, end):
         f = v.get("frame_maks")
         res.add(Finding("flicker", st, SEV.get(st, "INFO"), f"shot {n} ({v.get('kamera')}): flicker {st}, max {v.get('maks')} at f{f}",
                         frames=[f] if isinstance(f, int) else [], shot_ids=[f"shot_{int(n):03d}"], kind="heuristic"))
-    if not res.findings:
+    if len(res.findings) == n0:
         res.add(Finding("flicker", tot.get("status", "NOT_TESTED"), "INFO",
-                        f"temporal flicker ({'video' if src == vid else 'frames'}): {tot.get('status')} (max {tot.get('maks')})",
+                        f"global temporal flicker ({'video' if src == vid else 'frames'}): {tot.get('status')} (max {tot.get('maks')})",
                         kind="heuristic"))
     return res.finish_qc()
+
+
+def _window_depth(pr, a, b):
+    """build/temporal_depth_<a>-<b>.npz (studio/backends/bl_depth.py, cached per build id) -> {frame: (z, M, ext)}"""
+    import numpy as np
+    from ._common import build_id
+    out = pr.dir / "build" / f"temporal_depth_{a}-{b}.npz"
+    bid = build_id(pr)
+    if not (out.exists() and str(np.load(out).get("build_id", "")) == bid):
+        _blender_script(pr, ROOT / "studio/backends/bl_depth.py", [out, a, b], timeout=600)
+        d = dict(np.load(out))
+        np.savez_compressed(out, build_id=np.array(bid), **d)
+    d = np.load(out)
+    return {int(f): (d["depth"][i], d["mats"][i], d["ext"][i]) for i, f in enumerate(d["frames"])}
+
+
+def _flicker_local(pr, plan, window, res, reproject=True):
+    """local shimmer/crawl on consecutive graded full-res stills (engine.qa_rules.local_temporal_noise)"""
+    import numpy as np
+    from PIL import Image
+    from engine import qa_rules as Q
+    a, b = (int(x) for x in str(window).split("-"))
+    still = pr.dir / "output" / "still"
+    have = {f: still / f"f_{f:04d}.png" for f in range(a, b + 1) if (still / f"f_{f:04d}.png").exists()}
+    sh = [s for s in plan["shots"] if s["f0"] <= a <= s["f1"]]
+    lab = [f"shot_{sh[0]['n']:03d}"] if sh else []
+    if len(have) < 3:
+        res.add(Finding("temporal_local", "NOT_TESTED", "INFO", f"local temporal check f{a}-{b}: {len(have)} still(s); render "
+                        f">= 3 consecutive full-res stills first (render.still --pct 100)", frames=[a, b], shot_ids=lab, kind="heuristic"))
+        return
+    F = {f: np.asarray(Image.open(p).convert("L"), np.float32) for f, p in have.items()}
+    if next(iter(F.values())).shape != (1920, 1080):
+        res.add(Finding("temporal_local", "NOT_TESTED", "INFO", f"local temporal check f{a}-{b}: stills are not 1080x1920; the "
+                        "limits are calibrated at full resolution (render.still --pct 100)", frames=[a, b], shot_ids=lab, kind="heuristic"))
+        return
+    pf = pr.dir / "build" / "studio_preflight.json"
+    boxes, note = {}, "no preflight screen boxes: moving characters are NOT excluded (run preflight.geometry first)"
+    if pf.exists():
+        sb = (json.loads(pf.read_text()).get("screen_boxes") or {})
+        for _c, per in sb.items():
+            for f, bx in per.items():
+                if bx:
+                    boxes.setdefault(int(f), []).append(bx)
+        note = f"characters excluded with preflight screen boxes ({len(sb)} character(s))"
+    depth = None
+    if reproject:
+        try:
+            depth = _window_depth(pr, a, b)
+            note += "; neighbours reprojected through the scene depth (camera motion / parallax cancelled, occlusions masked)"
+        except Exception as e:                                    # no Blender / no scene: calibrated tile-shift fallback
+            note += f"; tile-shift alignment (depth reprojection unavailable: {str(e).splitlines()[0][:80]})"
+    r = Q.local_temporal_noise(F, cuts=[s["f0"] for s in plan["shots"]], exclude=boxes, depth=depth)
+    out = pr.dir / "build" / "studio_flicker_local.json"
+    old = json.loads(out.read_text()) if out.exists() else {}
+    from ._common import build_id
+    old[f"{a}-{b}"] = {**r, "note": note, "build_id": build_id(pr)}
+    out.write_text(json.dumps(old, indent=1))
+    res.artifacts.append(rel(out))
+    res.metrics = {**(res.metrics or {}), "local": {k: r.get(k) for k in ("share_sparkling_pct", "worst_tile_pct", "mean_level")}}
+    st = r["status"]
+    w = (r.get("worst") or [{}])[0]
+    res.add(Finding("temporal_local", st, SEV.get(st, "INFO") if st != "PASS" else "INFO",
+                    f"local shimmer f{a}-{b}: {st} -- {r.get('share_sparkling_pct')} % of tiles sparkle (warn > "
+                    f"{Q.TN_LIMITS['share_warn']}), worst tile {r.get('worst_tile_pct')} % at px {w.get('tile_px')}; {note}",
+                    frames=[a, b], shot_ids=lab, kind="heuristic"))
 
 
 @tool("qc.provenance", "Frame provenance: every frame from the current build, chunk metadata + checksums intact",
@@ -653,7 +802,7 @@ def build_report(pr, bid, profile):
       "build-scoped report: every required check appears with its coverage, errors are NOT_TESTED, and a partial "
       "run never erases evidence of other checks of the same build",
       inputs={"project": PROJECT, "levels": {"type": "list", "default": "1,2,4,5"},
-              "step": {"type": "int", "default": 2, "help": "frame step for Blender validators"}},
+              "step": {"type": "int", "default": 1, "help": "frame step for Blender validators (1 = every frame; a sparser step can miss one-frame defects and is reported as partial coverage)"}},
       cost="cpu_heavy", artifacts=("studio/qc/<build>/report.json", "studio/qc/<build>/report.md",
                                    "studio/qc/<build>/runs/<ts>.json"),
       example="python -m studio qc ep1")

@@ -17,10 +17,13 @@ class SlimDefault(unittest.TestCase):
         prod = dict(json.loads(json.dumps(TS.Compile.PROD)), **extra)
         return CC.Compiler(st).compile(prod, st.character_presets())
 
-    def test_style_default_is_slim_and_balanced(self):
+    def test_style_default_is_balanced(self):
+        # 2026-11-29: balanced proportions replaced slim as the default; slim stays selectable
         out = self._compile()
-        self.assertTrue(all((t.get("rupa") or {}).get("proporsi") == "slim" for t in out["tokoh"].values()))
+        self.assertTrue(all((t.get("rupa") or {}).get("proporsi") == "balanced" for t in out["tokoh"].values()))
         self.assertEqual(out["komposisi_kamera"], "balanced")
+        out = self._compile(character_proportions="slim")
+        self.assertTrue(all(t["rupa"]["proporsi"] == "slim" for t in out["tokoh"].values()))
 
     def test_chibi_legacy_preset(self):
         out = self._compile(character_proportions="chibi", camera_composition=True)
@@ -47,7 +50,10 @@ class Profile(unittest.TestCase):
                 top = hy - (C.HY - 41) * R.PROF["head"]                  # tallest hair (afro) top at classic y 41
                 self.assertGreaterEqual(top, 0, name)
                 self.assertLess(R.body_pt(500, R.HIP_Y)[1], R.HIP_Y)
-            self.assertIsNotNone(C.normalize({"proporsi": name})["proporsi"])
+            if name in R.COMPARISON_ONLY:                                     # evidence sheets only, not selectable
+                self.assertIsNone(C.normalize({"proporsi": name})["proporsi"])
+            else:
+                self.assertIsNotNone(C.normalize({"proporsi": name})["proporsi"])
         hh, mh = R.subject_heights("slim")
         self.assertGreater(hh, 0.645)                                      # head sits higher than classic
         self.assertEqual(R.subject_heights(None), (0.645, 0.41))

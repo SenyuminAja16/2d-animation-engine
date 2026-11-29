@@ -4,8 +4,10 @@
 # Keep in sync with code: tests/test_studio.py checks every supported action/camera/object/prop/location here
 # exists in the engine tables.
 
-# character proportions: slim (default, Slim Hybrid) | slender (optional) | chibi (legacy) -- style.yaml;
-# character limbs: stick (default, ink-stroke limbs + mitten hands) | sleeve (legacy Slim Hybrid sleeves) -- style.yaml;
+# character proportions: balanced (default since 2026-11-29: head ~29 %, torso ~33 %, legs ~37 %, torso tapered, head/torso width ~1.35 since the 2026-11-29 correction; curve limbs warm charcoal 76,64,60)
+#   | slim (2026-11-28 Slim Hybrid) | slender | chibi (legacy) -- style.yaml;
+# character limbs: curve (default since 2026-11-29: one continuous Bezier ink stroke per arm/leg, no visible elbow/knee
+#   hinge, rig bones/IK kept) | stick (9e429a4 skinned strokes) | sleeve (legacy Slim Hybrid sleeves) -- style.yaml;
 # camera composition bands: balanced (default) | true (legacy) -- style.yaml camera_composition.
 
 actions:

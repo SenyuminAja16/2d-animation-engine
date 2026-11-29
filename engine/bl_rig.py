@@ -24,6 +24,7 @@ import bl_utils as B
 DEPTH = {"kaki": 0.0, "badan": -0.004, "kepala": -0.008, "wajah": -0.010, "mata": -0.012, "alis": -0.012,
          "mulut": -0.012, "fx": -0.014, "lengan_kiri": -0.016, "lengan_kanan": -0.017, "belakang": 0.0,
          "lutut": -0.005}                    # paha & lutut saat duduk: di depan badan, di belakang lengan
+CURVE_FLAT = 0.04                           # curve limbs: tube flattened to a ribbon (depth ~1 mm, below DEPTH steps)
 FAR_ARM = 0.003                             # tampak 3/4: lengan sisi jauh di belakang badan
 VIEW_FRONT, VIEW_BACK = 38, 140             # batas sudut (derajat) arah badan vs arah ke kamera
 PROFILE_BAND = (72, 108)                    # Phase 4.1-B: di dalam pita 3/4 ini -> lapisan PROFIL (_s) bila tersedia
@@ -241,6 +242,8 @@ class Rig:
         for f, x, y, z in c["loc"]:
             self.root.location = (x, y, z); self.root.keyframe_insert("location", frame=f)
         B.interp(self.root, "LINEAR")
+        self._ease_walks()
+        self._ease_glides()
         contact_shadow(f"bayangan_{c['name']}", self.root, c["height"] * W / H * 0.75)
         self.base_z = -(H - self.meta["foot_y"]) * u
         # Phase 4B-B5: presentasi (skala seragam thd kamera; layar identik) di antara akar dan 'hadap'.
@@ -283,9 +286,12 @@ class Rig:
                 (hx, hz), (kx, kz), (ax, az) = (to_local(*lg[k]) for k in ("hip", "knee", "ankle"))
                 nm = "kaki_kiri" if side < 0 else "kaki_kanan"
                 self.hips[side] = _empty(f"pinggul_{nm}_{c['name']}", self.pelvis, (hx, DEPTH["kaki"], hz))
+                self.__dict__.setdefault("hip_rest_x", {})[side] = hx
                 self.knees[side] = _empty(f"lutut_{nm}_{c['name']}", self.hips[side], (kx - hx, -0.0004, kz - hz))
                 self.ankles[side] = _empty(f"tumit_{nm}_{c['name']}", self.knees[side], (ax - kx, 0.0008, az - kz))
         self.L = {}
+        self.vis_alias = {}                                                # extra objects that follow a layer's visibility
+        self.curve_limbs = self.meta.get("limbs") == "curve" and bool(self.hips)
         crops = self.meta.get("crops", {})
         for name in self.meta["layers"]:
             grp = name.split("_")[0]
@@ -326,7 +332,9 @@ class Rig:
             rim_crop = None if (grp in ("wajah", "mata", "alis", "mulut", "fx") or name.startswith(("lengan_utuh_", "tangan_", "kaki_utuh_", "sepatu_"))) \
                 else crops.get(name)
             mat = B.char_mat(f"M_{c['name']}_{name}", img, self.look, rim_crop) if self.look else B.image_mat(f"M_{c['name']}_{name}", img, self.emission)
-            if name.startswith("lengan_utuh_"):
+            if self.curve_limbs and name.startswith(("lengan_utuh_", "kaki_utuh_")):
+                o = self._limb_curve(name, side)
+            elif name.startswith("lengan_utuh_"):
                 S_ = self.meta["shoulder"][str(side)]
                 J_, E_ = (S_[0] + side * E[0], S_[1] + E[1]), (S_[0] + side * Wr[0], S_[1] + Wr[1])
                 o = self._limb_mesh(f"{c['name']}_{name}", mat, crops.get(name) or (0, 0, W, H), S_, J_, E_,
@@ -350,6 +358,200 @@ class Rig:
                 continue
             self.L[name] = o
         return self
+
+    WALK_EASE = 6                      # frames: the body accelerates / decelerates at walk start / stop
+
+    def _ease_walks(self):
+        """Body acceleration at walk start / stop. Root keys are linear (instant full speed), while the stride ramps in:
+        the planted foot slid by (1 - ramp) x the body speed (measured 10 px/frame at Sam's start). For every walk span
+        whose ends are root keys, the body now eases in and out over WALK_EASE frames with the SAME arrival time
+        (cruise speed D / (T - E)); _walk_at derives the stride from this real speed, so the stance foot stays planted."""
+        E = self.WALK_EASE
+        keys = {k[0]: k[1:] for k in self.c["loc"]}
+        for a, b in self.c.get("walking", []):
+            if a not in keys or b not in keys or b - a < 2 * E + 4:
+                continue
+            p0, p1 = Vector(keys[a]), Vector(keys[b])
+            if any(a < f < b for f in keys) or (p1 - p0).length < 1e-4:
+                continue
+            vel = (p1 - p0) / (b - a - E)                                # cruise speed per frame
+            for f, val in ((a + E, p0 + vel * (E / 2)), (b - E, p1 - vel * (E / 2))):
+                self.root.location = val; self.root.keyframe_insert("location", frame=f)
+            for fc_ in B.fcurves(self.root):
+                if fc_.data_path != "location":
+                    continue
+                i = fc_.array_index
+                for kp in fc_.keyframe_points:
+                    fk = round(kp.co.x)
+                    if fk not in (a, a + E, b - E, b):
+                        continue
+                    kp.handle_left_type = kp.handle_right_type = "FREE"
+                    vi = vel[i]
+                    if fk == a:                                          # rest -> accelerate (flat out-handle)
+                        kp.interpolation = "BEZIER"
+                        kp.handle_right = (fk + E / 3, kp.co.y)
+                    elif fk == a + E:                                    # reach cruise speed, then linear
+                        kp.handle_left = (fk - E / 3, kp.co.y - vi * E / 3)
+                        kp.handle_right = (fk + E / 3, kp.co.y + vi * E / 3)
+                        kp.interpolation = "LINEAR"
+                    elif fk == b - E:                                    # cruise -> decelerate
+                        kp.interpolation = "BEZIER"
+                        kp.handle_right = (fk + E / 3, kp.co.y + vi * E / 3)
+                    else:                                                # arrive at rest (flat in-handle)
+                        kp.handle_left = (fk - E / 3, kp.co.y)
+                fc_.update()
+
+    def _ease_glides(self):
+        """non-walking root moves (stand-up rise): ease in and out (rest -> rest), the feet stay planted"""
+        keys = {k[0] for k in self.c["loc"]}
+        for a, b in self.c.get("glides", []):
+            if a not in keys or b not in keys:
+                continue
+            for fc_ in B.fcurves(self.root):
+                if fc_.data_path != "location":
+                    continue
+                for kp in fc_.keyframe_points:
+                    fk = round(kp.co.x)
+                    if fk == a:
+                        kp.interpolation = "BEZIER"
+                        kp.handle_right_type = "FREE"; kp.handle_right = (fk + (b - a) / 3, kp.co.y)
+                    elif fk == b:
+                        kp.handle_left_type = "FREE"; kp.handle_left = (fk - (b - a) / 3, kp.co.y)
+                fc_.update()
+
+    WALK_P_MIN = 16                    # fastest cadence (frames per cycle)
+
+    def _hip_x(self, sd, f):
+        """hip joint x (mirror-local, m) at frame f: front spacing, or Q_HIP of it in 3/4 eased out while walking
+        (one formula for the hip keys AND the walk's foot planting, so a hip-spacing ramp never drags a planted foot)"""
+        st = self._state_at(f)
+        hx = self.hip_rest_x[sd]
+        if st.get("view") != "q" or st.get("hidden"):
+            return hx
+        wks = self.c.get("walking", [])
+        ww = sum(1.0 for g in range(f - 3, f + 4) if any(a <= g < b for a, b in wks)) / 7.0
+        return hx * self.Q_HIP * (1.0 - ww)
+
+    def _walk_period(self, a, b, Lt):
+        """frames per walk cycle for this walk: WALK_P unless the cruise speed needs a longer half stride than the leg
+        allows (0.375 Lt) -> faster cadence. A planted foot travels speed * STANCE * P relative to the hip; with a
+        capped stride and a fixed period the stance leg over-reached and the swing leg popped (preflight limb_pop)."""
+        fm = (a + b) // 2
+        (x0, y0), (x1, y1) = self._xy(fm - 1), self._xy(fm + 1)
+        sp = math.hypot(x1 - x0, y1 - y0) / 2
+        if sp < 1e-6:
+            return self.WALK_P
+        cap = 0.375 * Lt * self.u
+        return max(self.WALK_P_MIN, min(self.WALK_P, 2 * cap / (sp * self.STANCE)))
+
+    def _card_point(self, P, f):
+        """world point P -> (x, y_up) in canvas px on the character's card at frame f: the camera ray through P meets the
+        vertical card plane through the root (screen-identical; x along the card's +x incl. the mirror)"""
+        x_, y_ = self._xy(f)
+        R = Vector((x_, y_, _eval(self.root, "location", 2, f, self.root.location.z)))
+        cx, cy = self._cam_xy(f)
+        C = Vector((cx, cy, _eval(self.cam, "location", 2, f, self.cam.location.z)))
+        nrm = Vector((C.x - R.x, C.y - R.y, 0.0))
+        if nrm.length < 1e-6:
+            return 0.0, 0.0
+        nrm.normalize()
+        den = (P - C).dot(nrm)
+        t = (R - C).dot(nrm) / den if abs(den) > 1e-9 else 1.0
+        Q = C + (P - C) * t
+        ax, ay = R.x - C.x, R.y - C.y
+        nn = math.hypot(ax, ay) or 1.0
+        xa = Vector((ay / nn, -ax / nn, 0.0))
+        m = 1 if self._state_at(f).get("mirror", 1) >= 0 else -1
+        return (Q - R).dot(xa) / self.u * m, (Q.z - R.z) / self.u
+
+    def _lateral_px(self, fa, fb):
+        """root travel from frame fa to fb across the screen, in canvas px along the card's +x (facing side)"""
+        (x0, y0), (x1, y1) = self._xy(fa), self._xy(fb)
+        px, py = self._xy(fb); cx, cy = self._cam_xy(fb)
+        ax, ay = px - cx, py - cy
+        n = math.hypot(ax, ay) or 1.0
+        m = 1 if self._state_at(fb).get("mirror", 1) >= 0 else -1
+        return ((x1 - x0) * (ay / n) + (y1 - y0) * (-ax / n)) / self.u * m
+
+    def _limb_curve(self, name, side):
+        """Continuous curved limb (Style 01 'curve'): ONE cubic Bezier ink stroke from the shoulder / hip to the wrist /
+        ankle whose two inner handles both sit on the elbow / knee joint. The stroke leaves the torso along the upper
+        arm / thigh and enters the hand / shoe along the forearm / shin (exact end tangents, so hands and shoes attach
+        naturally), and bends as one smooth, monotonic arc: no hinge, no visible elbow or knee, no S-wiggle, no seam.
+        Every control point is HOOKED to the existing joint empties, so poses, IK, grips and walk/sit solvers keep
+        driving the same joints and the stroke follows live, at render time, deterministically (no baking).
+        Rubber-hose by construction: at a 90 deg bend the stroke is ~10 % shorter than the bones and passes ~0.18 of a
+        segment inside the joint; the preflight measures this (limb_length_ratio). The ends run a few px into the
+        torso / hem and the hand / shoe so no cut end shows; round caps (discs) close both ends."""
+        u, c = self.u, self.c
+        ls = self.meta.get("limb_stroke") or {}
+        leg = name.startswith("kaki_utuh_")
+        if leg:
+            S, E, W, parent = self.hips[side], self.knees[side], self.ankles[side], self.pelvis
+            w_px, ext0, ext1 = ls.get("leg", 20), 34.0, 12.0
+        else:
+            S, E, W, parent = self.arms[side], self.elbows[side], self.wrists[side], self.waist
+            w_px, ext0, ext1 = ls.get("arm", 18), 0.0, 6.0
+        ink = tuple(v / 255 for v in (ls.get("ink") or (38, 30, 32))) + (1.0,)
+        # end points: a child of the root joint on the upper segment line (ext0 px behind the joint, toward the torso),
+        # and a child of the middle joint on the lower segment line, ext1 px beyond the end joint (into hand / shoe)
+        ev = E.location.copy(); wv = W.location.copy()
+        L1, L2 = max(1e-6, Vector((ev.x, ev.z)).length), max(1e-6, Vector((wv.x, wv.z)).length)
+        a0 = _empty(f"{c['name']}_{name}_awal", S, (-ev.x * ext0 * u / L1, 0.0, -ev.z * ext0 * u / L1))
+        a1 = _empty(f"{c['name']}_{name}_ujung", E, (wv.x * (1 + ext1 * u / L2), wv.y, wv.z * (1 + ext1 * u / L2)))
+        cd = bpy.data.curves.new(f"{c['name']}_{name}", "CURVE")
+        cd.dimensions = "3D"
+        cd.resolution_u = 24
+        cd.render_resolution_u = 24
+        cd.bevel_depth = 0.5 * w_px * u
+        cd.bevel_resolution = 3
+        cd.use_fill_caps = False
+        sp = cd.splines.new("BEZIER"); sp.bezier_points.add(1)
+        o = bpy.data.objects.new(f"{c['name']}_{name}", cd); B.scene().collection.objects.link(o)
+        o.parent = parent
+        o.scale = (1.0, CURVE_FLAT, 1.0)                                   # flat ribbon in the sprite plane
+        bpy.context.view_layer.update()
+        inv = o.matrix_world.inverted()
+        P0, P1 = sp.bezier_points
+        for p in (P0, P1):
+            p.handle_left_type = p.handle_right_type = "FREE"
+        P0.co = inv @ a0.matrix_world.translation
+        P0.handle_right = inv @ E.matrix_world.translation
+        P0.handle_left = 2 * P0.co - P0.handle_right
+        P1.co = inv @ a1.matrix_world.translation
+        P1.handle_left = inv @ E.matrix_world.translation
+        P1.handle_right = 2 * P1.co - P1.handle_left
+        for k, (hook, idx) in enumerate(((a0, [0, 1]), (E, [2, 3]), (a1, [4, 5]))):
+            m = o.modifiers.new(f"kait{k}", "HOOK"); m.object = hook
+            m.vertex_indices_set(idx)
+            m.matrix_inverse = hook.matrix_world.inverted() @ o.matrix_world
+        mat = self._ink_mat(ink)
+        cd.materials.append(mat)
+        for k, hook in enumerate((a0, a1)):                               # round caps (discs) on both stroke ends
+            r = 0.5 * w_px * u
+            me = bpy.data.meshes.new(f"{c['name']}_{name}_tutup{k}")
+            n = 16
+            me.from_pydata([(0, 0, 0)] + [(r * math.cos(2 * math.pi * i / n), 0, r * math.sin(2 * math.pi * i / n)) for i in range(n)],
+                           [], [(0, 1 + i, 1 + (i + 1) % n) for i in range(n)])
+            me.materials.append(mat)
+            cap = bpy.data.objects.new(me.name, me); B.scene().collection.objects.link(cap)
+            cap.parent = hook
+            cap.visible_shadow = False
+            self.L[me.name] = cap
+            self.vis_alias[me.name] = name
+        o.visible_shadow = False
+        return o
+
+    def _ink_mat(self, rgba):
+        """flat ink material for curve limbs: the character look (toon lighting + grade) of a solid-colour layer"""
+        key = "M_" + self.c["name"] + "_tinta"
+        m = bpy.data.materials.get(key)
+        if m:
+            return m
+        img = bpy.data.images.new(key, 4, 4, alpha=True)
+        img.pixels = list(rgba) * 16
+        img.pack()
+        return B.char_mat(key, img, self.look, None, flat_normal=True) if self.look else B.image_mat(key, img, self.emission)
 
     def _bend_zone(self, root, joint, end, sleeve_blend):
         """half-length (canvas px) of the skinning blend around the elbow / knee. Stick limbs (rig2d.STICK): a wide
@@ -632,6 +834,7 @@ class Rig:
         self._normalize_acts()
         states = self.states(end)
         u = self.u
+        self.arm_breaks = self._mirror_flips(states)         # before the arms are keyed (canvas-side channel steps)
         arm_keys = {-1: [], 1: []}                           # (frame, [bahu, siku])
         look_keys, sit_keys = [], []
         D = getattr(self, "director", None)
@@ -645,7 +848,7 @@ class Rig:
                 else:
                     sfx = "_q" if st["view"] == "q" else ""
                     fs = "_s" if (sfx and st.get("profil")) else sfx      # lapisan kepala/wajah/badan profil (lengan tetap 3/4)
-                    if st["legs"] == "sit":
+                    if st["legs"] == "sit" and not self.curve_limbs:
                         show |= {"lutut_sit_q"} if sfx else {"kaki_sit", "lutut_sit"}
                     elif self.hips:                                      # continuous rigged legs (stand / walk)
                         show |= {"kaki_utuh_kiri", "kaki_utuh_kanan", "sepatu_kiri", "sepatu_kanan"}
@@ -665,6 +868,8 @@ class Rig:
                             pose = "down"
                         act = st.get("arm_" + str(side))
                         gest = st.get("gestur_" + str(side * st.get("mirror", 1)))
+                        if gest and self._in_body_transition(f):
+                            gest = None                                  # no talk gestures while rising / sitting / setting off
                         if gest and not act and not (D and side * st.get("mirror", 1) in D.grip_hs(self, f)):
                             pose = gest                                  # gestur dialog pada tangan bebas
                         styles = D.grip_styles(self, f) if D else {}
@@ -691,7 +896,7 @@ class Rig:
                 if not st["hidden"]:
                     sit_keys.append((f, 1 if st.get("sit") else 0))
             for name, o in self.L.items():
-                self.key_vis(o, name not in show, f)
+                self.key_vis(o, self.vis_alias.get(name, name) not in show, f)
         # FK arms: shoulder leads, elbow and wrist follow (overlap), eased with anticipation and settle
         for side, keys in arm_keys.items():
             self._key_arm_curve(side, keys)
@@ -762,16 +967,30 @@ class Rig:
         if not segs:
             return
         chans = ((self.arms[side], 0, 0.05, 0), (self.elbows[side], 1, 0.09, 1), (self.wrists[side], 2, 0.16, 2))
+        # canvas side s draws the OTHER physical arm after a mirror sign flip (self.arm_breaks, set by _turn_squash):
+        # the channel must STEP there (both arms keep their own poses), never ease from one arm's pose to the other's
+        # (that eased a fake swing across the body: review f232-236).
+        brk = sorted(getattr(self, "arm_breaks", ()))
+        steps = set()
         for obj, k, ovs, delay in chans:
             pts = [(segs[0][0], segs[0][1][k])]
             for i in range(1, len(segs)):
                 f, v = segs[i]
                 prev, tgt = segs[i - 1][1][k], v[k]
+                fb = next((b for b in brk if segs[i - 1][0] < b <= f), None)
+                if fb is not None:                                         # hold, then step at the flip frame
+                    pts.append((fb - 1, prev)); pts.append((fb, tgt)); steps.add((obj.name, fb - 1))
+                    if f > fb:
+                        pts.append((f, tgt))
+                    continue
                 if f in dense and segs[i - 1][0] in dense:                 # continuous cycle (walk): key as is
                     pts.append((f + delay, tgt)); continue
                 size = max(abs(v[j] - segs[i - 1][1][j]) for j in range(3))
                 T = int(min(16, max(7, 5 + size / 9)))                     # large swings (150 deg) get 16 frames
-                span = (segs[i + 1][0] - f) if i + 1 < len(segs) else 10 ** 6
+                # time available = until the next key that CHANGES this channel: a state change that keeps the same
+                # target (eyes, mouth, look) used to cut a 90 deg point to 2-3 frames (review: Sam f105 -> f108)
+                nxt = next((g for g, w in segs[i + 1:] if abs(w[k] - tgt) > 0.5), None)
+                span = (nxt - f) if nxt is not None else 10 ** 6
                 T = max(2, min(T, span - delay - 1))
                 f0 = f + delay
                 dv = tgt - prev
@@ -791,7 +1010,7 @@ class Rig:
             fc = B.fc(obj, "rotation_euler", 1)
             if fc is not None:
                 for kp in fc.keyframe_points:
-                    kp.interpolation = "BEZIER"
+                    kp.interpolation = "CONSTANT" if (obj.name, round(kp.co.x)) in steps else "BEZIER"
                     kp.handle_left_type = kp.handle_right_type = "AUTO_CLAMPED"
                 fc.update()
 
@@ -835,9 +1054,9 @@ class Rig:
         return L1, L2
 
     def _walk_at(self, f):
-        """procedural walk at frame f (canvas px): stance foot slides back exactly as fast as the body moves sideways
-        on screen (planted), swing foot arcs forward with a lift; cycle eases in/out over 6 frames. None if not
-        walking. Front/back-on walks (little sideways motion) lift the knees instead of striding."""
+        """procedural walk at frame f -> feet as (card x, height on the card) in canvas px: world-planted stance feet
+        and world-space swing arcs projected through the camera onto the card (see the body); the lift eases in over 6
+        frames. None if not walking. Front/back-on walks get a depth stride (legs shorten to the foot height)."""
         if not self.hips:
             return None
         wr = next(((a, b) for a, b in self.c.get("walking", []) if a <= f < b), None)
@@ -857,26 +1076,73 @@ class Rig:
         v = (((x1 - x0) / 2) * (ay / n) + ((y1 - y0) / 2) * (-ax / n)) / u * m   # canvas px / frame (+ right)
         L1, L2 = self._leg_dims()
         Lt = L1 + L2
-        P = self.WALK_P
-        stride = min(abs(v) * self.STANCE * P, 0.75 * Lt)
-        lateral = stride > 0.12 * Lt and st.get("view") == "q"          # in-plane stride only seen from the side
-        stride = stride * ramp if lateral else 0.0
+        P = self._walk_period(a, b, Lt)
         p = ((f - a) / P) % 1.0
+        # side-on vs front-on (drawing style, arm swing) is decided by the walk's CRUISE speed
+        fm = (a + b) // 2
+        (xm0, ym0), (xm1, ym1) = self._xy(fm - 1), self._xy(fm + 1)
+        vm = (((xm1 - xm0) / 2) * (ay / n) + ((ym1 - ym0) / 2) * (-ax / n)) / u
+        lateral = min(abs(vm) * self.STANCE * P, 0.75 * Lt) > 0.12 * Lt and st.get("view") == "q"
+        # WORLD-PLANTED FEET (2026-11-29): a stance foot is a fixed ground point (set at touchdown, half a stride ahead
+        # of the root along its real eased velocity); the swing foot eases from the lift-off point to the next
+        # touchdown point. Each frame the world foot is projected through the camera ray onto the card plane ->
+        # (card x, height on the card). Screen slide of a planted foot is zero by construction in EVERY view (front-on
+        # walks get a depth stride: the back foot sits higher on the card), camera moves included. Before, feet lived
+        # in card space: front-on walks drew no stride (feet rode with the body) and stride changes slid the stance foot.
+        half_max = 0.375 * Lt * u
+
+        def rootw(g):
+            g = max(a, min(b, g))
+            x_, y_ = self._xy(g)
+            return Vector((x_, y_, _eval(self.root, "location", 2, g, self.root.location.z)))
+
+        def card_x(g):                                   # card +x in world at frame g (incl. the mirror sign)
+            R_ = rootw(g); cxg, cyg = self._cam_xy(g)
+            ax_, ay_ = R_.x - cxg, R_.y - cyg
+            nn_ = math.hypot(ax_, ay_) or 1.0
+            return Vector((ay_ / nn_, -ax_ / nn_, 0.0)) * (1 if self._state_at(g).get("mirror", 1) >= 0 else -1)
+
+        def plant(g, sd):
+            """touchdown point of side sd's step landing at frame g: half a stride ahead of the root plus this leg's hip
+            offset. A step whose stance would outlast the walk is the LAST step: it lands under the stop point at
+            the standing hip spacing (the stance pose then needs no slide or fade)."""
+            if g + self.STANCE * P >= b - 1:
+                return rootw(b) + card_x(b) * self._hip_x(sd, b + 3)
+            g = max(a, min(b, g))
+            dv = rootw(g + 1) - rootw(g - 1)
+            dv.z = 0.0
+            sp = dv.length / 2
+            half = min(sp * self.STANCE * P / 2, half_max)
+            return (rootw(g) + (dv.normalized() * half if dv.length > 1e-6 else Vector((0, 0, 0)))
+                    + card_x(g) * self._hip_x(sd, g))
+
         feet, qd = {}, {}
         for sd in (-1, 1):
             q = (p + (0.0 if sd == -1 else 0.5)) % 1.0
             qd[sd] = q
             if q < self.STANCE:
-                x, lift = stride / 2 - stride * (q / self.STANCE), 0.0
+                W_ = plant(f - round(q * P), sd)
+                lift = 0.0
             else:
                 t = (q - self.STANCE) / (1 - self.STANCE)
-                x = -stride / 2 + stride * (t * t * (3 - 2 * t))
-                lift = math.sin(math.pi * t) * (0.15 if lateral else 0.10) * Lt * ramp
-            feet[sd] = ((1 if v >= 0 else -1) * x, lift)
+                flo = f - round((q - self.STANCE) * P)
+                P0 = plant(flo - round(self.STANCE * P), sd)
+                P1 = plant(flo + round((1 - self.STANCE) * P), sd)
+                W_ = P0.lerp(P1, t * t * (3 - 2 * t))
+                lift = math.sin(math.pi * t) * (0.15 if lateral else 0.12) * Lt * ramp
+            W_.z = rootw(f).z
+            # declared floor point for QC (the plant point already holds the hip offset)
+            self.__dict__.setdefault("foot_state", {}).setdefault(f, {})[sd] = [1 if q < self.STANCE else 0,
+                                                                                round(W_.x, 4), round(W_.y, 4)]
+            x, yup = self._card_point(W_, f)
+            x -= self._hip_x(sd, f) / u * abs(m)          # IK target relative to THIS leg's hip (the leg hangs there)
+            feet[sd] = (x, lift + yup)
+        stride = abs(feet[-1][0] - feet[1][0]) if lateral else 0.0
         return {"feet": feet, "stride": stride, "lateral": lateral, "fwd": 1 if v >= 0 else -1, "ramp": ramp,
                 "p": p, "q": qd, "Lt": Lt}
 
     SIT_DOWN, STAND_UP, SIT_LEAN, SIT_FEET, SIT_FLEX = 12, 18, 13.0, 0.22, 0.16
+    SIT_UNLOCK = 0.7                   # sit/stand: above this fraction of standing the leg eases to straight by angle
     Q_HIP = 0.3                                                        # 3/4-view hip spacing (fraction of front)
 
     def _sit_transition(self, f, f0, f1, st, sit_d, L1, L2, pel_z, hip, knee, ank, hsc):
@@ -894,18 +1160,24 @@ class Rig:
             lean += self.SIT_LEAN * 0.6 * sm((f - (f1 - 6)) / 6)
         if f0 + 1 < f0 + 6 < f1 and f0 <= f < f0 + 6:                         # settle after landing
             lean += self.SIT_LEAN * 0.6 * (1 - sm((f - f0) / 6))
-        for a_, b_, up in ((f0 - self.SIT_DOWN, f0, False), (f1, f1 + self.STAND_UP, True)):
+        spans = [(f0 - self.SIT_DOWN, f0, False), (f1, f1 + self.STAND_UP, True)]
+        if self.curve_limbs:                     # curve limbs: the seated legs ARE the rig legs (held sv = 0 pose), so
+            spans.append((f0, f1, None))         # sit-down, seated and stand-up are one continuous leg (no sprite swap)
+        for a_, b_, up in spans:
             if not a_ <= f < b_:
                 continue
-            t = (f - a_) / (b_ - a_)
-            sv = t if up else 1.0 - t                                         # 0 = seated, 1 = standing
-            rise = sm((sv - 0.18) / 0.82)                                     # weight shift first, then the rise
-            dd = sit_d * (1.0 - rise)
-            # knee flex: the body dips into bent knees and pushes up (stand) / lowers onto them (sit), feet planted.
-            # Short cartoon legs barely clear the seat when straight, so the flex is what makes the knees read.
-            flex = self.SIT_FLEX * math.sin(math.pi * sv) * Lt
-            pel_z[f] += -dd - flex * u
-            lean += self.SIT_LEAN * ((0.6 + 0.4 * math.sin(math.pi / 2 * sv / 0.3)) if sv < 0.3 else 1 - sm((sv - 0.3) / 0.7))
+            if up is None:                       # seated hold: the body is already lowered by the seat drop (face z)
+                sv, dd, flex = 0.0, sit_d, 0.0
+            else:
+                t = (f - a_) / (b_ - a_)
+                sv = t if up else 1.0 - t                                     # 0 = seated, 1 = standing
+                rise = sm((sv - 0.18) / 0.82)                                 # weight shift first, then the rise
+                dd = sit_d * (1.0 - rise)
+                # knee flex: the body dips into bent knees and pushes up (stand) / lowers onto them (sit), feet planted.
+                # Short cartoon legs barely clear the seat when straight, so the flex is what makes the knees read.
+                flex = self.SIT_FLEX * math.sin(math.pi * sv) * Lt
+                pel_z[f] += -dd - flex * u
+                lean += self.SIT_LEAN * ((0.6 + 0.4 * math.sin(math.pi / 2 * sv / 0.3)) if sv < 0.3 else 1 - sm((sv - 0.3) / 0.7))
             if st.get("hidden") or st.get("view") == "back":
                 continue
             for sd in (-1, 1):
@@ -916,6 +1188,14 @@ class Rig:
                     tx_seat = L1 + math.sqrt(max(0.0, L2 * L2 - ty0 * ty0))
                     tx = (self.SIT_FEET * Lt * (1 - sm(sv / 0.6)) + 0.06 * Lt
                           + (tx_seat - (self.SIT_FEET + 0.06) * Lt) * (1 - sm(sv / 0.3)))
+                    if up:
+                        # the hips glide forward over the feet while rising (plan RISE glide): the planted feet move
+                        # back in the drawing exactly by the root's screen travel; any remaining distance to "feet
+                        # under the hips" is a short tuck in the first 30 % (feet pulled in, a real-world foot move)
+                        adv_end = max(0.0, self._lateral_px(a_, b_))
+                        adv = max(0.0, self._lateral_px(a_, f))
+                        tuck = max(0.0, tx_seat - 0.06 * Lt - adv_end)
+                        tx = max(0.06 * Lt, tx_seat - adv - tuck * sm(sv / 0.3))
                     ty = Lt - dd / u - flex
                     # the seated drawing stretches the shins to the seat height: when the planted foot is out of reach the
                     # leg lengthens the same way (hsc, ankle counter-scaled) and keeps a slight knee bend instead of
@@ -930,6 +1210,12 @@ class Rig:
                     kx, ky = l1 * math.cos(a1), l1 * math.sin(a1)
                     h = self._rot_from_down(kx, ky)
                     k = self._rot_from_down(tx - kx, ty - ky) - h
+                    # near full extension the IK knee angle collapses (~ sqrt of the remaining reach): the last ~26 deg
+                    # unwound in one frame (knee pop at the end of the rise / start of the sit). Above SIT_UNLOCK the
+                    # thigh and knee angles ease to straight instead (the foot lifts < 1 cm meanwhile).
+                    if sv > self.SIT_UNLOCK:
+                        e_ = 1.0 - sm((sv - self.SIT_UNLOCK) / (1.0 - self.SIT_UNLOCK))
+                        h, k = h * e_, k * e_
                     hip[sd][f], knee[sd][f], ank[sd][f] = h, k, -(h + k)
                     hsc[sd][f] = sl
                 else:                                                         # front: shorten + slight outward bow
@@ -962,6 +1248,22 @@ class Rig:
         sit_d = getattr(self, "seat_drop", self.meta["sit_drop"] * u)
         sits = [(a["f0"], a.get("f1", end + 1)) for a in self.c.get("rig_acts", []) if a["type"] == "sit"]
         D = 8
+        # pelvis drop while walking: the hip must come down until every STANCE foot is in reach. Taking the per-frame
+        # requirement directly jumped at each touchdown (a new front foot enters stance) -> both knees popped every
+        # half cycle (preflight limb_pop, 2026-11-29). Smoothed = average over +-2 frames of the max over +-2 frames:
+        # still >= the requirement on every frame (reach kept), but continuous.
+        self.foot_state = {}                                     # (re)filled by _walk_at below
+        req = {}
+        for f in F:
+            w = self._walk_at(f)
+            if w:
+                r_ = 0.0
+                for sd in (-1, 1):                                   # BOTH feet: a swing foot about to strike is
+                    x, lift = w["feet"][sd]                          # out ahead with little lift; leaving it out
+                    r_ = max(r_, Lt - lift - math.sqrt(max(1.0, Lt * Lt - x * x)))   # clamped the knee straight (pop)
+                req[f] = r_ + 0.012 * Lt * w["ramp"]
+        wmax = {f: max(req.get(g, 0.0) for g in range(f - 2, f + 3)) for f in req}
+        drop_s = {f: sum(wmax.get(g, req[f]) for g in range(f - 2, f + 3)) / 5.0 for f in req}
         for f in F:
             st = self._state_at(f)
             for sd in (-1, 1):
@@ -970,12 +1272,7 @@ class Rig:
             lz = 0.0
             w = self._walk_at(f)
             if w:
-                drop = 0.0
-                for sd in (-1, 1):
-                    x, lift = w["feet"][sd]
-                    if lift == 0.0:
-                        drop = max(drop, Lt - math.sqrt(max(1.0, Lt * Lt - x * x)))
-                drop += 0.012 * Lt * w["ramp"]                          # soft stance knee
+                drop = max(drop_s.get(f, 0.0), req.get(f, 0.0))          # smoothed (see above), never below reach
                 for sd in (-1, 1):
                     x, lift = w["feet"][sd]
                     if w["lateral"]:
@@ -994,8 +1291,11 @@ class Rig:
                         h = self._rot_from_down(kx, ky)
                         k = self._rot_from_down(tx - kx, ty - ky) - h
                         hip[sd][f], knee[sd][f], ank[sd][f] = h, k, -(h + k)
-                    else:                                                # toward / away from camera: knee lift
-                        hsc[sd][f] = max(0.6, (Lt - drop - lift) / Lt)
+                    else:                                                # toward / away from camera: the leg shortens
+                        ty = Lt - drop - lift                            # to the foot's height on the card (depth stride
+                        hsc[sd][f] = max(0.6, math.hypot(x, ty) / Lt)    # + lift) and leans to its x (world-planted)
+                        h = max(-20.0, min(20.0, self._rot_from_down(x, ty)))
+                        hip[sd][f], knee[sd][f], ank[sd][f] = h, 0.0, -h
                 pel_z[f] = -drop * u
                 if w["lateral"]:
                     lz += 2.5 * w["fwd"] * w["ramp"]
@@ -1054,21 +1354,30 @@ class Rig:
         # joints nearly overlap; at the front-view spacing the striding legs cross low and read as a scissor)
         # While WALKING in 3/4 the two hips share one pivot (inverted-V stride: two pivots any distance apart cross
         # into an X mid-stride); the spacing ramps over ~7 frames at walk start/stop so the legs never pop.
-        hx_rest = {sd: self.hips[sd].location.x for sd in (-1, 1)}
-        far_at, cur = {}, False
+        cur = False
         sts = dict(states)
         for f in fr:
             if f in sts:
                 cur = sts[f].get("view") == "q" and not sts[f].get("hidden")
                 self._key_const(self.hips[1], "location", 1, f, DEPTH["kaki"] + (0.0012 if cur else 0.0))
-            far_at[f] = cur
-        wk = {f: 1.0 if self._walk_at(f) else 0.0 for f in fr}
-        ww = {f: sum(wk.get(g, wk[f]) for g in range(f - 3, f + 4)) / 7.0 for f in fr}
         for sd in (-1, 1):
-            dense(self.hips[sd], "location", 0,
-                  {f: hx_rest[sd] * (self.Q_HIP * (1.0 - ww[f]) if far_at[f] else 1.0) for f in fr}, float)
+            dense(self.hips[sd], "location", 0, {f: self._hip_x(sd, f) for f in fr}, float)
+        # declared foot state for QC (preflight): {frame: {side: [stance 0/1, world x, world y]}}
+        self.root["walk_feet"] = json.dumps({str(f): {str(k): v for k, v in d.items()} for f, d in self.foot_state.items()})
         self.body_report = {"walk_frames": sum(1 for f in fr if self._walk_at(f)),
                             "lean_max_deg": round(max((abs(v) for v in ls.values()), default=0), 2)}
+
+    def _mirror_flips(self, states):
+        """frames where an in-shot turn flips the mirror sign (same conditions as _turn_squash)"""
+        cuts = getattr(self, "cut_frames", set())
+        out, prev = set(), None
+        for f, st in states:
+            cur = None if (st.get("hidden") or st.get("view") == "back") else (st.get("view"), st.get("mirror", 1))
+            if prev and cur and cur != prev and f > 3 and not any(c in cuts for c in range(f - 2, f + 3)) \
+                    and prev[1] * cur[1] < 0:
+                out.add(f)
+            prev = cur
+        return out
 
     def _turn_squash(self, states):
         """turning on the spot within a shot: the sprite squashes through the profile (mirror flip) or eases through
@@ -1081,11 +1390,28 @@ class Rig:
                 m0, m1 = prev[1], cur[1]
                 # only a 3/4 -> 3/4 turn passes through the profile; the front drawing is symmetric, so 3/4 <-> front
                 # (whose mirror sign may differ) eases like a same-side swap instead of thinning to an edge-on sliver
+                # 2026-11-29: ANY change that flips the mirror sign (3/4 <-> 3/4 and 3/4 <-> front) squashes through 0.4
+                # width over 5 frames with the drawing switch at the narrow point: a front <-> 3/4 switch at 0.9 width
+                # with a sign flip was a one-frame pop (head, arms and legs all changed at once; review f147, f233).
+                # 0.4 is a turn, not an edge-on sliver. Same-sign front <-> 3/4 changes keep the short 0.9 ease.
+                flip = m0 * m1 < 0
                 seq = ([(f - 2, 0.72 * m0), (f - 1, 0.4 * m0), (f, 0.4 * m1), (f + 1, 0.72 * m1), (f + 2, float(m1))]
-                       if (m0 != m1 and prev[0] == cur[0] == "q") else [(f - 1, 0.9 * m0), (f, 0.9 * m1), (f + 1, float(m1))])
+                       if flip else [(f - 1, 0.9 * m0), (f, 0.9 * m1), (f + 1, float(m1))])
+                if flip:
+                    self.arm_breaks.add(f)
                 for ff, val in seq:
                     self._key_const(self.mirror, "scale", 0, ff, val)
             prev = cur
+
+    def _in_body_transition(self, f):
+        """sit-down, stand-up (+ settle) and walk start/stop: the whole body is busy, so dialogue hand gestures wait
+        (an open-palms gesture during a rise read as arms flapping for balance; review f234-240)"""
+        for a in self._sit_acts():
+            f0, f1 = a["f0"], a.get("f1")
+            if f0 - self.SIT_DOWN <= f < f0 or (f1 and f1 - 6 <= f < f1 + self.STAND_UP + 8):
+                return True
+        return any(w0 - 2 <= f < w0 + self.WALK_EASE + 4 or w1 - self.WALK_EASE <= f < w1 + 2
+                   for w0, w1 in self.c.get("walking", []))
 
     def _key_arm(self, side, f, ang):
         self.arms[side].rotation_euler = (0, math.radians(ang[0]), 0)
@@ -1118,7 +1444,9 @@ class Rig:
                     sw = 0.0
                     if w:
                         x, _ = w["feet"][side]
-                        sw = (16.0 * (x / (w["stride"] / 2)) if w["lateral"] and w["stride"] > 4
+                        # side-on: counter-swing follows the same-side foot's card x over a FIXED half stride (the old
+                        # x / (stride/2) ratio blew up and flipped sign at the passing pose: 32 deg/frame arm pops)
+                        sw = (16.0 * max(-1.0, min(1.0, x / (0.375 * w["Lt"]))) if w["lateral"]
                               else 4.0 * side * w["ramp"] * math.sin(2 * math.pi * w["q"][side]))   # front: small, symmetric
                     ks.append((f, [T["down"][0] + sw, T["down"][1] + side * abs(sw) * 0.35], True))
                 return ks
@@ -1178,7 +1506,9 @@ class Rig:
             for f in keys:
                 view, m = (self.view_keys[max(k for k in self.view_keys if k <= f)] if any(k <= f for k in self.view_keys)
                            else ("front", 1, 0, 0))[:2]
-                self._key_const(self.mirror, "location", 0, f, 36 * u * m if (view == "q" and f0 <= f < f1) else 0.0)
+                # (curve limbs: the seated legs are the rig's own legs, whose hip is already over the seat -> no shift)
+                self._key_const(self.mirror, "location", 0, f,
+                                36 * u * m if (view == "q" and f0 <= f < f1 and not self.curve_limbs) else 0.0)
             if abs(self.seat_scale_legs - 1) > 1e-3:                    # betis menyesuaikan tinggi dudukan
                 # Phase 4.2-D: pivot regangan di garis LUTUT (kanvas y ~1050), bukan titik asal lapisan (dasar kanvas):
                 # sebelumnya skala 2,2 (bangku 0,475 m) mengangkat kaki ke z 0,64-1,17 m -> tersembunyi di belakang badan

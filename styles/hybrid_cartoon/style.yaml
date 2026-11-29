@@ -17,18 +17,20 @@ environments: engine/sets/*.py (procedural kits, see capabilities.locations)
 lighting_profiles: lighting/presets.yaml
 camera_preferences: cameras/coverage.yaml
 character_presets: characters/presets.yaml
-# character proportions (engine/rig2d.PROFILES). slim = default since 2026-11-28 (Slim Hybrid reference: head 80 %,
-# torso 86 % wide, legs ~1.45x, hands just below the hem); slender = optional stronger variant (head 64 %, hands at
-# the upper thigh); chibi = legacy v1.1 look (big head, short legs). Override per production
-# (`character_proportions: chibi`) or per cast member (`look: {proportions: slender}`).
-character_proportions: slim
-character_proportion_options: [slim, slender, chibi]
-# limb construction (engine/rig2d.STICK). stick = default since 2026-11-29 (Slim Hybrid with stickman-inspired limbs:
-# one ink stroke per arm/leg, soft rubber-hose bends, mitten hands, small shoes); sleeve = the previous Slim Hybrid
-# sleeves and pant legs (legacy). Override per production (`character_limbs: sleeve`) or per cast member
-# (`look: {limbs: sleeve}`). chibi proportions always use their own (sleeve) drawings.
-character_limbs: stick
-character_limb_options: [stick, sleeve]
+# character proportions (engine/rig2d.PROFILES). balanced = default since 2026-11-29 (curved-character direction:
+# head 29 % of the height, torso 33 %, legs 37 %, torso ~79 % of the first balanced width, slightly tapered (head/torso width ~1.35; the head is not matched to the torso), hands at the upper thigh; same height as
+# slim); slim = the previous Slim Hybrid default (big head 38-41 %, narrow torso); slender = optional young-adult
+# variant; chibi = legacy v1.1 look. Override per production (`character_proportions: slim`) or per cast member
+# (`look: {proportions: slender}`).
+character_proportions: balanced
+character_proportion_options: [balanced, slim, slender, chibi]
+# limb construction. curve = default since 2026-11-29: one continuous Bezier ink stroke per arm/leg built in Blender
+# from the joints (engine/bl_rig._limb_curve; rubber-hose, no visible elbow/knee, no light edge), mitten hands, small
+# shoes, seated legs on the same rig (no seated-sprite swap); stick = the previous drawn stroke skinned to two bones;
+# sleeve = Slim Hybrid sleeves and pant legs (legacy). Override per production (`character_limbs: stick`) or per cast
+# member (`look: {limbs: sleeve}`). chibi proportions always use their own (sleeve) drawings.
+character_limbs: curve
+character_limb_options: [curve, stick, sleeve]
 # camera composition bands (engine/bl_camsolve): balanced = characters, story objects and environment share the frame
 # (establishing 20-36 % of frame height, two-shot 50-70 %), three-quarter preset angles. true = legacy bands.
 camera_composition: balanced

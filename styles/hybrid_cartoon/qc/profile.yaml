@@ -2,16 +2,22 @@
 # every required check appears in the report's coverage table as run / NOT_TESTED with a reason).
 levels:
   1_config:   [story.validate]
-  2_scene:    [qc.interaction, qc.collision, qc.grip, qc.seating, qc.body_intersection, qc.contact, qc.occlusion,
-               qc.framing, qc.camera_clipping, qc.z_fighting, qc.continuity, qc.foot_sliding, qc.blink]
+  2_scene:    [qc.geometry, qc.interaction, qc.collision, qc.grip, qc.seating, qc.body_intersection, qc.contact,
+               qc.occlusion, qc.framing, qc.camera_clipping, qc.z_fighting, qc.continuity, qc.foot_sliding, qc.blink]
   3_preview:  [render.contact_sheet, render.event_sheet, qc.review]   # perceptual: reviewer verdicts with archived evidence
   4_temporal: [qc.frames, qc.flicker, qc.black_crush, qc.highlights, qc.alpha_outline]
   5_delivery: [qc.provenance, qc.audio, qc.lip_sync, qc.assets, voice.check]
 
 # Pre-render acceptance (enforced by render.final / render.resume / repair.rerender_affected / pipeline render).
+# Order (strict, cheapest first): plan -> geometric + motion preflight (qc.geometry, every frame, 0 frames rendered)
+# -> solid-view motion preview (render.solid_preview) -> local temporal windows (render.still + qc.flicker --window, depth-reprojected)
+# -> independent review (qc-reviewer / qc.review) -> the USER's approval (render.authorize) -> paid render.
+# Unresolved BLOCKER / MAJOR block; a missing check is NOT_TESTED, never PASS; thresholds are not weakened to pass.
 preflight:
   levels: [1, 2]                        # every listed tool must have run on the CURRENT build (no NOT_TESTED from errors)
   contact_sheet_evidence: true          # an archived contact sheet of the current build
+  solid_preview_evidence: true          # an archived solid-view motion preview of the current build
+  temporal_windows: per_shot            # >= 1 measured consecutive full-res window per shot on the current build, no FAIL
   review_critical_windows: true         # each critical interaction window has a recorded review with evidence
   allow_not_tested: [qc.blink]          # required checks that may stay NOT_TESTED without blocking (documented reasons)
 

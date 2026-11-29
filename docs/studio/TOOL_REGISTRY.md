@@ -2,7 +2,7 @@
 
 # Tool registry
 
-152 tools -- 19 deferred, 118 implemented, 15 unsupported.
+154 tools -- 19 deferred, 120 implemented, 15 unsupported.
 Machine-readable: `docs/studio/tools.json` or `python -m studio tools list --json`.
 
 Status: implemented = real operation; partial = real but limited (see limits); deferred = planned, returns NOT_SUPPORTED; unsupported = not possible with this style/backend, returns NOT_SUPPORTED.
@@ -197,10 +197,11 @@ Status: implemented = real operation; partial = real but limited (see limits); d
 | `qc.contact` | implemented | cpu_heavy |  | Contacts: cup/spoon to mouth, gaze at target while eating/cooking, surface contact on pick/put |
 | `qc.continuity` | implemented | free |  | Cut continuity: 180-degree line between the two subjects across consecutive shots, and held-prop jumps at camera cuts (presentation shift) |
 | `qc.diff` | implemented | free |  | Compare QC findings between two builds: new, resolved, changed and persistent defects (compact) |
-| `qc.flicker` | implemented | cpu_light |  | Temporal light flicker inside shots (2nd derivative of luma, global + tiles), from rendered frames or the final video |
+| `qc.flicker` | implemented | cpu_light |  | Temporal flicker inside shots: GLOBAL (2nd derivative of mean luma per frame, rendered frames or the final video) + LOCAL shimmer/crawl (--window a-b: per-tile sparkle on full-res consecutive graded stills from render.still; the neighbours are reprojected into the middle frame through a Workbench depth pass so camera motion and multi-depth parallax never count as flicker (tile-shift fallback when no depth); moving characters excluded via the preflight screen boxes) |
 | `qc.foot_sliding` | implemented | free |  | Characters translating while not in a walk cycle (sliding) or walking in place -- from plan.json |
 | `qc.frames` | implemented | cpu_light |  | Rendered frame completeness/readability/size + duplicated consecutive frames |
 | `qc.framing` | implemented | free |  | Composition bands per shot type (occupancy, headroom, eye line) + action visibility in framing shots |
+| `qc.geometry` | implemented | cpu_heavy |  | Zero-render geometric + action-aware motion preflight on EVERY frame (Blender, nothing rendered): proportions, curved-limb length/hyperflex/hinge ('cable') shape, elbow/knee branch flips, joint speed/accel, leg silhouette pops and drawing<->rig swaps, one-frame front<->3/4 turns, ground contact, camera-compensated foot sliding, physical body proxy vs environment BVH (+ swept tunnelling), character overlap, seat contact, stand-up phases (lean lead, support, knee extension, pelvis pops, step clear), walk (swing clearance, arm swing, thigh scissor). Each finding: character, object, action, frame range, value vs limit, measured/heuristic, root cause |
 | `qc.grip` | implemented | cpu_heavy |  | Held-object grip checks: floating, grip point in hand, hidden arm, orientation, handovers, utensil in wok |
 | `qc.highlights` | implemented | cpu_light |  | Highlight clipping fraction |
 | `qc.interaction` | implemented | free |  | Semantic interaction acceptance per critical window (handover reach, IK misses, giver/receiver contact, ownership transition, contact continuity, pick/put/drink/eat contact) from the engine's per-frame records; missing measurements are NOT_TESTED, never PASS |
@@ -229,6 +230,7 @@ Status: implemented = real operation; partial = real but limited (see limits); d
 | `render.final` | implemented | gpu_remote | yes | Render all missing/stale frames of the episode (resumable; cached frames of the same build are kept). Counts against max_full_renders. |
 | `render.resume` | implemented | gpu_remote | yes | Resume an interrupted render: renders only frames missing for the current build id |
 | `render.shot` | implemented | gpu_remote | yes | Render (or force re-render) all frames of one or more shots |
+| `render.solid_preview` | implemented | gpu_local | yes | Cheap SOLID-VIEW motion preview (Blender Workbench, local, no Eevee lighting/GI/noise): character cards in their drawn colours with alpha clip, environment as neutral grey volumes, so motion, contacts and intersections are reviewed before any material render. Frames + an mp4 (no audio) in output/solid/; the mp4 is archived as pre-render gate evidence |
 | `render.still` | implemented | gpu_local | yes | Render graded full-res stills of specific frames locally (Eevee) -> output/still/ |
 
 ## repair

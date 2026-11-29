@@ -156,6 +156,31 @@ def evaluate(pr, purpose="preflight", run_validate=True):
         add("evidence", bool(cs) and not bad_ev, (f"contact sheet archived for {bid}" if cs else
                                                   f"no archived contact sheet for {bid} (render.contact_sheet)")
             + (f"; {len(bad_ev)} review(s) with missing/changed evidence" if bad_ev else ""))
+    # --- 8 solid-view motion preview + 9 local temporal windows (2026-11-29 render gate: plan -> geometric preflight
+    # (qc.geometry, level 2) -> solid preview -> local temporal checks -> independent review -> user approval -> render)
+    pf = prof.get("preflight", {})
+    if pf.get("solid_preview_evidence"):
+        sp = list((pr.state / "evidence" / str(bid) / "solid_preview").glob("*")) if bid else []
+        add("solid_preview", bool(sp), f"solid-view motion preview archived for {bid}" if sp else
+            f"no solid-view motion preview for {bid} (render.solid_preview, then review the motion)")
+    if pf.get("temporal_windows"):
+        import json as _json
+        loc = pr.dir / "build" / "studio_flicker_local.json"
+        d = _json.loads(loc.read_text()) if loc.exists() else {}
+        cur = {k: v for k, v in d.items() if v.get("build_id") == bid}
+        try:
+            shots = _json.loads((pr.dir / "build" / "plan.json").read_text())["shots"]
+        except (OSError, ValueError, KeyError):
+            shots = []
+        def win_of(sh):
+            return [v for k, v in cur.items() if sh["f0"] <= int(k.split("-")[0]) <= sh["f1"]]
+        missing = [sh["n"] for sh in shots if not any(w.get("status") in ("PASS", "WARN", "FAIL") for w in win_of(sh))]
+        failed = [k for k, v in cur.items() if v.get("status") == "FAIL"]
+        ok = bool(shots) and not missing and not failed
+        why = ([f"shots without a measured local temporal window: {missing[:8]}"] if missing else []) + \
+              ([f"local shimmer FAIL in window(s) {failed[:5]}"] if failed else []) + ([] if shots else ["no plan.json shots"])
+        add("temporal_windows", ok, f"local temporal check on {len(cur)} window(s), every shot covered, no FAIL" if ok else
+            "; ".join(why) + " (render.still >= 3 consecutive frames --pct 100, then qc.flicker --window a-b)")
     pre = _verdict(items)
     out = {"purpose": purpose, "build_id": bid, "production_sha": _prod_sha(pr), "at": time.strftime("%Y-%m-%dT%H:%M:%S"),
            "items": items, "critical_windows": wins}
