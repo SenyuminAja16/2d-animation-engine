@@ -91,6 +91,33 @@ ARM_TAPER = (52, 44, 37)             # sleeve width (px, x ARM_W) at shoulder / 
 CUFF = 16                            # cuff band length above the wrist (px)
 ELBOW_FRAC = 0.54                    # elbow position along shoulder->wrist for proportion profiles (upper ~ forearm)
 
+# ------------------------------------------------------------------ stick limbs (Style 01 default since 2026-11-29)
+# Slim Hybrid with stickman-inspired limbs: every arm and leg is ONE ink stroke of constant width (no sleeve, cuff,
+# outline or joint shape), bent by Blender as a soft rubber-hose curve (bl_rig: wide skinning zone 'limb_bend'), ending
+# in a simple mitten hand / small rounded shoe. The joints, anchors, IK and grip hands are unchanged, so every pose,
+# walk and interaction solver keeps working. 'sleeve' (look.limbs) = the previous Slim Hybrid construction (legacy).
+STICK = False                        # active while drawing a character whose look asks for stick limbs (write())
+STICK_ARM, STICK_LEG = 15, 17        # stroke width (canvas px; the outline weight is 12)
+STICK_BEND = 0.36                    # soft bend zone, fraction of the shorter segment (rounded elbow / knee)
+STICK_HANG = 18                      # rest wrist/hand moved outward (canvas px): the arm hangs clear of the torso
+
+
+def _stroke(c, pts, w, col=None, smooth=3):
+    """one ink stroke through pts: Chaikin-rounded corners, round caps, constant width"""
+    col = col or C.INK
+    for _ in range(smooth if len(pts) > 2 else 0):
+        q = [pts[0]]
+        for a, b in zip(pts, pts[1:]):
+            q += [(0.75 * a[0] + 0.25 * b[0], 0.75 * a[1] + 0.25 * b[1]), (0.25 * a[0] + 0.75 * b[0], 0.25 * a[1] + 0.75 * b[1])]
+        q.append(pts[-1])
+        pts = q
+    _blob(c, [("l", pts, w)], col, 0)
+
+
+def _stick_foot(c, x, y_bottom, side, shoes):
+    """small rounded shoe, toe toward the outer side (front view) / forward (3/4); sole on y_bottom"""
+    _blob(c, [("e", x + side * 13, y_bottom - 16, 29, 16)], shoes, 0.75 * C.OL)
+
 
 def _path(pts, widths, n=56):
     """resample a polyline -> [(point, width, unit direction)]"""
@@ -139,6 +166,9 @@ def _sleeve(c, side, sleeve):
     sx, sy = SHOULDER[side]
     E = (sx + side * ELBOW[0], sy + ELBOW[1])
     Wr = (sx + side * WRIST[0], sy + WRIST[1])
+    if STICK:                                                        # one straight stroke; Blender bends it softly
+        _stroke(c, [(sx, sy), (Wr[0], Wr[1] + 6)], STICK_ARM)
+        return
     w = [v * ARM_W for v in ARM_TAPER]
     ow = C.OL * ((PROF or {}).get("ol", 1.0))
     path = _path([(sx, sy), E, Wr], w)
@@ -187,8 +217,39 @@ def _blob(c, prims, fill, ow):
                     c.d.ellipse([(x - ww / 2) * S, (y - ww / 2) * S, (x + ww / 2) * S, (y + ww / 2) * S], fill=col)
 
 
+def _stick_hand(c, side, skin, shape):
+    """stick-limb hands: small mittens hanging from the wrist (stroke end), the same 9 shapes, few inner lines"""
+    sx, sy = SHOULDER[side]
+    wx, wy = sx + side * WRIST[0], sy + WRIST[1]
+    X = lambda dx: wx + side * dx                                   # noqa: E731  (dx > 0: outer side)
+    ow = 0.45 * C.OL
+    e = lambda x, y, rx, ry: ("e", X(x), wy + y, rx, ry)             # noqa: E731
+    r = lambda x0, y0, x1, y1, rad: ("r", X(x0), wy + y0, X(x1), wy + y1, rad)   # noqa: E731
+    ln = lambda pts, wd: ("l", [(X(x), wy + y) for x, y in pts], wd)  # noqa: E731
+    sh = C.darker(skin, 0.7)
+    fingers = lambda spec, wd=7.5: [ln([(x0, 20), (x1, y1)], wd) for x0, x1, y1 in spec]   # noqa: E731
+    prims = {
+        "relaxed": [e(1, 21, 18, 20), e(-15, 17, 6, 9)],
+        "half": [e(1, 20, 18, 18), e(-15, 16, 6, 8)],
+        "fist": [e(0, 19, 18, 18)],
+        "tense": [e(0, 19, 18, 18), e(15, 11, 6, 6), e(17, 21, 6, 6), e(15, 31, 6, 6)],
+        "point": [e(2, 16, 16, 15), ln([(-4, 22), (-5, 60)], 8.5), e(-13, 12, 5, 7)],
+        "open": [e(0, 15, 16, 14)] + fingers(((-8, -11, 42), (0, 0, 46), (8, 11, 42))) + [ln([(-12, 9), (-25, 22)], 8.5)],
+        "ask": [e(0, 14, 16, 13)] + fingers(((-9, -17, 38), (0, -1, 45), (9, 15, 38))) + [ln([(-12, 8), (-28, 15)], 8.5)],
+        "reach": [e(0, 15, 16, 14)] + fingers(((-8, -13, 50), (0, -1, 54), (8, 9, 50))) + [ln([(-12, 8), (-27, 22)], 8.5)],
+        "talk": [r(-15, 0, 15, 42, 14), ln([(-12, 8), (-23, 25)], 8.5)],
+    }[shape]
+    _blob(c, prims, skin, ow)
+    if shape in ("fist", "tense"):
+        C.taper(c, [(X(15), wy + 16), (X(4), wy + 19)], 3.5, 1, sh)
+    elif shape == "talk":
+        C.taper(c, [(X(-4), wy + 30), (X(-4), wy + 40)], 3, 1, sh); C.taper(c, [(X(5), wy + 30), (X(5), wy + 40)], 3, 1, sh)
+
+
 def hand_shape(c, side, skin, shape):
     """non-grip hand poses: relaxed | open | point | fist | half | talk | ask | tense | reach"""
+    if STICK:
+        return _stick_hand(c, side, skin, shape)
     sx, sy = SHOULDER[side]
     wx, wy = sx + side * WRIST[0], sy + WRIST[1]
     X = lambda dx: wx + side * dx                                   # noqa: E731  (dx > 0: outer side)
@@ -259,7 +320,8 @@ def grip_hand(c, side, skin, style, layer):
     wx, wy = sx + side * WRIST[0], sy + WRIST[1]
     sh = C.darker(skin, 0.68)
     if layer == "b":
-        c.limb([(wx, wy - 10), (wx, wy + 8)], 30, skin)                                    # pangkal pergelangan
+        if not STICK:
+            c.limb([(wx, wy - 10), (wx, wy + 8)], 30, skin)                                # pangkal pergelangan
         if style == "pinch":                                                              # telapak + jari lurus ke pusat piring
             c.rrect(wx - 27, wy + 2, wx + 27, wy + 68, 22, skin)
             _finger_gaps(c, (wx - 9, wx + 9), wy + 42, wy + 64, sh)
@@ -293,6 +355,10 @@ def grip_hand(c, side, skin, style, layer):
 def _arm(c, side, sleeve, skin, finger=False):
     sx, sy = SHOULDER[side]
     hx, hy = sx + side * HAND[0], sy + HAND[1]
+    if STICK:                                                         # back view: stroke + mitten seen from behind
+        _stroke(c, [(sx, sy), (sx + side * 10, sy + ELBOW[1]), (hx, hy - 22)], STICK_ARM)
+        _blob(c, [("e", hx, hy - 8, 18, 20)], skin, 0.45 * C.OL)
+        return
     c.limb([(sx, sy), (sx + side * 18, sy + ELBOW[1] + 4), (hx, hy - 5)], 44 * ARM_W, sleeve)
     c.line([(sx + side * 4, sy + 110), (sx + side * 30, sy + 126)], 5, C.darker(sleeve, 0.75))   # lipatan siku
     c.line([(hx - 24, hy - 34), (hx + 24, hy - 34)], 9, C.darker(sleeve, 0.7))                  # manset
@@ -352,6 +418,9 @@ def _leg_w():
 
 def _leg(c, side, pants):
     hip, knee, ankle = _leg_geom(side)
+    if STICK:                                                         # from under the hem to inside the shoe
+        _stroke(c, [(hip[0], hip[1] - 34), (ankle[0], ankle[1] + 12)], STICK_LEG)
+        return
     w = _leg_w()
     top = (hip[0], hip[1] - w[0] * 0.9)
     ow = C.OL * ((PROF or {}).get("ol", 1.0))
@@ -388,6 +457,9 @@ def _lap_front(c, X, Y, col, ow, lt):
 def _shoe(c, side, shoes):
     hip, knee, ankle = _leg_geom(side)
     x = ankle[0]
+    if STICK:
+        _stick_foot(c, x, FOOT_Y, side, shoes)
+        return
     c.limb([(x, ankle[1] - 14), (x, ankle[1] + 4)], 22, C.darker(shoes, 0.8), ow=8)          # ankle / sock stub
     c.ellipse(x + side * 12, 1312, 42, 24, shoes, ow=8)
     c.arc(x + side * 12, 1306, 26, 12, 200, 340, 4, C.darker(shoes, 1.6))
@@ -436,7 +508,7 @@ def draw_layers(sp):
     c = Canvas(); C.hair_and_head(c, sp, "q"); c.shade(mask_fn=lambda d: d.ellipse(C.P(HX - C.HR, C.HY - C.HR, HX + C.HR, C.HY + C.HR), fill=255),
                                                      dx=-60, dy=70, k=0.72, blur=18, light=0.15)
     C.hat(c, sp, turn=1); L["kepala_q"] = c
-    c = Canvas(); _face_part(c, blush=True, glasses=sp["kacamata"], yo=yo, detail={"kulit": sp["kulit"], "tua": sp["tua"], "skin_mask": C.skin_mask(sp, "q")}, turn=1); L["wajah_q"] = c
+    c = Canvas(); _face_part(c, blush=False, glasses=sp["kacamata"], yo=yo, detail={"kulit": sp["kulit"], "tua": sp["tua"], "skin_mask": C.skin_mask(sp, "q")}, turn=1); L["wajah_q"] = c
     for e in EYES:
         c = Canvas(); _face_part(c, eyes=e, yo=yo, turn=1); L[f"mata_{e}_q"] = c
     for b in BROWS:
@@ -449,7 +521,7 @@ def draw_layers(sp):
     c = Canvas(); C.hair_and_head(c, sp, "s"); c.shade(mask_fn=lambda d: d.ellipse(C.P(HX - C.HR, C.HY - C.HR, HX + C.HR, C.HY + C.HR), fill=255),
                                                      dx=-70, dy=70, k=0.72, blur=18, light=0.15)
     C.hat(c, sp, turn=2); L["kepala_s"] = c
-    c = Canvas(); _face_part(c, blush=True, glasses=sp["kacamata"], yo=yo, detail={"kulit": sp["kulit"], "tua": sp["tua"], "skin_mask": C.skin_mask(sp, "s")}, turn=2); L["wajah_s"] = c
+    c = Canvas(); _face_part(c, blush=False, glasses=sp["kacamata"], yo=yo, detail={"kulit": sp["kulit"], "tua": sp["tua"], "skin_mask": C.skin_mask(sp, "s")}, turn=2); L["wajah_s"] = c
     for e in EYES:
         c = Canvas(); _face_part(c, eyes=e, yo=yo, turn=2); L[f"mata_{e}_s"] = c
     for b in BROWS:
@@ -466,7 +538,7 @@ def draw_layers(sp):
         c.shade(mask_fn=lambda d: d.ellipse(C.P(HX - C.HR, C.HY - C.HR, HX + C.HR, C.HY + C.HR), fill=255), dx=75, dy=70, k=0.72, blur=18, light=0.15)
     C.hat(c, sp)
     L["kepala"] = c
-    c = Canvas(); _face_part(c, blush=True, glasses=sp["kacamata"], yo=yo, detail={"kulit": sp["kulit"], "tua": sp["tua"], "skin_mask": C.skin_mask(sp, "front")}); L["wajah"] = c
+    c = Canvas(); _face_part(c, blush=False, glasses=sp["kacamata"], yo=yo, detail={"kulit": sp["kulit"], "tua": sp["tua"], "skin_mask": C.skin_mask(sp, "front")}); L["wajah"] = c
     for e in EYES:
         c = Canvas(); _face_part(c, eyes=e, yo=yo); L[f"mata_{e}"] = c
     for b in BROWS:
@@ -610,8 +682,18 @@ def _silhouette(im, px):
 
 def write(sp, out_dir):
     """Tiap lapisan disimpan resolusi tinggi (RES x kanvas) dan dipotong sesuai isinya; 'crops' = kotak (kanvas px)."""
+    global STICK, WRIST, HAND, ELBOW
     with proportions(sp.get("proporsi")):
-        _write(sp, out_dir)
+        STICK = bool(PROF) and sp.get("tungkai") == "stick"
+        keep = (WRIST, HAND, ELBOW)
+        try:
+            if STICK:                       # a thin arm hangs clear of the torso outline (otherwise it merges into it)
+                WRIST, HAND, ELBOW = ((WRIST[0] + STICK_HANG, WRIST[1]), (HAND[0] + STICK_HANG, HAND[1]),
+                                      (ELBOW[0] + STICK_HANG // 2, ELBOW[1]))
+            _write(sp, out_dir)
+        finally:
+            STICK = False
+            WRIST, HAND, ELBOW = keep
 
 
 def _write(sp, out_dir):
@@ -643,6 +725,8 @@ def _write(sp, out_dir):
             "mouth": list(head_pt(MOUTH[0], MOUTH[1] + (30 if sp["hijab"] else 0))),
             "eye": list(head_pt(EYE[0], EYE[1] + (30 if sp["hijab"] else 0))), "sit_drop": SIT_DROP,
             "proportions": (sp.get("proporsi") or "classic") if PROF else "classic",
+            "limbs": "stick" if STICK else "sleeve", "limb_bend": STICK_BEND if STICK else None,
+            "sit_knee_y": round(body_pt(500, 1066)[1]) if STICK else None,
             "head": [*head_pt(C.HX, C.HY), C.HR * (PROF["head"] if PROF else 1.0)],
             "shoulder_y": round(body_pt(500, 760)[1]), "torso_map": [HIP_Y, (PROF or {}).get("lift", 0), (PROF or {}).get("torso", 1.0)], "seat_y": SEAT_Y, "foot_y": FOOT_Y, "poses": pose_table(sp), "variants": decode_variants(sp), "layers": sorted(layers)}
     (out_dir / "rig.json").write_text(json.dumps(meta, indent=1))
@@ -744,6 +828,9 @@ def _legs_slim(c, kind, pants, shoes):
     col, ol = (pants if pants else C.INK), bool(pants)
     X = lambda x: 500 + (x - 500) * kw                                                    # noqa: E731
     G = SIT_FLOOR
+    if STICK:
+        _legs_stick(c, kind, X, Y, G, col, shoes, kw)
+        return
     if kind in C.LEGS:
         (xs, lifts) = C.LEGS[kind]
         for (x0, x1), up in zip(xs, lifts):
@@ -771,6 +858,36 @@ def _legs_slim(c, kind, pants, shoes):
         c.rrect(X(362), Y(1024), X(638), Y(1098), 44, col)
         for sx in (-1, 1):
             c.ellipse(500 + sx * 112 * kw, G - 22, 30, 21, shoes, ow=8)
+
+
+def _legs_stick(c, kind, X, Y, G, col, shoes, kw):
+    """stick-limb drawn leg poses. Seated front: thighs = short strokes from under the hem out to the knees
+    (lutut_sit, in front of the body), calves = strokes from the knees to the floor (sit, behind the body); the round
+    stroke ends meet at the knee, so each leg reads as one bent line."""
+    if kind in C.LEGS:                                                                    # back view stand / walk
+        (xs, lifts) = C.LEGS[kind]
+        for (x0, x1), up in zip(xs, lifts):
+            sd = 1 if x1 >= 500 else -1
+            _stroke(c, [(X(x0), Y(1040) - 30), (X(x1), FOOT_Y - 26 - up)], STICK_LEG)
+            _blob(c, [("e", X(x1) + sd * 6, FOOT_Y - 16 - up, 26, 16)], shoes, 0.75 * C.OL)
+    elif kind == "sit":                                                                   # calves: knee -> floor
+        for s in (-1, 1):
+            _stroke(c, [(X(500 + s * 98), Y(1066)), (X(500 + s * 102), G - 24)], STICK_LEG)
+            _stick_foot(c, X(500 + s * 102), G, s, shoes)
+    elif kind == "lutut_sit":                                                             # thighs toward the camera
+        for s in (-1, 1):
+            _stroke(c, [(X(500 + s * 44), Y(1072)), (X(500 + s * 72), Y(1074)), (X(500 + s * 98), Y(1066))], STICK_LEG)
+    elif kind == "lutut_sit_q":                                                           # 3/4: thigh forward, calf down
+        th = 148 * 1.4
+        for dx, dy in ((16, -12), (0, 0)):                                                # far leg, then near leg
+            hip, knee = (500 + dx, Y(1058) + dy), (500 + th + dx, Y(1050) + dy)
+            ankle = (knee[0] + 6, G - 26 + dy)
+            _stroke(c, [(hip[0] - 40, hip[1] - 6), hip, knee, ankle], STICK_LEG, smooth=4)   # starts under the hem
+            _blob(c, [("e", ankle[0] + 16, G - 16 + dy, 30, 16)], shoes, 0.75 * C.OL)
+    elif kind == "sitback":                                                               # back view, seated
+        c.rrect(X(362), Y(1024), X(638), Y(1098), 44, col)
+        for sx in (-1, 1):
+            c.ellipse(500 + sx * 112 * kw, G - 18, 24, 16, shoes, ow=0.75 * C.OL)
 
 
 def _back_slim(sp, legs_kind):

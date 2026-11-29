@@ -35,7 +35,7 @@ KEYS = {
              "vest": "rompi", "jacket": "jaket", "apron": "celemek", "dress": "dress", "shoes": "sepatu",
              "towel": "handuk", "bag": "tas", "mustache": "kumis", "beard": "janggut", "glasses": "kacamata",
              "hand_pose": "tangan", "tool": "alat", "age": "umur", "top": "atasan", "tie": "dasi", "hijab": "hijab",
-             "proportions": "proporsi"},
+             "proportions": "proporsi", "limbs": "tungkai"},
     "shot": {"start": "mulai", "camera": "kamera", "subject": "subjek", "toward": "ke_arah", "move": "gerak",
              "lens": "lensa", "fstop": "fstop", "distance": "jarak", "height": "tinggi", "angle": "sudut",
              "hold": "tahan", "shoulder": "bahu", "offset": "geser", "from_behind": "dari_belakang",
@@ -261,6 +261,11 @@ class Compiler:
         if prop:
             cast = {n: {**(c or {}), "look": {"proportions": prop, **((c or {}).get("look") or {})}}
                     for n, c in cast.items()}
+        # limb construction: cast look > production `character_limbs` > style default (Style 01: stick); sleeve = legacy
+        limbs = prod.get("character_limbs") or (self.style.manifest.get("character_limbs") if self.style else None)
+        if limbs:
+            cast = {n: {**(c or {}), "look": {"limbs": limbs, **((c or {}).get("look") or {})}}
+                    for n, c in cast.items()}
         story["tokoh"] = self.cast(cast, presets)
         story["shot"] = [self.shot(s, i) for i, s in enumerate(prod.get("shots") or [])]
         story["aksi"] = [self.action(a, i) for i, a in enumerate(prod.get("actions") or [])]
@@ -290,7 +295,7 @@ class Compiler:
                 story[k_id] = self.style.manifest[k_en]
         known_top = set(KEYS["top"]) | {"schema", "narrator", "voices", "style", "content_type", "language",
                                         "logline", "notes", "brief", "sources", "target_duration_s",
-                                        "creative_profile", "audience", "hook", "beats", "character_proportions"}
+                                        "creative_profile", "audience", "hook", "beats", "character_proportions", "character_limbs"}
         self.unknown += [f"(top).{k}" for k in prod if k not in known_top]
         return story
 

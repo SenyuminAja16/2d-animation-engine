@@ -5,6 +5,7 @@
 # exists in the engine tables.
 
 # character proportions: slim (default, Slim Hybrid) | slender (optional) | chibi (legacy) -- style.yaml;
+# character limbs: stick (default, ink-stroke limbs + mitten hands) | sleeve (legacy Slim Hybrid sleeves) -- style.yaml;
 # camera composition bands: balanced (default) | true (legacy) -- style.yaml camera_composition.
 
 actions:

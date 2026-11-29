@@ -7,6 +7,8 @@ import random
 from .chars import uses_rig, variant_names
 from . import locations, performance, schedule, seats
 from .common import FPS, Cues, StoryError, frame, to_ms
+
+STEP_OUT = (21, 24, 0.30)   # after an anchored sit: step starts f1+21 (after the 18-frame rise), lasts 24 frames, clears the seat by 0.30 m
 from .locations import PROP_ANCHOR_Z, PROP_SIZE
 
 # --------------------------------------------------------------- nama-nama yang boleh dipakai di story.yaml
@@ -199,6 +201,18 @@ def build_plan(story, mode="full", seed=7):
                 ch.base = tuple(seat["pos"][:2])
                 if not ch.facing and seat["maju"]:
                     ch.facing = [(1, [seat["pos"][0] + seat["maju"][0], seat["pos"][1] + seat["maju"][1]])]
+                if f1 and seat["maju"] and f1 + STEP_OUT[0] + STEP_OUT[1] <= END:
+                    # stand up = rise, then step forward out of the seat footprint along the seat's facing vector
+                    # (bl_rig keeps the character presented in front of the seat until it is clear)
+                    step_d = float(seat.get("lebar") or 0.2) + STEP_OUT[2]
+                    a0 = tuple(seat["pos"][:2])
+                    ch.walks.append((f1 + STEP_OUT[0], f1 + STEP_OUT[0] + STEP_OUT[1], a0,
+                                     (a0[0] + seat["maju"][0] * step_d, a0[1] + seat["maju"][1] * step_d)))
+                    ch.walks.sort()
+                    ra["langkah_keluar"] = [f1 + STEP_OUT[0], f1 + STEP_OUT[0] + STEP_OUT[1]]
+                    e1 = next(w[3] for w in ch.walks if w[0] == f1 + STEP_OUT[0])
+                    ch.facing.append((f1 + STEP_OUT[0] - 2, [e1[0] + seat["maju"][0], e1[1] + seat["maju"][1]]))
+                    ch.facing.append((f1 + STEP_OUT[0] + STEP_OUT[1] + 4, "_sebelum_langkah"))   # turn back
             ch.rig_acts.append(ra)
             continue
         if do == "point" and ch.rig:
@@ -283,7 +297,9 @@ def build_plan(story, mode="full", seed=7):
         out = []
         for f, t in sorted(ch.facing, key=lambda k: k[0]):
             px, py = ch.pos(f)
-            if t in (None, "kamera", "depan"):
+            if t == "_sebelum_langkah":                             # after a step-out: the facing in effect before it
+                out.append([f, out[-2][1] if len(out) >= 2 else None])
+            elif t in (None, "kamera", "depan"):
                 out.append([f, None])
             elif isinstance(t, (int, float)):                       # sudut: 0 = ke arah -Y (kamera bawaan)
                 out.append([f, [px + math.sin(math.radians(t)), py - math.cos(math.radians(t))]])

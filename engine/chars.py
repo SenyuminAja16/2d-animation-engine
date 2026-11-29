@@ -34,7 +34,7 @@ W, H, S = 1000, 1400, 3
 INK = (38, 30, 32, 255)
 OL = 14
 HX, HY, HR = 500, 430, 290
-VERSION = 22  # v22: continuous deformable sleeve + wrist-pivoted hand library (natural articulation); v21 (studio): rambut bob belah samping; v20 (Phase 4.2-B): blush dipotong mask kulit per tampak; v19: topi & rambut panjang profil; v18: ekspresi ngantuk-bicara; v17: bahu profil; v16 (Phase 4.1): mata 'bawah' fokus (terbuka) vs 'ngantuk'/'sedih', alis 'fokus', tampak profil (_s); v15: garis tepi jari depan lebih tipis; v14 (Phase 4C): mata 'bawah'; v13 (Phase 4B): lengan bawah tanpa tangan + tangan genggam berlapis. naikkan bila gaya gambar diubah, supaya PNG dibuat ulang
+VERSION = 23  # v23: stick limbs (look tungkai: stick) + no cheek blush on rigged faces; v22: continuous deformable sleeve + wrist-pivoted hand library (natural articulation); v21 (studio): rambut bob belah samping; v20 (Phase 4.2-B): blush dipotong mask kulit per tampak; v19: topi & rambut panjang profil; v18: ekspresi ngantuk-bicara; v17: bahu profil; v16 (Phase 4.1): mata 'bawah' fokus (terbuka) vs 'ngantuk'/'sedih', alis 'fokus', tampak profil (_s); v15: garis tepi jari depan lebih tipis; v14 (Phase 4C): mata 'bawah'; v13 (Phase 4B): lengan bawah tanpa tangan + tangan genggam berlapis. naikkan bila gaya gambar diubah, supaya PNG dibuat ulang
 
 LIP = (120, 40, 45, 255)
 
@@ -927,6 +927,9 @@ def normalize(spec):
         # tokoh tua (kerutan halus): umur: tua, atau otomatis bila rambut abu/putih
         "tua": g("umur") == "tua" or (g("umur") is None and _is_grey(style_color(g("rambut"), "cepak", "hitam")[1])),
         "proporsi": g("proporsi") if g("proporsi") in ("slim", "slender") else None,   # rig2d.PROFILES; chibi = classic
+        # limb construction (rig2d.STICK): stick = ink-stroke limbs + mitten hands (Style 01 default); sleeve = legacy.
+        # Stick limbs need a proportion profile (chibi keeps its own drawings).
+        "tungkai": "stick" if (g("tungkai") == "stick" and g("proporsi") in ("slim", "slender")) else "sleeve",
     }
 
 

@@ -124,10 +124,13 @@ def _sheer_mat():
     bsdf = m.node_tree.nodes["Principled BSDF"]
     bsdf.inputs["Alpha"].default_value = 0.55
     bsdf.inputs["Subsurface Weight"].default_value = 0.0
-    if "Transmission Weight" in bsdf.inputs:
-        bsdf.inputs["Transmission Weight"].default_value = 0.3
+    # BLENDED (sorted, deterministic) instead of DITHERED: dithered partial alpha is a per-sample stochastic mask, which
+    # at 32 TAA samples leaves a moving speckle ("shimmer") on the sheer in front of the bright window. No transmission
+    # (noisy in Eevee); one sorted layer per object, back faces culled so the sheet does not blend over itself.
     try:
-        m.surface_render_method = "DITHERED"
+        m.surface_render_method = "BLENDED"
+        m.use_transparency_overlap = False
+        m.use_backface_culling = True
     except AttributeError:
         pass
     return m

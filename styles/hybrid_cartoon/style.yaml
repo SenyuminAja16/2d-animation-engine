@@ -23,6 +23,12 @@ character_presets: characters/presets.yaml
 # (`character_proportions: chibi`) or per cast member (`look: {proportions: slender}`).
 character_proportions: slim
 character_proportion_options: [slim, slender, chibi]
+# limb construction (engine/rig2d.STICK). stick = default since 2026-11-29 (Slim Hybrid with stickman-inspired limbs:
+# one ink stroke per arm/leg, soft rubber-hose bends, mitten hands, small shoes); sleeve = the previous Slim Hybrid
+# sleeves and pant legs (legacy). Override per production (`character_limbs: sleeve`) or per cast member
+# (`look: {limbs: sleeve}`). chibi proportions always use their own (sleeve) drawings.
+character_limbs: stick
+character_limb_options: [stick, sleeve]
 # camera composition bands (engine/bl_camsolve): balanced = characters, story objects and environment share the frame
 # (establishing 20-36 % of frame height, two-shot 50-70 %), three-quarter preset angles. true = legacy bands.
 camera_composition: balanced

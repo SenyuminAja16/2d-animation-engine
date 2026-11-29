@@ -325,13 +325,15 @@ class Rig:
             mat = B.char_mat(f"M_{c['name']}_{name}", img, self.look, rim_crop) if self.look else B.image_mat(f"M_{c['name']}_{name}", img, self.emission)
             if name.startswith("lengan_utuh_"):
                 S_ = self.meta["shoulder"][str(side)]
-                o = self._limb_mesh(f"{c['name']}_{name}", mat, crops.get(name) or (0, 0, W, H), S_,
-                                    (S_[0] + side * E[0], S_[1] + E[1]), (S_[0] + side * Wr[0], S_[1] + Wr[1]),
-                                    self.arms[side], self.elbows[side], 0.8 * self.meta.get("arm_width", [52, 44, 37])[1])
+                J_, E_ = (S_[0] + side * E[0], S_[1] + E[1]), (S_[0] + side * Wr[0], S_[1] + Wr[1])
+                o = self._limb_mesh(f"{c['name']}_{name}", mat, crops.get(name) or (0, 0, W, H), S_, J_, E_,
+                                    self.arms[side], self.elbows[side],
+                                    self._bend_zone(S_, J_, E_, 0.8 * self.meta.get("arm_width", [52, 44, 37])[1]))
             elif name.startswith("kaki_utuh_"):
                 lg = self.meta["legs"][str(side)]
                 o = self._limb_mesh(f"{c['name']}_{name}", mat, crops.get(name) or (0, 0, W, H), lg["hip"], lg["knee"],
-                                    lg["ankle"], self.hips[side], self.knees[side], 0.9 * self.meta["leg_width"][2])
+                                    lg["ankle"], self.hips[side], self.knees[side],
+                                    self._bend_zone(lg["hip"], lg["knee"], lg["ankle"], 0.9 * self.meta["leg_width"][2]))
             else:
                 o = _plane(f"{c['name']}_{name}", mat, u, origin, (W, H), crops.get(name))
             o.parent = parent; o.location.y = dy
@@ -345,6 +347,13 @@ class Rig:
                 continue
             self.L[name] = o
         return self
+
+    def _bend_zone(self, root, joint, end, sleeve_blend):
+        """half-length (canvas px) of the skinning blend around the elbow / knee. Stick limbs (rig2d.STICK): a wide
+        zone -> the stroke bends as one soft rubber-hose curve; sleeves: a short zone (fabric crease at the joint)."""
+        if self.meta.get("limbs") == "stick":
+            return self.meta.get("limb_bend", 0.36) * min(math.dist(root, joint), math.dist(joint, end))
+        return sleeve_blend
 
     def _limb_mesh(self, name, mat, crop, root, joint, end, parent, bend, blend):
         """Continuous limb (sleeve or pant leg): a grid over the straight drawing, skinned to two bones (upper /
@@ -854,6 +863,57 @@ class Rig:
         return {"feet": feet, "stride": stride, "lateral": lateral, "fwd": 1 if v >= 0 else -1, "ramp": ramp,
                 "p": p, "q": qd, "Lt": Lt}
 
+    SIT_DOWN, STAND_UP, SIT_LEAN, SIT_FEET, SIT_FLEX = 12, 18, 13.0, 0.22, 0.16
+
+    def _sit_transition(self, f, f0, f1, st, sit_d, L1, L2, pel_z, hip, knee, ank, hsc):
+        """Coordinated sit-down (f0 - SIT_DOWN .. f0) and stand-up (f1 .. f1 + STAND_UP) on the rigged legs; returns the
+        waist lean (deg, + = forward in the 3/4 drawing). Stand-up: anticipation lean while still seated, weight shifts
+        forward over the feet (feet pulled in under the knees), then the pelvis rises on an eased arc while the lean
+        unwinds to upright. Side (3/4) view: two-bone leg IK with the feet planted and the knees forward; front view:
+        the legs shorten with the knees bowing slightly outward (a forward knee cannot be drawn in the front plane).
+        Sit-down is the mirror image."""
+        u, Lt = self.u, L1 + L2
+        sm = lambda x: (lambda c: c * c * (3 - 2 * c))(max(0.0, min(1.0, x)))   # noqa: E731
+        lateral = st.get("view") == "q" and not st.get("hidden")
+        lean = 0.0
+        if f0 + 2 < f1 - 6 <= f < f1:                                        # anticipation (seated)
+            lean += self.SIT_LEAN * 0.6 * sm((f - (f1 - 6)) / 6)
+        if f0 + 1 < f0 + 6 < f1 and f0 <= f < f0 + 6:                         # settle after landing
+            lean += self.SIT_LEAN * 0.6 * (1 - sm((f - f0) / 6))
+        for a_, b_, up in ((f0 - self.SIT_DOWN, f0, False), (f1, f1 + self.STAND_UP, True)):
+            if not a_ <= f < b_:
+                continue
+            t = (f - a_) / (b_ - a_)
+            sv = t if up else 1.0 - t                                         # 0 = seated, 1 = standing
+            rise = sm((sv - 0.18) / 0.82)                                     # weight shift first, then the rise
+            dd = sit_d * (1.0 - rise)
+            # knee flex: the body dips into bent knees and pushes up (stand) / lowers onto them (sit), feet planted.
+            # Short cartoon legs barely clear the seat when straight, so the flex is what makes the knees read.
+            flex = self.SIT_FLEX * math.sin(math.pi * sv) * Lt
+            pel_z[f] += -dd - flex * u
+            lean += self.SIT_LEAN * ((0.6 + 0.4 * math.sin(math.pi / 2 * sv / 0.3)) if sv < 0.3 else 1 - sm((sv - 0.3) / 0.7))
+            if st.get("hidden") or st.get("view") == "back":
+                continue
+            for sd in (-1, 1):
+                if lateral:                                                   # planted feet, knees forward
+                    tx = self.SIT_FEET * Lt * (1 - sm(sv / 0.6)) + 0.06 * Lt
+                    ty = Lt - dd / u - flex
+                    d = max(1e-3, min(math.hypot(tx, ty), Lt - 1e-3))
+                    base = math.atan2(ty, tx)
+                    ca = max(-1.0, min(1.0, (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d)))
+                    cands = [(base + sg * math.acos(ca)) for sg in (1, -1)]
+                    a1 = max(cands, key=lambda a: math.cos(a))                # knee toward the facing (+x)
+                    kx, ky = L1 * math.cos(a1), L1 * math.sin(a1)
+                    h = self._rot_from_down(kx, ky)
+                    k = self._rot_from_down(tx - kx, ty - ky) - h
+                    hip[sd][f], knee[sd][f], ank[sd][f] = h, k, -(h + k)
+                    hsc[sd][f] = 1.0
+                else:                                                         # front: shorten + slight outward bow
+                    hsc[sd][f] = min(hsc[sd][f], max(0.35, (Lt * u - dd - flex * u) / (Lt * u)))
+                    bow = 16.0 * dd / max(1e-6, sit_d) + 40.0 * flex / Lt
+                    hip[sd][f], knee[sd][f], ank[sd][f] = -sd * bow, sd * 2 * bow, -sd * bow
+        return lean if lateral else 0.0
+
     @staticmethod
     def _rot_from_down(dx, dy):
         """Blender Y rotation (deg, + = clockwise on screen) turning a hanging (0, +1) canvas segment to (dx, dy)"""
@@ -919,16 +979,8 @@ class Rig:
                     sway = math.sin(2 * math.pi * w["p"]) * w["ramp"]
                     pel_x[f] = 0.012 * Lt * sway * u
                     lz += -1.2 * sway
-            for f0, f1 in sits:                                          # descent before / rise after the seat
-                for a_, b_, k0, k1 in ((f0 - D, f0, 0.0, 1.0), (f1, f1 + D, 1.0, 0.0)):
-                    if a_ <= f < b_:
-                        t = (f - a_) / D
-                        t = t * t * (3 - 2 * t)
-                        dd = sit_d * (k0 + (k1 - k0) * t)
-                        pel_z[f] += -dd
-                        for sd in (-1, 1):
-                            hsc[sd][f] = min(hsc[sd][f], max(0.35, (Lt * u - dd) / (Lt * u)))
-                        lz += 0.0
+            for f0, f1 in sits:                                          # sit down before f0 / stand up after f1
+                lz += self._sit_transition(f, f0, f1, st, sit_d, L1, L2, pel_z, hip, knee, ank, hsc)
             if not st.get("hidden") and st.get("view") != "back":
                 sfx = "_q" if st.get("view") == "q" else ""
                 fs = "_s" if (sfx and st.get("profil")) else sfx
@@ -1052,7 +1104,7 @@ class Rig:
             ground = self.c["loc"][0][3]
             h = jk["pos"][2] - ground
             self.seat_drop = (m["foot_y"] - m["seat_y"]) * u - h
-            knee = 1060
+            knee = m.get("sit_knee_y") or 1060
             sit_floor = m["foot_y"] - m["sit_drop"]
             self.seat_scale_legs = max(0.5, min(2.2, ((m["foot_y"] - knee) * u - self.seat_drop) / ((sit_floor - knee) * u)))
 
@@ -1092,7 +1144,7 @@ class Rig:
                 # Phase 4.2-D: pivot regangan di garis LUTUT (kanvas y ~1050), bukan titik asal lapisan (dasar kanvas):
                 # sebelumnya skala 2,2 (bangku 0,475 m) mengangkat kaki ke z 0,64-1,17 m -> tersembunyi di belakang badan
                 Hc = self.meta["canvas"][1]
-                z_knee = (Hc - 1050) * u
+                z_knee = (Hc - (self.meta.get("sit_knee_y") or 1050)) * u
                 for nm in ("kaki_sit", "lutut_sit_q"):
                     o = self.L.get(nm)
                     if o is not None:
@@ -1100,8 +1152,19 @@ class Rig:
                         self._key_const(o, "location", 2, f0, z_knee * (1 - self.seat_scale_legs))
             gap = half + STOOL_GAP
             self.seat_gap = gap
-            for f in range(max(1, f0 - 1), min(f1, end + 1) + 1):
+            # world seat anchors: the character is also presented in front of the seat while it stands inside the
+            # seat footprint -- sitting down, standing up and stepping out -- and eases back once it is clear
+            # (otherwise the chair's front rails and legs are drawn over the legs: the plane sits inside the chair)
+            clear_r, rel = half + 0.12, None
+            last_f = min(end, f1 + 120) if jk else min(f1, end + 1)
+            for f in range(max(1, (1 if jk else f0) - 1), last_f + 1):
                 sitting = f0 <= f < f1
+                if jk and not sitting:
+                    qx, qy = self._xy(f)
+                    inside = math.hypot(qx - seat_xy.x, qy - seat_xy.y) < clear_r
+                    sitting = inside and rel is None and (f < f0 or f >= f1)
+                    if f >= f1 and not sitting and rel is None:
+                        rel = (f, self.pres_k.get(f - 1, 1.0))
                 cx = _eval(self.cam, "location", 0, f, self.cam.location.x)
                 cy = _eval(self.cam, "location", 1, f, self.cam.location.y)
                 cz = _eval(self.cam, "location", 2, f, self.cam.location.z)
@@ -1119,8 +1182,13 @@ class Rig:
                     gap = abs(lx) * box[0] + abs(ly) * box[1] + STOOL_GAP
                 self.seat_gap = max(self.seat_gap, gap) if sitting else self.seat_gap
                 k = max(0.5, 1 - gap / dh) if (sitting and dh > gap * 1.5) else 1.0
+                if rel and f >= rel[0]:                                    # clear of the seat: ease back over 8 frames
+                    e_ = min(1.0, (f - rel[0] + 1) / 8)
+                    k = rel[1] + (1.0 - rel[1]) * e_ * e_ * (3 - 2 * e_)
                 self.pres_k[f] = k
                 self.pres.location = ((cx - px) * (1 - k), (cy - py) * (1 - k), (cz - pz) * (1 - k))
                 self.pres.scale = (k, k, k)
                 self.pres.keyframe_insert("location", frame=f); self.pres.keyframe_insert("scale", frame=f)
+                if rel and k >= 1.0 and f > rel[0] + 8:
+                    break
             B.interp(self.pres, "LINEAR")
